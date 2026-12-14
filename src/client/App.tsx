@@ -30,6 +30,7 @@ const AdminOverviewPage = lazy(() => import("./pages/admin/AdminOverviewPage"));
 const AdminProductsPage = lazy(() => import("./pages/admin/AdminProductsPage"));
 const AdminPromosPage = lazy(() => import("./pages/admin/AdminPromosPage"));
 const AdminReviewsPage = lazy(() => import("./pages/admin/AdminReviewsPage"));
+const AdminReturnsPage = lazy(() => import("./pages/admin/AdminReturnsPage"));
 
 function ScrollToTop() {
   const location = useLocation();
@@ -88,6 +89,7 @@ export function App() {
             <Route path="customers" element={<AdminCustomersPage />} />
             <Route path="promos" element={<AdminPromosPage />} />
             <Route path="reviews" element={<AdminReviewsPage />} />
+            <Route path="returns" element={<AdminReturnsPage />} />
           </Route>
 
           <Route path="*" element={storePage(<NotFoundPage />)} />

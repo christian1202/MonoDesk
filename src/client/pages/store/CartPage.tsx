@@ -1,11 +1,25 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import type { CartPreview } from "../../../shared/dto";
+import type { CartSnapshot } from "../../lib/cart";
+import { cartLineKey, useCart } from "../../lib/cart";
 import { QuantityStepper } from "../../components/QuantityStepper";
 import { Alert, Button, EmptyState, ErrorNotice, SectionHeading } from "../../components/ui";
 import { api } from "../../lib/api";
-import { useCart } from "../../lib/cart";
 import { formatCentavos, pluralise } from "../../lib/format";
+
+function productHref(line: CartSnapshot): string {
+  return "/products/" + line.slug + (line.variantId != null ? "?variant=" + line.variantId : "");
+}
+
+function previewItem(line: CartSnapshot) {
+  return {
+    productId: line.productId,
+    ...(line.variantId != null ? { variantId: line.variantId } : {}),
+    quantity: line.quantity,
+    seenPriceCentavos: line.priceCentavos,
+  };
+}
 
 export function CartPage() {
   const { items, subtotalCentavos, setQuantity, remove, clear, refreshPrices } = useCart();
@@ -15,7 +29,7 @@ export function CartPage() {
   const [revision, setRevision] = useState(0);
 
   const signature = items
-    .map((line) => line.productId + ":" + line.quantity + ":" + line.priceCentavos)
+    .map((line) => cartLineKey(line) + ":" + line.quantity + ":" + line.priceCentavos)
     .join("|");
 
   useEffect(() => {
@@ -28,22 +42,21 @@ export function CartPage() {
     api<CartPreview>("/api/store/cart/preview", {
       method: "POST",
       signal: controller.signal,
-      body: {
-        items: items.map((line) => ({
-          productId: line.productId,
-          quantity: line.quantity,
-          seenPriceCentavos: line.priceCentavos,
-        })),
-      },
+      body: { items: items.map(previewItem) },
     })
       .then((body) => {
+        if (controller.signal.aborted) {
+          return;
+        }
         setPreview(body);
         setPreviewError(null);
-        // A product deleted from the catalogue is dropped from the local cart entirely.
-        const known = new Set(body.lines.map((line) => line.productId));
+        // A product or option deleted from the catalogue is dropped from the local cart entirely.
+        const known = new Set(
+          body.lines.map((line) => cartLineKey({ productId: line.productId, variantId: line.variantId })),
+        );
         for (const line of items) {
-          if (!known.has(line.productId)) {
-            remove(line.productId);
+          if (!known.has(cartLineKey(line))) {
+            remove(line.productId, line.variantId ?? null);
           }
         }
       })
@@ -99,20 +112,28 @@ export function CartPage() {
 
           {hasIssues ? (
             <Alert tone="warning" title="One or more items need attention">
-              Stock or pricing changed since you added these products. Fix the lines below before checking out.
+              Stock, options or pricing changed since you added these products. Fix the lines below before checking
+              out.
             </Alert>
           ) : null}
 
           <ul className="divide-y divide-line border-y border-line">
             {items.map((line) => {
-              const server = preview?.lines.find((entry) => entry.productId === line.productId) ?? null;
+              const server =
+                preview?.lines.find(
+                  (entry) =>
+                    entry.productId === line.productId && (entry.variantId ?? null) === (line.variantId ?? null),
+                ) ?? null;
               const issue = server?.issue ?? null;
+              const variantName = server?.variantName ?? line.variantName ?? null;
+              const href = productHref(line);
+              const maxQuantity = server ? Math.min(99, Math.max(1, server.stock)) : 99;
               return (
-                <li key={line.productId} className="flex flex-col gap-4 py-5 sm:flex-row sm:items-start">
-                  <Link to={"/products/" + line.slug} className="shrink-0">
+                <li key={cartLineKey(line)} className="flex flex-col gap-4 py-5 sm:flex-row sm:items-start">
+                  <Link to={href} className="shrink-0">
                     <img
                       src={line.imageUrl}
-                      alt={line.name}
+                      alt={line.name + (variantName ? " – " + variantName : "")}
                       width={240}
                       height={180}
                       loading="lazy"
@@ -123,9 +144,17 @@ export function CartPage() {
                   <div className="flex-1 space-y-1.5">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
-                        <Link to={"/products/" + line.slug} className="font-display text-lg leading-snug hover:text-accent">
+                        <Link to={href} className="font-display text-lg leading-snug hover:text-accent">
                           {line.name}
                         </Link>
+                        {variantName ? (
+                          <p className="text-xs text-muted">Option: {variantName}</p>
+                        ) : null}
+                        {line.bundleItemCount != null && line.bundleItemCount > 0 ? (
+                          <p className="text-xs text-muted">
+                            Includes {pluralise(line.bundleItemCount, "item")}
+                          </p>
+                        ) : null}
                         <p className="text-xs text-muted tabular-nums">
                           {formatCentavos(server?.unitPriceCentavos ?? line.priceCentavos)} each
                         </p>
@@ -135,22 +164,30 @@ export function CartPage() {
                       </p>
                     </div>
 
-                    {issue && server?.message ? <p className="text-xs text-[#7c3a34]">{server.message}</p> : null}
+                    {issue && server?.message ? <p className="text-xs text-danger">{server.message}</p> : null}
 
                     <div className="flex flex-wrap items-center gap-4 pt-1">
                       <QuantityStepper
                         value={line.quantity}
-                        max={issue === "insufficient_stock" && server ? Math.max(1, server.stock) : 99}
-                        onChange={(next) => setQuantity(line.productId, next)}
+                        max={maxQuantity}
+                        onChange={(next) => setQuantity(line.productId, line.variantId ?? null, next)}
                       />
                       <button
                         type="button"
-                        onClick={() => remove(line.productId)}
+                        onClick={() => remove(line.productId, line.variantId ?? null)}
                         className="inline-flex min-h-11 items-center text-xs uppercase tracking-[0.14em] text-muted underline underline-offset-4 hover:text-ink sm:min-h-0"
                       >
                         Remove
                       </button>
                     </div>
+                    {line.variantId != null ? (
+                      <Link
+                        to={href}
+                        className="inline-flex min-h-11 items-center text-xs uppercase tracking-[0.14em] text-muted underline underline-offset-4 hover:text-ink sm:min-h-0"
+                      >
+                        Change option
+                      </Link>
+                    ) : null}
                   </div>
                 </li>
               );
@@ -167,7 +204,11 @@ export function CartPage() {
                 size="sm"
                 onClick={() => {
                   refreshPrices(
-                    preview.lines.map((line) => ({ productId: line.productId, priceCentavos: line.unitPriceCentavos })),
+                    preview.lines.map((line) => ({
+                      productId: line.productId,
+                      variantId: line.variantId ?? null,
+                      priceCentavos: line.unitPriceCentavos,
+                    })),
                   );
                   setRevision((value) => value + 1);
                 }}

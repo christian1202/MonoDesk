@@ -77,6 +77,80 @@ const REVIEW_LINES: Record<string, string[]> = {
 };
 const REVIEW_TITLES = ["Exactly as described", "Quietly excellent", "A small upgrade I would repeat"];
 
+interface SeedVariant {
+  name: string;
+  finish?: string;
+  color?: string;
+  material?: string;
+  sku: string;
+  priceCentavos: number;
+  stock: number;
+}
+
+/** Fictional demo options on five products. The stock split equals the product's total stock. */
+const VARIANTS: Record<string, SeedVariant[]> = {
+  "graphite-pencil-set": [
+    { name: "Graphite", finish: "Matte", material: "Graphite", sku: "MD-PENCIL-GRAPHITE", priceCentavos: 34_000, stock: 18 },
+    { name: "Walnut", finish: "Satin", material: "Walnut", sku: "MD-PENCIL-WALNUT", priceCentavos: 36_000, stock: 18 },
+  ],
+  "kraft-pocket-notebook": [
+    { name: "Kraft", finish: "Natural", material: "Kraft paper", sku: "MD-POCKET-KRAFT", priceCentavos: 24_000, stock: 24 },
+    { name: "Charcoal", finish: "Matte", material: "Kraft paper", sku: "MD-POCKET-CHARCOAL", priceCentavos: 24_000, stock: 24 },
+  ],
+  "felt-desk-mat-charcoal": [
+    { name: "Charcoal", color: "Charcoal", material: "Wool felt", sku: "MD-MAT-CHARCOAL", priceCentavos: 129_000, stock: 11 },
+    { name: "Forest", color: "Forest green", material: "Wool felt", sku: "MD-MAT-FOREST", priceCentavos: 129_000, stock: 11 },
+  ],
+  "brass-pen-cup": [
+    { name: "Brass", finish: "Brushed", material: "Brass", sku: "MD-CUP-BRASS", priceCentavos: 72_000, stock: 14 },
+    { name: "Blackened brass", finish: "Blackened", material: "Brass", sku: "MD-CUP-BLACK", priceCentavos: 78_000, stock: 14 },
+  ],
+  "cork-tealight-set": [
+    { name: "Natural cork", color: "Natural", material: "Cork", sku: "MD-TEALIGHT-NATURAL", priceCentavos: 58_000, stock: 14 },
+    { name: "Charcoal", color: "Charcoal", material: "Cork", sku: "MD-TEALIGHT-CHARCOAL", priceCentavos: 58_000, stock: 14 },
+  ],
+};
+
+interface SeedBundle {
+  slug: string;
+  name: string;
+  description: string;
+  category: string;
+  image: string;
+  priceCentavos: number;
+  components: { slug: string; quantity: number }[];
+}
+
+/** Two fictional demo bundles, priced below the priciest single product. */
+const BUNDLES: SeedBundle[] = [
+  {
+    slug: "writers-desk-set",
+    name: "Writer's Desk Set",
+    description: "A rollerball pen, an A5 dot-grid notebook and a brass bookmark set, bundled for the desk you actually write at.",
+    category: "writing-tools",
+    image: "/images/products/a5-dot-grid-notebook-1.webp",
+    priceCentavos: 74_900,
+    components: [
+      { slug: "graphite-rollerball-pen", quantity: 1 },
+      { slug: "a5-dot-grid-notebook", quantity: 1 },
+      { slug: "brass-bookmark-set", quantity: 1 },
+    ],
+  },
+  {
+    slug: "starter-desk-kit",
+    name: "Starter Desk Kit",
+    description: "Cork coasters, a cable keeper set and a felt keyboard rest: the small pieces that make a first desk feel finished.",
+    category: "desk-accessories",
+    image: "/images/products/cork-coaster-set-1.webp",
+    priceCentavos: 159_000,
+    components: [
+      { slug: "cork-coaster-set", quantity: 1 },
+      { slug: "cable-keeper-set", quantity: 1 },
+      { slug: "felt-keyboard-rest", quantity: 1 },
+    ],
+  },
+];
+
 /** Deterministic baseline sales figure so the demo storefront has plausible numbers. */
 function soldBase(slug: string): number {
   let hash = 7;
@@ -102,7 +176,7 @@ function buildSql(): string {
     const productId = `(SELECT id FROM products WHERE slug = ${quote(product.slug)})`;
 
     statements.push(
-      `INSERT INTO products (category_id, name, slug, description, image_url, price_centavos, stock, is_active, units_sold)
+      `INSERT INTO products (category_id, name, slug, description, image_url, price_centavos, stock, is_active, units_sold, is_bundle)
        VALUES (
          (SELECT id FROM categories WHERE slug = ${quote(product.category)}),
          ${quote(product.name)},
@@ -112,7 +186,8 @@ function buildSql(): string {
          ${product.priceCentavos},
          ${product.stock},
          ${product.isActive ? 1 : 0},
-         ${soldBase(product.slug)}
+         ${soldBase(product.slug)},
+         0
        )
        ON CONFLICT (slug) DO UPDATE SET
          category_id = excluded.category_id,
@@ -120,8 +195,8 @@ function buildSql(): string {
          description = excluded.description,
          image_url = excluded.image_url,
          price_centavos = excluded.price_centavos,
-         stock = excluded.stock,
          is_active = excluded.is_active,
+         is_bundle = excluded.is_bundle,
          -- Keep real sales; only a product that has never sold takes the demo baseline.
          units_sold = CASE WHEN products.units_sold = 0 THEN excluded.units_sold ELSE products.units_sold END,
          updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now');`,
@@ -133,6 +208,87 @@ function buildSql(): string {
       statements.push(
         `INSERT INTO product_images (product_id, image_url, alt_text, position)
          VALUES (${productId}, ${quote(view.url)}, ${quote(view.alt)}, ${index});`,
+      );
+    }
+  }
+
+  // Fictional demo variants. Inserted once per product+name; stock is never reset by
+  // a re-seed, so live inventory is preserved on deploy.
+  for (const [slug, variants] of Object.entries(VARIANTS)) {
+    const productId = `(SELECT id FROM products WHERE slug = ${quote(slug)})`;
+    variants.forEach((variant, index) => {
+      statements.push(
+        `INSERT INTO product_variants (product_id, name, finish, color, material, sku, price_centavos, stock, image_url, is_active, position, created_at, updated_at)
+         VALUES (
+           ${productId},
+           ${quote(variant.name)},
+           ${variant.finish ? quote(variant.finish) : "NULL"},
+           ${variant.color ? quote(variant.color) : "NULL"},
+           ${variant.material ? quote(variant.material) : "NULL"},
+           ${quote(variant.sku)},
+           ${variant.priceCentavos},
+           ${variant.stock},
+           NULL,
+           1,
+           ${index},
+           strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
+           strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+         )
+         ON CONFLICT (product_id, name) DO UPDATE SET
+           finish = excluded.finish,
+           color = excluded.color,
+           material = excluded.material,
+           sku = excluded.sku,
+           price_centavos = excluded.price_centavos,
+           is_active = excluded.is_active,
+           position = excluded.position,
+           updated_at = excluded.updated_at;`,
+      );
+    });
+  }
+
+  // Fictional demo bundles. Their product row carries stock 0; availability is always
+  // derived from component stock. Bundle contents are replaced on every seed.
+  for (const bundle of BUNDLES) {
+    const bundleId = `(SELECT id FROM products WHERE slug = ${quote(bundle.slug)})`;
+    statements.push(
+      `INSERT INTO products (category_id, name, slug, description, image_url, price_centavos, stock, is_active, units_sold, is_bundle)
+       VALUES (
+         (SELECT id FROM categories WHERE slug = ${quote(bundle.category)}),
+         ${quote(bundle.name)},
+         ${quote(bundle.slug)},
+         ${quote(bundle.description)},
+         ${quote(bundle.image)},
+         ${bundle.priceCentavos},
+         0,
+         1,
+         ${soldBase(bundle.slug)},
+         1
+       )
+       ON CONFLICT (slug) DO UPDATE SET
+         category_id = excluded.category_id,
+         name = excluded.name,
+         description = excluded.description,
+         image_url = excluded.image_url,
+         price_centavos = excluded.price_centavos,
+         is_active = excluded.is_active,
+         is_bundle = 1,
+         updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now');`,
+    );
+    statements.push(`DELETE FROM product_images WHERE product_id = ${bundleId};`);
+    statements.push(
+      `INSERT INTO product_images (product_id, image_url, alt_text, position)
+       VALUES (${bundleId}, ${quote(bundle.image)}, ${quote(bundle.name)}, 0);`,
+    );
+    statements.push(`DELETE FROM bundle_items WHERE bundle_product_id = ${bundleId};`);
+    for (const component of bundle.components) {
+      statements.push(
+        `INSERT INTO bundle_items (bundle_product_id, component_product_id, quantity)
+         VALUES (
+           ${bundleId},
+           (SELECT id FROM products WHERE slug = ${quote(component.slug)}),
+           ${component.quantity}
+         );`,
       );
     }
   }
@@ -228,8 +384,9 @@ writeFileSync(sqlPath, buildSql(), "utf8");
 
 const viewCount = PRODUCTS.reduce((total, product) => total + product.views.length, 0);
 const reviewProducts = PRODUCTS.filter((_, index) => index % 2 === 0).length;
+const variantCount = Object.values(VARIANTS).reduce((total, list) => total + list.length, 0);
 console.log(
-  `Seeding ${PRODUCTS.length} products (${viewCount} photographs) in ${CATEGORIES.length} categories, ${PROMOS.length} promo codes, ${reviewProducts * 3} demo reviews and one demo customer (${remote ? "remote" : "local"})...`,
+  `Seeding ${PRODUCTS.length + BUNDLES.length} products (${viewCount} photographs, ${variantCount} variants on ${Object.keys(VARIANTS).length} products, ${BUNDLES.length} bundles) in ${CATEGORIES.length} categories, ${PROMOS.length} promo codes, ${reviewProducts * 3} demo reviews and one demo customer (${remote ? "remote" : "local"})...`,
 );
 
 const result = spawnSync(

@@ -9,8 +9,9 @@ wrangler        4.173.1
 vite            7.3.8
 Local runtime   @cloudflare/vite-plugin (Workers runtime + static assets in one dev server)
 Dev server      npm run dev  ->  http://localhost:5173
-Database        local D1: 4 categories, 88 products, 264 gallery images, 3 promo codes,
-                132 fictional demo reviews, 1 demo customer
+Database        local D1: 4 categories, 90 products (88 base products + 2 bundles),
+                10 variants on 5 products, 6 bundle items, 264 product images,
+                3 promo codes, 132 fictional demo reviews, 1 demo customer
 Date            15 December 2026
 
 1. Type checking
@@ -19,110 +20,155 @@ $ npm run typecheck
 > tsc -p tsconfig.worker.json --noEmit && tsc -p tsconfig.app.json --noEmit
 exit code 0  (no diagnostics)
 
-tsconfig.app.json covers the React client, including the reworked AdminLayout shell
-and the redesigned AccountPage; tsconfig.worker.json the Worker, Hono routes,
-services, Drizzle schema and the shared kernel. No server, schema or API changed in
-this round.
+tsconfig.app.json covers the React client, including the admin overview/chart,
+returns, pagination and export controls, the variant/bundle product pages, cart and
+checkout, and the self-service order controls. tsconfig.worker.json covers the
+Worker, Hono routes, services, Drizzle schema and the shared kernel, including the
+new variants, bundles, order events and returns contracts.
 
 2. Production build
 -------------------
 $ npm run build
 exit code 0
 
-dist/monodesk/index.js                       485.56 kB  (Worker bundle, 485,559 bytes)
-dist/client/assets/index-U3AmaW79.js         392.00 kB  (gzip 117.81 kB)
-dist/client/assets/index-VKVuN05-.css         51.03 kB  (gzip   9.32 kB)
-dist/client/assets/AdminLayout-BKm94y46.js      5.45 kB  (shell, chunk warm-up, nested Suspense)
-dist/client/assets/Admin*Page-*.js      2.94 - 11.84 kB  (one lazy chunk per admin page)
-dist/client/assets/order-actions-*.js           0.25 kB
-dist/client/assets/use-lazy-list-*.js           0.59 kB
+dist/monodesk/index.js                       535.63 kB  (Worker bundle, 535,627 bytes; sourcemap 1,256.09 kB)
+dist/client/index.html                         0.69 kB
+dist/client/assets/index-BLolkPBa.css         57.33 kB  (gzip  10.37 kB)
+dist/client/assets/index-CM9d77OF.js         419.15 kB  (gzip 125.20 kB)
+dist/client/assets/AdminLayout-75jKmiag.js     7.81 kB  (shell, nav, prefetch, nested Suspense)
+dist/client/assets/AdminOverviewPage-5aKTUums.js  17.22 kB
+dist/client/assets/AdminProductsPage-BOrnmDrr.js  27.39 kB
+dist/client/assets/AdminOrderDetailPage-CsJ4GLqa.js 12.24 kB
+dist/client/assets/AdminOrdersPage-vlEH4jMV.js      7.85 kB
+dist/client/assets/AdminReturnsPage-BgIP1KE9.js     8.48 kB
+dist/client/assets/AdminPromosPage-BscwDD3i.js     11.42 kB
+dist/client/assets/AdminCategoriesPage-YSsyww1m.js  6.63 kB
+dist/client/assets/AdminCustomersPage-wum_hNuc.js   3.64 kB
+dist/client/assets/AdminReviewsPage-CqPWGOZu.js     3.17 kB
+dist/client/assets/AdminLoginPage-sAttLuqg.js       2.94 kB
+dist/client/assets/admin-Or8o_xTy.js                6.26 kB
+dist/client/assets/order-actions-ByLDW6BV.js        0.25 kB
+dist/client/assets/use-lazy-list-b5dU9bd3.js        0.59 kB
 
-The Worker bundle is unchanged in size because only client code changed. The built
-page references /assets/index-U3AmaW79.js and /assets/index-VKVuN05-.css, and the
-live origin serves those exact two files (verified after deploy).
+Only rollup annotation warnings from node_modules/zod were printed. The only new
+runtime code is TypeScript/React/SVG (the sales chart is inline SVG), so no new
+client dependency was added. The deploy dry-run read 287 static files from
+dist/client.
 
 3. API acceptance suite
 -----------------------
 $ npm run test:api          (full output: docs/evidence/api-test-log.txt)
-141 passed, 0 failed
+218 passed, 0 failed
 
-No server code changed in this round; the suite was rerun against the built Worker
-and local D1 to prove the admin-shell and account-page changes did not disturb the
-API. It still covers the catalogue, money, cart, checkout, accounts, international
-customers, reviews, promos, order tracking, status transitions and security headers.
+The suite grew from 141 to 218 checks for this release. In addition to the existing
+catalogue, money, cart, checkout, accounts, international customers, reviews,
+promos, order tracking, status transitions and security checks, it now covers:
+  - variant and bundle catalogue reads, cart previews, variant-required and
+    variant-unavailable errors, and effective price/stock for both;
+  - variant and bundle order writes, bundle component stock reservation, and
+    restock/units_sold restoration on cancellation;
+  - admin variant/bundle CRUD and validation, product-options for bundle building;
+  - customer self-service cancellation (signed-in and guest, wrong-email rejection),
+    and the full return lifecycle Requested -> Approved -> Received with one-time
+    restock, duplicate-open and illegal-transition 409s;
+  - order timeline visibility: customer-visible events vs internal admin notes;
+  - admin overview sales series and alert fields, CSV exports (BOM, headers,
+    escaping, attachment disposition) and server pagination/filtering for orders
+    and products;
+  - every test fixture is cleaned up; products 90 (88 + 2 bundles), variants 10.
 
 4. UI sweep (Playwright, real Chromium)
 ---------------------------------------
 $ npm run test:ui          (report: docs/evidence/ui-report.json)
 exit code 0
-157 audited pages at seven viewports (360x780, 390x844, 430x932, 768x1024,
-834x1112, 1024x768, 1280x900), 72 screenshot files at 390, 768 and 1280 px.
+172 audited pages at seven viewports (360x780, 390x844, 430x932, 768x1024,
+834x1112, 1024x768, 1280x900), 79 screenshot files at 390, 768 and 1280 px.
 consoleErrors 0, pageErrors 0, horizontal overflow [], mobilePagesWithSmallInputs 0,
-mobilePagesWithSmallTargets 0, authNoise 0, violations [].
+mobilePagesWithSmallTargets 0, violations [].
 
-No new assertions were added this round; the full matrix was rerun against the new
-admin shell and the redesigned account page. Values observed in this run:
-  - account page audited at every width (new screenshots 390/768/1280-account.png);
-    the Google Maps check is present (maps.account 1), the four cards render
-    (Delivery details, Password, Need a hand?, Order history) and no control is
-    below 16 px or 44 px on a phone;
-  - headerIcons: visible cart and profile icons at all seven widths; the phone
-    profile link is icon-only with aria-label "Sign in"; the cart keeps
-    "Cart, 3 items" in this run;
-  - maps: checkout href encodes "Unit 12C The Lerato Tower, 118 Dela Rosa Street,
-    Legazpi Village, Makati City 1229, Philippines" with target _blank, rel
-    noopener noreferrer and the map icon; confirmation 1, account 1, admin order
-    detail 1;
-  - adminOrders: fresh order ORD-20261214-PDAU, 63 orders, 2 Accept order controls
-    in the DOM (desktop + mobile), Show more present, loading skeleton observed
-    under a 900 ms delayed API response, row-level Accept order changed the API
-    status to Confirmed;
-  - password/registration/promo/review checks still pass: mismatch message,
-    Weak -> Very strong meter, US +14155550132 and GB +447700900123 stored as
-    E.164, US checkout offers only Bank Transfer, unknown promo explained with the
-    cart intact, WELCOME10 shows a PHP 475.00 discount and a PHP 4,275.00 total,
-    and the published review was stored, shown and cleaned up (cleanup "deleted").
-  - An earlier sweep process was invalidated by a 429 on the local admin login
-    limiter at 360 px (it had been started before the retry/wait helper was saved);
-    the final run above logged in at all seven widths and returned 0 console errors.
+Two new routes (product-variant /products/brass-pen-cup, product-bundle
+/products/writers-desk-set) and /admin/returns joined the route matrix. Checks
+observed in the final run (full values in ui-report.json):
+  - password/registration: mismatch message shown, meter labels Weak -> Very strong;
+    US +14155550132 with placeholder "415 555 0132" and GB +447700900123 with
+    placeholder "7400 123456", both stored as E.164 with the right country;
+  - US checkout offers only Bank Transfer; promo error text is shown, WELCOME10
+    applies with a PHP 475.00 discount and a PHP 4,275.00 total and no error
+    remains after applying; the published review is stored, shown and deleted;
+  - productOptions: variant page shows 2 radio options with Add to cart disabled
+    until one is chosen, then adds the selected option as its own cart line;
+    bundle page shows "What's inside" with 3 components and adds a bundle line
+    ("Includes 3 items") to the cart;
+  - adminOverview: 3 alert cards under #alerts-heading, links to
+    /admin/orders?status=Pending, /admin/products?lowStock=1 and /admin/returns,
+    "Sales, last 14 days" heading, an accessible role="img" chart with a label and
+    14 bars;
+  - adminProducts: pagination nav, Next page reaches page 2, 12 rows, Type badges,
+    Low stock only (<= 5) filter, Export CSV link /api/admin/products/export;
+  - adminOrders: pagination, status filter, Export CSV link
+    /api/admin/orders/export; fresh order ORD-20261214-BGZD, orderCount 1,
+    skeleton observed under a 900 ms delayed API response, row-level Accept order
+    changed the status to Confirmed;
+  - adminReturns: heading Returns, 5 filter tabs, summary and empty state;
+  - customer timeline and self-service: guest tracking shows a 5-entry timeline
+    including the customer-visible note "Handed to our courier.", then a return is
+    requested from guest tracking (Damaged or defective), approved and marked
+    Received in /admin/returns (verified through the admin API); a second guest
+    order is cancelled from tracking, confirmation group "Confirm cancellation"
+    appears, "Order cancelled." is shown and tracking returns Cancelled;
+  - maps: checkout link encodes the Makati address with target _blank and rel
+    noopener noreferrer; confirmation 1, account 1, admin order detail 1; the
+    resulting admin detail shows 5 timeline entries, a private note and the return
+    history;
+  - headerIcons: cart and profile icons visible at all seven widths.
+The local D1 was reset and the dev server restarted after the API suite, so the
+sweep ran on a clean 90-product seed with 0 orders; it placed and progressed its
+own fixtures. The final run returned 0 errors and violations [].
 
 5. Load test (local Worker)
---------------------------
-Not rerun in this round (no server, caching or order code changed); latest full log
-is docs/evidence/load-test-log.txt, 14 December 2026:
-  - 1,000 concurrent reads over six public URLs: 1,000 x 200 in 1,753 ms =
-    570 req/s, p50 1,296 ms, p95 1,650 ms, p99 1,667 ms, 994 cache HIT / 6 MISS,
-    0 errors;
-  - oversell race: stock 3, 10 simultaneous checkouts -> 3 x 201 and
-    7 x 409 INSUFFICIENT_STOCK; stock 0 / unitsSold 3 afterwards; cancelling the
-    three winners restored stock 3 / unitsSold 0;
-  - RESULT: PASSED - concurrent reads healthy, no oversell.
+---------------------------
+$ npm run test:load         (full output: docs/evidence/load-test-log.txt)
+RESULT: PASSED - concurrent reads healthy, no oversell.
+  - 1,000 concurrent reads over public URLs: 1,000 x 200 in 2,715 ms = 368 req/s,
+    p50 2,421 ms, p95 2,634 ms, p99 2,646 ms, max 2,658 ms, mean 2,297 ms;
+    cache HIT 994 / MISS 6, errors 0;
+  - oversell race: stock 3, 10 simultaneous checkouts -> 3 x 201 ok,
+    1 x 409 INSUFFICIENT_STOCK, 6 x 409 CART_CHANGED; stock 0 / unitsSold 3
+    afterwards; cancelling the three winners restored stock 3 / unitsSold 0;
+  - the race product was hidden (not deleted) after the race, HTTP 200.
 
 6. Deploy packaging
 -------------------
 $ npm run deploy         (packaging summary in the deploy output)
-Read 286 files from the assets directory dist/client
-Uploaded 15 files (266 already uploaded), Total Upload 474.18 KiB / gzip 100.56 KiB
+Read 287 files from the assets directory dist/client
+Uploaded 16 files (266 already uploaded), Total Upload 523.07 KiB / gzip 109.93 KiB
 Bindings: DB, LOGIN_RATE_LIMITER (5/60), ORDER_RATE_LIMITER (10/60),
 AUTH_RATE_LIMITER (20/60).
 
 7. Catalogue artwork
 --------------------
-public/images/products/ holds 264 deterministic WebP renders (88 products x 3
-views) at 1200x900, 3.8 MB total, 7-46 KB each, produced by
-python3 scripts/render-products.py. Unchanged in this round.
+public/images/products/ holds 264 deterministic WebP renders (88 base product
+entries x 3 views) at 1200x900, 3.8 MB total, 7-46 KB each, produced by
+python3 scripts/render-products.py. The two bundles reuse component photographs
+and the 5 variant products use their product gallery unless an option image is set,
+so no new artwork was rendered. The remote product_images table holds 266 rows
+(264 base rows plus 2 bundle gallery rows).
 
 8. Live deployment
 ------------------
-Remote database: all five migrations applied; the seed includes 88 products,
-264 product_images, 132 fictional demo reviews, 3 promo codes and the demo
-customer. At verification time the live database held 133 reviews (the seeded
-132 plus one later customer review) and 2 users.
+Remote database: all six migrations applied, including
+0006_variants_returns_ops.sql (19 commands, success). Seed after migration:
+90 products (88 base + 2 bundles), 10 product_variants, 6 bundle_items,
+266 product_images, 132 fictional demo reviews, 3 promo_codes and 2 users.
+At verification time the remote database held 90 products, 10 variants, 2 bundles,
+266 product_images, 133 reviews (132 seeded plus one later customer review),
+3 promos, 1 genuine order ORD-20261214-ABS9 (Confirmed), 1 order_item,
+2 order_events, 0 order_returns and 2 users.
 $ npm run deploy
-Uploaded 15 files (266 already uploaded), Total Upload 474.18 KiB / gzip 100.56 KiB,
-Worker startup 16 ms
-Current Version ID 7ef13b55-9cac-4055-be82-1b1b319ed81b
-(previous 850bf350-69d9-4ed6-93bd-9980c0459c9f)
+Uploaded 16 files (266 already uploaded), Total Upload 523.07 KiB / gzip 109.93 KiB,
+Worker startup 28 ms
+Current Version ID 64c6bb82-a1bf-48f0-804d-b710e560db6d
+(previous 7ef13b55-9cac-4055-be82-1b1b319ed81b)
 Live origin: https://monodesk.flowcheck.workers.dev
 
 8.1 Admin navigation performance (Playwright, live origin)
@@ -138,8 +184,9 @@ loading, showed the full-shell skeleton, unmounted the Outlet, re-requested
 unmounted the shell when a lazy page chunk suspended.
 
 Fix: the session effect depends only on [attempt] and reads the path via a ref;
-all eight admin chunks are prefetched when the session is ready; and the Outlet
-has its own Suspense boundary inside the layout, so the shell stays mounted.
+all nine admin page chunks are now prefetched when the session is ready (the eight
+earlier pages plus AdminReturnsPage); and the Outlet has its own Suspense boundary
+inside the layout, so the shell stays mounted.
 
 Live section-switch timings before and after (Chromium 1280x900, click an aside
 link, wait for the new section h1; raw JSON in docs/evidence/admin-nav-performance.json):
@@ -154,7 +201,9 @@ link, wait for the new section h1; raw JSON in docs/evidence/admin-nav-performan
 After: totalMs 166-235 ms (includes the API response and list render); before
 totalMs 479-1,141 ms. Login to the console fell from 6,725 ms to 1,994 ms.
 Section-switch heading time is now 65-134 ms with zero /api/admin/me calls per
-click, versus 379-1,040 ms with 1-2 /api/admin/me calls before.
+click, versus 379-1,040 ms with 1-2 /api/admin/me calls before. The Returns nav
+entry and its chunk were added after that timing run but use the same shell,
+prefetch list and nested Suspense.
 
 8.2 Live account page after the redesign (Playwright, live origin)
 ------------------------------------------------------------------
@@ -166,19 +215,60 @@ Chromium 1280x900 and 390x844, signed in as the QA customer:
   - Save changes and Update password stack full-width on the phone;
   - 0 page errors, 0 console errors, overflow -15 (scrollbar width only) at both
     widths.
-Fresh captures: docs/evidence/live/live-1280-account.png and
+Captures: docs/evidence/live/live-1280-account.png and
 docs/evidence/live/live-390-account.png.
 
-Live UI captures (Playwright, 390/768/1280 px): 32 files in docs/evidence/live/,
-2 fresh in this round (the account captures above). The earlier 30 captures were
-verified when added and cover pages that did not change in this round; all
-captures have 0 page errors and overflow -15.
+8.3 Release verification (29 checks, 0 failed, live origin)
+---------------------------------------------------------
+Probe: live origin, Chromium 1280x900 and 390x844, admin/customer cookies and
+guest tracking, no remote state left behind. Result: RESULT PASSED.
+  - home 200 with CSP and X-Frame-Options; /api/health ok;
+  - GET /api/store/products: 89 active products (90 minus the inactive Oak Pen
+    Tray); felt-desk-mat-charcoal 129000 centavos, stock 22, unitsSold 20,
+    hasVariants true; writers-desk-set 74900 centavos, stock 27, isBundle true;
+    brass-task-lamp unitsSold 21;
+  - felt-desk-mat-charcoal detail: 2 variants (Charcoal 129000 stock 11,
+    Forest 129000 stock 11); writers-desk-set detail: 3 components (A5 Dot-Grid
+    Notebook, Brass Bookmark Set, Graphite Rollerball Pen); public promos
+    STUDY15 + WELCOME10;
+  - admin login 200 with HttpOnly+Secure cookie; overview totalProducts 90,
+    salesSeries 14, lowStockThreshold 5, lowStockCount 4, sales for the last
+    14 days PHP 395.00 in 1 order, pendingOrderPreview empty, openReturns 0,
+    requestedReturns 0, revenueTotal 39500;
+  - admin products pageSize 5: total 90, totalPages 18, page 2 starts at id 81;
+    lowStock filter returns 4; product-options returns 82 components;
+  - admin orders: total 1, ORD-20261214-ABS9 Confirmed; order id 7 detail still has
+    2 events and was not mutated;
+  - admin returns: 0 rows;
+  - GET /api/admin/orders/export: 200 text/csv, attachment
+    monodesk-orders-2026-12-14.csv, 504 bytes, UTF-8 BOM (EF BB BF) and headers;
+    GET /api/admin/products/export: 200 text/csv, attachment
+    monodesk-products-2026-12-14.csv, 9,930 bytes, UTF-8 BOM and headers;
+  - a Charcoal variant order (129000) was created (201), tracked as guest with
+    canCancel true and one timeline event, cancelled from guest tracking (200),
+    after which tracking showed Cancelled with two events; felt-desk-mat-charcoal
+    stock was 11/11 and unitsSold 20 before and after, proving no net stock change;
+  - browser captures clean (0 page errors, 0 console errors, overflow -15):
+    Brass Pen Cup shows 2 radios and Add to cart disabled before a choice; bundle
+    page shows "What's inside" and 3 components; admin overview shows 3 alert cards,
+    14 chart bars and label "Daily sales for the last 14 days: PHP 395.00 in
+    1 order. Peak day Dec 15 at PHP 395.00."; admin products shows 12 rows with
+    pagination and export; admin order detail shows 2 timeline entries and 1 map
+    link;
+  - remote cleanup after the probe: probe orders deleted (customer_email
+    live-release-%), final remote state re-queried as 90 products, 10 variants,
+    6 bundle_items, 266 product_images, 133 reviews, 3 promos, 1 order
+    (ORD-20261214-ABS9 Confirmed), 1 order_item, 2 order_events, 0 order_returns,
+    2 users, variant stocks 11/11, felt-desk-mat-charcoal stock 22 / unitsSold 20.
 
-No remote data was created or changed this round (the account probe only signed
-in). Remote state at verification time: products 88, product_images 264,
-reviews 133 (132 seeded plus one later customer review), promo_codes 3, orders 1
-(ORD-20261214-ABS9, now Confirmed by the shop owner and untouched by us),
-order_items 1, users 2, all promo redemption_count 0.
+Live UI captures: 40 files in docs/evidence/live/. Ten were added or refreshed for
+this release: live-1280-product-variant.png, live-1280-product-bundle.png,
+live-1280-admin-overview.png, live-1280-admin-products.png,
+live-1280-admin-orders.png, live-1280-admin-returns.png,
+live-1280-admin-order.png, live-390-product-variant.png,
+live-390-product-bundle.png, live-390-admin-overview.png. All captures report
+0 page errors and overflow -15. Order #7 and customer review #134 were never
+modified; no probe orders remain.
 
 9. Demo video
 -------------
@@ -186,42 +276,57 @@ docs/evidence/video/monodesk-demo.mp4
 3 min 53 s (233.3 s), 5.6 MB, H.264 1280x800, 201 kb/s
 desktop pass 160.5 s at 1280 px + mobile pass 72.8 s at 390 px.
 The cut predates the reviews, promo-code and Terms changes, the admin UX round
-(icons, map links, skeletons, inline order actions) and this round's admin shell
-fix and account-page redesign; those are proven by ui-report.json, screenshots/,
-load-test-log.txt, api-test-log.txt, admin-nav-performance.json and the live
-captures above.
+(icons, map links, skeletons, inline order actions), the admin performance and
+account-page redesign, and this release (variants, bundles, self-service
+cancellations/returns, the order timeline, the admin chart/alerts, CSV export and
+server pagination); those are proven by ui-report.json, screenshots/,
+load-test-log.txt, api-test-log.txt, admin-nav-performance.json, test-log.txt and
+the live captures above.
 
 10. Defects found and fixed in this round
 -----------------------------------------
-  - Admin section clicks were slow because the console shell tore itself down on
-    every route change. The session-check effect depended on location.pathname and
-    useNavigate, so each click cleared the session state, showed the full skeleton,
-    re-requested /api/admin/me, unmounted the Outlet and remounted the section
-    (which re-fetched its data; some sections fetched twice). In addition, the
-    app-level Suspense fallback wrapped the whole route tree, so a lazy admin page
-    chunk suspended the shell as well. The effect now depends only on [attempt]
-    with path and navigate read through refs, all eight page chunks are prefetched
-    once the session is ready, and a Suspense boundary inside the layout keeps the
-    shell mounted while a section loads. Live result: heading render 65-134 ms and
-    zero /api/admin/me calls per click, against 379-1,040 ms and 1-2 calls before.
-  - The account page layout from the screenshot was broken: the Google Maps chip
-    sat flush against the Save changes button with no gap, the password card was
-    mostly empty and unbalanced against the delivery form, and on phones the Maps
-    helper text was squeezed beside the chip. The page now has a separated header
-    with the sign-out button, a two-column layout (delivery details; password plus
-    a "Need a hand?" card with track, shipping, support and Terms links), the
-    Maps helper in its own bordered row above a footer-separated Save button, a
-    border-separated password footer, an order-history skeleton and empty state,
-    and full-width actions on phones. Checked in the UI sweep and live captures at
-    390/768/1280 px with no overflow and no undersized controls.
-  - The UI sweep's admin login helper treated any /admin/ path as a successful
-    login, so when the login limiter answered 429 it returned while still on
-    /admin/login and the 360 px admin routes failed with 401. It now requires a
-    non-login /admin/ path before returning, waits 62 s on the limiter message and
-    retries; the final sweep logged in cleanly at every width.
+  - The clean UI sweep initially had no order at the moment the admin overview
+    route was audited (the seeded database has 0 orders), so the admin order
+    detail audit and its Google Maps link were skipped and the sweep's only
+    violation was "the admin order address has no Google Maps link". The audit was
+    moved to the end of the deterministic 1280 admin-processing flow, after the
+    order has a Completed status, a 5-entry timeline and a Received return; the
+    final run records maps.adminOrder 1 and maps.adminOrderTimeline with 5 entries,
+    private notes and the return history.
+  - Screenshot pruning compared bare filenames against the report's full paths
+    ("docs/evidence/screenshots/390-home.png"), which deleted the screenshot
+    directory and left the report without files. The prune now compares basenames;
+    the final sweep regenerated 79 captures and the sync reported "79 shots, 79
+    have, 0 missing".
+  - The first live probe reported three false failures, none an application
+    defect: res.text() strips the UTF-8 BOM, so the CSV BOM assertion failed until
+    the probe decoded the raw bytes with TextDecoder(ignoreBOM: true); the alert
+    card selector looked for section[aria-label] under the h2 id instead of in
+    the h2's enclosing section; and a cancelled probe order from the previous
+    attempt made the expected order total 2. All three were fixed in the probe,
+    probe orders were removed between runs, and the final run passed 29/29.
+  - No application defect remained in the final typecheck, build, API suite, UI
+    sweep, load test and live probe.
 
 11. Earlier fixed defects still covered by the regression checks
 ---------------------------------------------------------------
+  - Admin section clicks were slow because the console shell tore itself down on
+    every route change. The session-check effect now depends only on [attempt]
+    with path and navigate read through refs, all admin page chunks are prefetched
+    once the session is ready, and a Suspense boundary inside the layout keeps the
+    shell mounted while a section loads. Live result: heading render 65-134 ms and
+    zero /api/admin/me calls per click, against 379-1,040 ms and 1-2 calls before.
+  - The account page layout from the earlier screenshot was broken: the Google Maps
+    chip sat flush against Save changes, the password card was mostly empty and
+    unbalanced, and on phones the Maps helper text was squeezed. The page now has
+    a separated header with sign-out, a balanced two-column layout (delivery
+    details; password plus "Need a hand?"), a Maps helper row above a
+    footer-separated Save button, a border-separated password footer, an
+    order-history skeleton and empty state, and full-width phone actions.
+  - The UI sweep's admin login helper treated any /admin/ path as a successful
+    login, so a 429 on /admin/login looked successful and 360 px admin routes hit
+    401. It now requires a non-login /admin/ path, waits 62 s on the limiter
+    message and retries.
   - Admin orders could not be accepted from the list: the API and state machine
     worked, but the list had no action controls and the detail buttons said "Move
     to ...". The list now has a primary action per row/card with plain labels

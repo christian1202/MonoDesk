@@ -7,7 +7,7 @@ import { phoneError, toE164 } from "../../../shared/phone";
 import { AuthLayout } from "../../components/AuthLayout";
 import { PasswordStrength } from "../../components/PasswordStrength";
 import { PhoneField } from "../../components/PhoneField";
-import { Alert, Button, Field, inputClass, invalidClass } from "../../components/ui";
+import { Alert, Button, cx, Eyebrow, Field, inputClass, invalidClass, linkClass } from "../../components/ui";
 import { api, ApiError, fieldErrors } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 
@@ -81,16 +81,16 @@ export function RegisterPage() {
       footer={
         <>
           Already have an account?{" "}
-          <Link to="/login" className="font-medium text-ink underline underline-offset-4">
+          <Link to="/login" className={cx("font-medium text-ink", linkClass)}>
             Sign in
           </Link>
         </>
       }
     >
       <div className="space-y-6">
-        <div>
-          <p className="text-[11px] uppercase tracking-[0.22em] text-muted">Join MonoDesk</p>
-          <h2 className="mt-2 font-display text-2xl">Create your account</h2>
+        <div className="space-y-2">
+          <Eyebrow>Join MonoDesk</Eyebrow>
+          <h2 className="font-display text-2xl leading-tight">Create your account</h2>
         </div>
 
         {message ? <Alert tone="error">{message}</Alert> : null}
@@ -178,7 +178,7 @@ export function RegisterPage() {
 
         <p className="text-xs leading-relaxed text-muted">
           By creating an account you agree to the{" "}
-          <Link to="/terms" className="underline underline-offset-4 hover:text-ink">
+          <Link to="/terms" className={linkClass}>
             Terms & Conditions
           </Link>
           . This is an assessment build, so no payment details are ever collected.

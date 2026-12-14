@@ -6,6 +6,7 @@ import { MapsLink } from "../../components/MapsLink";
 import { Alert, Button, EmptyState, Eyebrow, PageLoader, StatusBadge } from "../../components/ui";
 import { api } from "../../lib/api";
 import { formatCentavos, formatDateTime } from "../../lib/format";
+import { OrderTimeline } from "./AccountPage";
 
 export function ConfirmationPage() {
   const { orderNumber = "" } = useParams();
@@ -170,6 +171,17 @@ export function ConfirmationPage() {
               <li>3. The status moves through Confirmed, Preparing and Shipped.</li>
             </ol>
             <p className="text-xs leading-relaxed text-muted">
+              Need to change something? You can cancel a Pending or Confirmed order from{" "}
+              <Link to="/track-order" className="underline underline-offset-4 hover:text-ink">
+                Track order
+              </Link>{" "}
+              or your{" "}
+              <Link to="/account" className="underline underline-offset-4 hover:text-ink">
+                account
+              </Link>
+              . Returns can be requested after delivery from either page.
+            </p>
+            <p className="text-xs leading-relaxed text-muted">
               Placing this order means you accepted our{" "}
               <Link to="/terms" className="underline underline-offset-4 hover:text-ink">
                 Terms & Conditions
@@ -178,11 +190,26 @@ export function ConfirmationPage() {
             </p>
           </div>
 
-          <Link to="/products" className="inline-block">
-            <Button variant="secondary">Keep shopping</Button>
-          </Link>
+          <div className="flex flex-wrap items-center gap-3">
+            <Link to="/products" className="inline-flex">
+              <Button variant="secondary">Keep shopping</Button>
+            </Link>
+            <Button type="button" variant="ghost" onClick={() => window.print()}>
+              Print order
+            </Button>
+          </div>
         </section>
       </div>
+
+      {Array.isArray(order.events) ? (
+        <section className="mt-8 rounded-panel border border-line bg-surface p-5 sm:p-8">
+          <h2 className="text-xl">Order timeline</h2>
+          <p className="mt-1 text-sm leading-relaxed text-muted">Updates visible to you, oldest first.</p>
+          <div className="mt-5">
+            <OrderTimeline events={order.events} />
+          </div>
+        </section>
+      ) : null}
     </div>
   );
 }

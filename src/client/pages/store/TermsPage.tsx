@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Eyebrow } from "../../components/ui";
+import { calloutClass, cx, Eyebrow, linkClass, PROSE_SHELL, proseTextClass } from "../../components/ui";
 
 const SECTIONS: { title: string; body: string[] }[] = [
   {
@@ -84,36 +84,38 @@ const SECTIONS: { title: string; body: string[] }[] = [
 
 export function TermsPage() {
   return (
-    <div className="mx-auto max-w-[880px] px-4 py-12 sm:px-6">
-      <div className="space-y-3 border-b border-line pb-8">
+    <div className={PROSE_SHELL}>
+      <header className="space-y-3">
         <Eyebrow>Legal</Eyebrow>
-        <h1 className="text-3xl sm:text-4xl">Terms & Conditions</h1>
-        <p className="max-w-2xl text-sm leading-relaxed text-muted">
+        <h1 className="font-display text-3xl leading-tight sm:text-4xl">Terms & Conditions</h1>
+        <p className="max-w-2xl text-base leading-relaxed text-ink-soft">
           The house rules for shopping, accounts, reviews and promo codes on MonoDesk. Last updated 14 December
           2026. This is a fictional demo store, and that is stated plainly where it matters.
         </p>
-      </div>
+      </header>
 
-      <div className="space-y-8 pt-8">
+      <div className="mt-10 space-y-8">
         {SECTIONS.map((section) => (
-          <section key={section.title} className="space-y-3">
-            <h2 className="text-xl sm:text-2xl">{section.title}</h2>
-            {section.body.map((paragraph) => (
-              <p key={paragraph.slice(0, 40)} className="text-sm leading-relaxed text-ink-soft">
-                {paragraph}
-              </p>
-            ))}
+          <section key={section.title} className="border-t border-line pt-6">
+            <h2 className="font-display text-xl leading-snug sm:text-2xl">{section.title}</h2>
+            <div className="mt-3 space-y-3">
+              {section.body.map((paragraph) => (
+                <p key={paragraph.slice(0, 40)} className={proseTextClass}>
+                  {paragraph}
+                </p>
+              ))}
+            </div>
           </section>
         ))}
       </div>
 
-      <aside className="mt-10 rounded-panel border border-line bg-paper-deep p-5 text-sm leading-relaxed text-ink-soft">
+      <aside className={cx(calloutClass, "mt-12 text-sm leading-relaxed text-ink-soft")}>
         Related pages:{" "}
-        <Link to="/support/shipping-returns" className="font-medium underline underline-offset-4 hover:text-ink">
+        <Link to="/support/shipping-returns" className={cx("font-medium text-ink", linkClass)}>
           Shipping and returns
         </Link>
         {" · "}
-        <Link to="/support/contact" className="font-medium underline underline-offset-4 hover:text-ink">
+        <Link to="/support/contact" className={cx("font-medium text-ink", linkClass)}>
           Contact us
         </Link>
       </aside>

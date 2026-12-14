@@ -1,4 +1,5 @@
 import { and, desc, eq, gt, isNull, ne, sql } from "drizzle-orm";
+import { CANCELLABLE_ORDER_STATUSES } from "../../shared/order-rules";
 import type { AccountOrderSummary, AccountUser } from "../../shared/dto";
 import type { Database } from "../db/client";
 import { orders, passwordResets, userSessions, users } from "../db/schema";
@@ -6,6 +7,7 @@ import { utf8 } from "../lib/crypto";
 import { HttpError, isUniqueViolation } from "../lib/errors";
 import { hashPassword, verifyPassword } from "../lib/password";
 import { nowIso } from "../lib/time";
+import { loadLatestReturns } from "./returns";
 
 const SESSION_TOKEN_BYTES = 32;
 const PASSWORD_RESET_MINUTES = 30;
@@ -265,12 +267,24 @@ export async function listAccountOrders(db: Database, userId: number): Promise<A
     .where(eq(orders.userId, userId))
     .orderBy(desc(orders.createdAt), desc(orders.id));
 
-  return rows.map((row) => ({
-    id: row.id,
-    orderNumber: row.orderNumber,
-    status: row.status as AccountOrderSummary["status"],
-    totalCentavos: row.totalCentavos,
-    createdAt: row.createdAt,
-    itemCount: row.itemCount,
-  }));
+  const latestReturns = await loadLatestReturns(
+    db,
+    rows.map((row) => row.id),
+  );
+
+  return rows.map((row) => {
+    const latest = latestReturns.get(row.id) ?? null;
+    const status = row.status as AccountOrderSummary["status"];
+    return {
+      id: row.id,
+      orderNumber: row.orderNumber,
+      status,
+      totalCentavos: row.totalCentavos,
+      createdAt: row.createdAt,
+      itemCount: row.itemCount,
+      canCancel: CANCELLABLE_ORDER_STATUSES.includes(status),
+      canReturnRequest: status === "Completed" && (latest === null || latest.status === "Declined"),
+      latestReturnStatus: latest?.status ?? null,
+    };
+  });
 }

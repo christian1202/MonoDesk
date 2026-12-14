@@ -1,15 +1,19 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { ORDER_STATUSES, type OrderStatus } from "../../shared/order-rules";
+import { ORDER_STATUSES, RETURN_STATUSES, type OrderStatus } from "../../shared/order-rules";
+import type { AdminProduct } from "../../shared/dto";
 import {
   adminLoginSchema,
   categoryInputSchema,
+  orderNoteSchema,
   orderStatusSchema,
   productInputSchema,
   productUpdateSchema,
   promoInputSchema,
   promoUpdateSchema,
+  returnUpdateSchema,
 } from "../../shared/schemas";
+import { csvDownload, toCsv } from "../lib/csv";
 import { utf8, timingSafeEqual } from "../lib/crypto";
 import { HttpError } from "../lib/errors";
 import { parseBody, parseInput } from "../lib/http";
@@ -22,6 +26,7 @@ import * as catalog from "../services/catalog";
 import * as metrics from "../services/metrics";
 import * as orderService from "../services/orders";
 import * as promos from "../services/promos";
+import * as returns from "../services/returns";
 import * as reviews from "../services/reviews";
 import type { AppContext } from "../types";
 
@@ -45,16 +50,41 @@ function cleanQuery(c: { req: { query(): Record<string, string> } }): Record<str
   return cleaned;
 }
 
+const paginationShape = {
+  page: z.coerce.number().int().min(1).optional(),
+  pageSize: z.coerce.number().int().min(1).max(100).optional(),
+};
+
 const adminProductQuerySchema = z.object({
   q: z.string().trim().max(120).optional(),
   categoryId: z.coerce.number().int().positive().optional(),
   status: z.enum(["all", "active", "inactive"]).optional(),
+  lowStock: z.enum(["1", "0", "true", "false"]).optional(),
+  ...paginationShape,
 });
 
 const adminOrderQuerySchema = z.object({
   q: z.string().trim().max(120).optional(),
   status: z.enum(ORDER_STATUSES).optional(),
+  ...paginationShape,
 });
+
+function pesos(centavos: number): string {
+  return (centavos / 100).toFixed(2);
+}
+
+function todayStamp(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function productFilters(query: z.infer<typeof adminProductQuerySchema>) {
+  return {
+    q: query.q,
+    categoryId: query.categoryId,
+    status: query.status ?? "all" as const,
+    lowStock: query.lowStock === "1" || query.lowStock === "true",
+  };
+}
 
 export const adminRoutes = new Hono<AppContext>();
 
@@ -101,11 +131,77 @@ protectedRoutes.get("/customers", async (c) => {
 protectedRoutes.get("/products", async (c) => {
   const query = parseInput(adminProductQuerySchema, cleanQuery(c));
   const db = c.get("db");
-  const [products, categories] = await Promise.all([
-    catalog.listAdminProducts(db, { ...query, status: query.status ?? "all" }),
+  const [page, categories] = await Promise.all([
+    catalog.listAdminProducts(db, {
+      ...productFilters(query),
+      page: query.page,
+      pageSize: query.pageSize,
+    }),
     catalog.listAdminCategories(db),
   ]);
-  return c.json({ products, categories });
+  return c.json({
+    products: page.products,
+    categories,
+    total: page.total,
+    page: page.page,
+    pageSize: page.pageSize,
+    totalPages: page.totalPages,
+  });
+});
+
+/** Product choices for the bundle component picker: active single-SKU products only. */
+protectedRoutes.get("/product-options", async (c) => {
+  const products = await catalog.listBundleComponentOptions(c.get("db"));
+  return c.json({ products });
+});
+
+protectedRoutes.get("/products/export", async (c) => {
+  const query = parseInput(adminProductQuerySchema, cleanQuery(c));
+  const db = c.get("db");
+  const filters = productFilters(query);
+  const all: AdminProduct[] = [];
+  let page = 1;
+  let totalPages = 1;
+  do {
+    const result = await catalog.listAdminProducts(db, { ...filters, page, pageSize: 100 });
+    all.push(...result.products);
+    totalPages = result.totalPages;
+    page += 1;
+  } while (page <= totalPages);
+
+  const csv = toCsv(
+    [
+      "Product ID",
+      "Name",
+      "Slug",
+      "Category",
+      "Price (PHP)",
+      "Stock",
+      "Units sold",
+      "Status",
+      "Type",
+      "Options",
+      "Updated",
+    ],
+    all.map((product) => [
+      product.id,
+      product.name,
+      product.slug,
+      product.categoryName,
+      pesos(product.priceCentavos),
+      product.stock,
+      product.soldCount,
+      product.isActive ? "Active" : "Inactive",
+      product.isBundle ? "Bundle" : product.hasVariants ? "Variants" : "Single",
+      product.variants.length,
+      product.updatedAt,
+    ]),
+  );
+  return c.body(csv, 200, {
+    "content-type": "text/csv; charset=utf-8",
+    "content-disposition": csvDownload(`monodesk-products-${todayStamp()}.csv`),
+    "cache-control": "no-store",
+  });
 });
 
 protectedRoutes.post("/products", async (c) => {
@@ -196,24 +292,112 @@ protectedRoutes.delete("/promos/:id", async (c) => {
 
 protectedRoutes.get("/orders", async (c) => {
   const query = parseInput(adminOrderQuerySchema, cleanQuery(c));
-  const orders = await orderService.listAdminOrders(c.get("db"), {
+  const page = await orderService.listAdminOrders(c.get("db"), {
+    status: query.status as OrderStatus | undefined,
+    q: query.q,
+    page: query.page,
+    pageSize: query.pageSize,
+  });
+  return c.json({
+    orders: page.orders,
+    total: page.total,
+    page: page.page,
+    pageSize: page.pageSize,
+    totalPages: page.totalPages,
+  });
+});
+
+protectedRoutes.get("/orders/export", async (c) => {
+  const query = parseInput(adminOrderQuerySchema, cleanQuery(c));
+  const rows = await orderService.exportAdminOrders(c.get("db"), {
     status: query.status as OrderStatus | undefined,
     q: query.q,
   });
-  return c.json({ orders, total: orders.length });
+  const csv = toCsv(
+    [
+      "Order number",
+      "Placed at (UTC)",
+      "Status",
+      "Customer",
+      "Email",
+      "Phone",
+      "Country",
+      "Delivery address",
+      "Payment method",
+      "Items",
+      "Subtotal (PHP)",
+      "Discount (PHP)",
+      "Promo code",
+      "Total (PHP)",
+    ],
+    rows.map((row) => [
+      row.orderNumber,
+      row.createdAt,
+      row.status,
+      row.customerName,
+      row.customerEmail,
+      row.contactNumber,
+      row.deliveryCountry,
+      row.deliveryAddress,
+      row.paymentMethod,
+      row.itemCount,
+      pesos(row.subtotalCentavos),
+      pesos(row.discountCentavos),
+      row.promoCode ?? "",
+      pesos(row.totalCentavos),
+    ]),
+  );
+  return c.body(csv, 200, {
+    "content-type": "text/csv; charset=utf-8",
+    "content-disposition": csvDownload(`monodesk-orders-${todayStamp()}.csv`),
+    "cache-control": "no-store",
+  });
 });
 
 protectedRoutes.get("/orders/:id", async (c) => {
-  const order = await orderService.getOrderDetail(c.get("db"), positiveId(c.req.param("id")));
+  const order = await orderService.getOrderDetail(c.get("db"), positiveId(c.req.param("id")), {
+    includeInternal: true,
+  });
   return c.json({ order });
 });
 
+protectedRoutes.post("/orders/:id/notes", async (c) => {
+  const input = await parseBody(c, orderNoteSchema);
+  const order = await orderService.addOrderNote(c.get("db"), positiveId(c.req.param("id")), input);
+  return c.json({ order }, 201);
+});
+
 protectedRoutes.patch("/orders/:id/status", async (c) => {
-  const { status } = await parseBody(c, orderStatusSchema);
-  const order = await orderService.updateOrderStatus(c.get("db"), positiveId(c.req.param("id")), status);
+  const { status, note } = await parseBody(c, orderStatusSchema);
+  const order = await orderService.updateOrderStatus(c.get("db"), positiveId(c.req.param("id")), status, {
+    note,
+    includeInternal: true,
+  });
   // Cancelling restores stock and units_sold, so cached catalogue reads are now stale.
   purgeCatalogCache();
   return c.json({ order });
+});
+
+protectedRoutes.get("/returns", async (c) => {
+  const status = c.req.query("status");
+  const parsedStatus = status && (RETURN_STATUSES as readonly string[]).includes(status)
+    ? (status as (typeof RETURN_STATUSES)[number])
+    : undefined;
+  const list = await returns.listAdminReturns(c.get("db"), { status: parsedStatus });
+  return c.json({ returns: list, total: list.length });
+});
+
+protectedRoutes.get("/returns/:id", async (c) => {
+  const record = await returns.getAdminReturn(c.get("db"), positiveId(c.req.param("id")));
+  return c.json({ return: record });
+});
+
+protectedRoutes.patch("/returns/:id", async (c) => {
+  const input = await parseBody(c, returnUpdateSchema);
+  const record = await returns.updateAdminReturn(c.get("db"), positiveId(c.req.param("id")), input);
+  // Moving a return to Received restocks the items, so catalogue reads may be stale.
+  purgeCatalogCache();
+  return c.json({ return: record });
 });
 
 // Mounted last so every protected handler above is registered before Hono copies routes.

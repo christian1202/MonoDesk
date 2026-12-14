@@ -10,15 +10,33 @@ import { MapsLink } from "../../components/MapsLink";
 import { Alert, Button, ErrorNotice, Field, inputClass, SectionHeading, selectClass, textareaClass } from "../../components/ui";
 import { api, ApiError, fieldErrors } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
-import { useCart } from "../../lib/cart";
+import { cartLineKey, useCart, type CartSnapshot } from "../../lib/cart";
 import { formatCentavos, pluralise } from "../../lib/format";
 
 interface ChangeNotice {
   productId: number;
+  variantId?: number | null;
   name?: string;
   issue: string;
   message: string;
 }
+
+/** Cart lines carry their selected option and effective price through to every server call. */
+function orderItem(line: CartSnapshot) {
+  return {
+    productId: line.productId,
+    ...(line.variantId != null ? { variantId: line.variantId } : {}),
+    quantity: line.quantity,
+    seenPriceCentavos: line.priceCentavos,
+  };
+}
+
+const ITEM_FIELD_LABELS: Record<string, string> = {
+  productId: "product",
+  variantId: "option",
+  quantity: "quantity",
+  seenPriceCentavos: "price",
+};
 
 const PAYMENT_COPY: Record<PaymentMethod, string> = {
   "Cash on Delivery": "Pay the courier in cash when the parcel arrives.",
@@ -82,6 +100,9 @@ export function CheckoutPage() {
   // The server owns every discount calculation. When the cart or the applied code
   // changes, ask it again instead of trusting an old summary.
   const appliedPromoCode = promoQuote?.code ?? null;
+  const itemsKey = items
+    .map((line) => cartLineKey(line) + ":" + line.quantity + ":" + line.priceCentavos)
+    .join("|");
   useEffect(() => {
     if (!appliedPromoCode) {
       return;
@@ -90,11 +111,7 @@ export function CheckoutPage() {
     api<CartPreview>("/api/store/cart/preview", {
       method: "POST",
       body: {
-        items: items.map((line) => ({
-          productId: line.productId,
-          quantity: line.quantity,
-          seenPriceCentavos: line.priceCentavos,
-        })),
+        items: items.map(orderItem),
         promoCode: appliedPromoCode,
       },
     })
@@ -113,7 +130,7 @@ export function CheckoutPage() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [subtotalCentavos, appliedPromoCode]);
+  }, [itemsKey, appliedPromoCode]);
 
   async function applyPromo() {
     const raw = promoCodeInput.trim().toUpperCase();
@@ -128,11 +145,7 @@ export function CheckoutPage() {
       const body = await api<CartPreview>("/api/store/cart/preview", {
         method: "POST",
         body: {
-          items: items.map((line) => ({
-            productId: line.productId,
-            quantity: line.quantity,
-            seenPriceCentavos: line.priceCentavos,
-          })),
+          items: items.map(orderItem),
           promoCode: raw,
         },
       });
@@ -178,6 +191,18 @@ export function CheckoutPage() {
   }
 
   const errors = fieldErrors(error);
+  // Zod reports item problems as items.<index>.<field>; translate them into readable lines.
+  const itemErrors = Object.entries(errors).flatMap(([path, message]) => {
+    const match = /^items\.(\d+)\.([A-Za-z]+)$/.exec(path);
+    if (!match) return [];
+    const index = Number(match[1]);
+    const line = items[index];
+    const fieldKey = match[2] ?? "";
+    const field = ITEM_FIELD_LABELS[fieldKey] ?? fieldKey;
+    const label = line ? line.name + (line.variantName ? " – " + line.variantName : "") : "Item " + (index + 1);
+    return [line ? label + " (" + field + "): " + message : "Item " + (index + 1) + " (" + field + "): " + message];
+  });
+  const cartChanged = error instanceof ApiError && error.code === "CART_CHANGED";
   const itemCount = items.reduce((sum, line) => sum + line.quantity, 0);
   const discountCentavos = promoQuote?.discountCentavos ?? 0;
   const totalCentavos = subtotalCentavos - discountCentavos;
@@ -209,11 +234,7 @@ export function CheckoutPage() {
           paymentMethod: form.paymentMethod,
           notes: form.notes.trim() ? form.notes : undefined,
           promoCode: promoQuote?.code,
-          items: items.map((line) => ({
-            productId: line.productId,
-            quantity: line.quantity,
-            seenPriceCentavos: line.priceCentavos,
-          })),
+          items: items.map(orderItem),
         },
       });
       window.sessionStorage.setItem("monodesk.lastOrder", JSON.stringify(body.order));
@@ -243,16 +264,45 @@ export function CheckoutPage() {
           {error ? (
             <div className="space-y-3">
               <ErrorNotice error={error} />
-              {changes && changes.length > 0 ? (
-                <Alert tone="warning" title="Your cart changed">
+              {itemErrors.length > 0 && !cartChanged ? (
+                <Alert tone="error" title="Some items could not be ordered">
                   <ul className="list-disc space-y-1 pl-4">
-                    {changes.map((change) => (
-                      <li key={change.productId}>
-                        {change.name ? change.name + ": " : ""}
-                        {change.message}
-                      </li>
+                    {itemErrors.map((message, index) => (
+                      <li key={index}>{message}</li>
                     ))}
                   </ul>
+                  <Link to="/cart" className="mt-2 inline-block text-xs font-medium underline underline-offset-4">
+                    Review your cart
+                  </Link>
+                </Alert>
+              ) : null}
+              {cartChanged ? (
+                <Alert tone="warning" title="Your cart changed">
+                  {changes && changes.length > 0 ? (
+                    <ul className="list-disc space-y-1 pl-4">
+                      {changes.map((change) => {
+                        const matching = items.find(
+                          (line) =>
+                            line.productId === change.productId &&
+                            (line.variantId ?? null) === (change.variantId ?? null),
+                        );
+                        const variantName = matching?.variantName ?? null;
+                        const label = change.name ?? matching?.name ?? "Item";
+                        return (
+                          <li key={change.productId + ":" + (change.variantId ?? "")}>
+                            {label}
+                            {variantName ? " – " + variantName : ""}
+                            {": "}
+                            {change.message}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  ) : (
+                    <p>
+                      Stock, options or pricing changed since you opened checkout. Review your cart and try again.
+                    </p>
+                  )}
                   <Link to="/cart" className="mt-2 inline-block text-xs font-medium underline underline-offset-4">
                     Review your cart
                   </Link>
@@ -401,17 +451,30 @@ export function CheckoutPage() {
           <div className="space-y-4 rounded-panel border border-line bg-surface p-5 sm:p-6">
             <h2 className="text-xl">Order summary</h2>
             <ul className="divide-y divide-line text-sm">
-              {items.map((line) => (
-                <li key={line.productId} className="flex items-start justify-between gap-3 py-2.5">
-                  <span>
-                    <span className="block leading-snug">{line.name}</span>
-                    <span className="text-xs text-muted tabular-nums">
-                      {line.quantity} × {formatCentavos(line.priceCentavos)}
+              {items.map((line) => {
+                const rowKey = cartLineKey(line);
+                return (
+                  <li key={rowKey} className="flex items-start justify-between gap-3 py-2.5">
+                    <span className="min-w-0">
+                      <span className="block leading-snug">{line.name}</span>
+                      {line.variantName ? (
+                        <span className="block text-xs text-muted">Option: {line.variantName}</span>
+                      ) : null}
+                      {line.bundleItemCount != null && line.bundleItemCount > 0 ? (
+                        <span className="block text-xs text-muted">
+                          Includes {pluralise(line.bundleItemCount, "item")}
+                        </span>
+                      ) : null}
+                      <span className="text-xs text-muted tabular-nums">
+                        {line.quantity} × {formatCentavos(line.priceCentavos)}
+                      </span>
                     </span>
-                  </span>
-                  <span className="tabular-nums">{formatCentavos(line.priceCentavos * line.quantity)}</span>
-                </li>
-              ))}
+                    <span className="shrink-0 tabular-nums">
+                      {formatCentavos(line.priceCentavos * line.quantity)}
+                    </span>
+                  </li>
+                );
+              })}
             </ul>
             <div className="border-t border-line pt-3">
               <label htmlFor="promoCode" className="text-[13px] font-medium text-ink-soft">

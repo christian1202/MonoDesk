@@ -16,6 +16,9 @@ interface CallResult {
   body: any;
   setCookies: string[];
   retryAfterSeconds: number | null;
+  contentType: string | null;
+  contentDisposition: string | null;
+  rawText: string;
 }
 
 let passed = 0;
@@ -50,7 +53,9 @@ async function call(
     body: options.body === undefined ? undefined : JSON.stringify(options.body),
   });
 
-  const text = await response.text();
+  // Decode raw bytes with ignoreBOM so CSV exports keep their leading BOM for assertions.
+  const buffer = await response.arrayBuffer();
+  const text = new TextDecoder("utf-8", { ignoreBOM: true }).decode(buffer);
   let body: any = null;
   try {
     body = text ? JSON.parse(text) : null;
@@ -64,6 +69,9 @@ async function call(
     body,
     setCookies: response.headers.getSetCookie?.() ?? [],
     retryAfterSeconds: retryAfter === null ? null : Number(retryAfter),
+    contentType: response.headers.get("content-type"),
+    contentDisposition: response.headers.get("content-disposition"),
+    rawText: text,
   };
 }
 
@@ -72,15 +80,30 @@ async function call(
  * inside one window would exhaust it, so a 429 waits out the advertised window once and
  * retries; the limiter itself is asserted separately in the security section.
  */
-async function createOrder(args: { body: unknown }): Promise<CallResult> {
-  const first = await call("POST", "/api/store/orders", args);
-  if (first.status !== 429) {
-    return first;
+async function createOrder(args: { body: unknown; cookie?: string }): Promise<CallResult> {
+  let result = await call("POST", "/api/store/orders", args);
+  for (let attempt = 0; attempt < 2 && result.status === 429; attempt += 1) {
+    const waitSeconds = Math.min(result.retryAfterSeconds ?? 60, 90);
+    console.log(`  ....  order rate limit reached, waiting ${waitSeconds}s for the window to reset`);
+    await new Promise((resolve) => setTimeout(resolve, waitSeconds * 1000));
+    result = await call("POST", "/api/store/orders", args);
   }
-  const waitSeconds = Math.min(first.retryAfterSeconds ?? 60, 90);
-  console.log(`  ....  order rate limit reached, waiting ${waitSeconds}s for the window to reset`);
-  await new Promise((resolve) => setTimeout(resolve, waitSeconds * 1000));
-  return call("POST", "/api/store/orders", args);
+  return result;
+}
+
+async function retryOnRateLimit(
+  run: () => Promise<CallResult>,
+  label: string,
+  attempts = 3,
+): Promise<CallResult> {
+  let result = await run();
+  for (let attempt = 1; attempt < attempts && result.status === 429; attempt += 1) {
+    const waitSeconds = Math.min(result.retryAfterSeconds ?? 60, 90);
+    console.log(`  ....  ${label} rate limited, waiting ${waitSeconds}s for the window to reset`);
+    await new Promise((resolve) => setTimeout(resolve, waitSeconds * 1000));
+    result = await run();
+  }
+  return result;
 }
 
 function sessionCookie(result: CallResult): string {
@@ -283,7 +306,14 @@ async function main(): Promise<void> {
   console.log("\nAdmin overview and customers");
   const overview = await call("GET", "/api/admin/overview", { cookie });
   const adminProducts = await call("GET", "/api/admin/products", { cookie });
-  check("overview returns six KPIs", overview.status === 200 && Object.keys(overview.body.overview).length === 6, overview.body);
+  check(
+    "overview returns the six core KPIs",
+    overview.status === 200 &&
+      ["totalProducts", "totalOrders", "pendingOrders", "completedOrders", "uniqueCustomers", "completedSalesCentavos"].every(
+        (key) => typeof overview.body?.overview?.[key] === "number",
+      ),
+    overview.body,
+  );
   check(
     "overview counts every product",
     overview.body.overview.totalProducts === adminProducts.body.products.length,
@@ -879,6 +909,1080 @@ async function main(): Promise<void> {
   const otherCookie = customerCookie(newLogin);
   const accountOrderLink = await call("GET", "/api/account/orders/" + (order?.orderNumber ?? ""), { cookie: otherCookie });
   check("another customer cannot open that order", accountOrderLink.status === 404, accountOrderLink.status);
+
+  console.log("\nVariants and bundles catalog");
+
+  const allProducts = await call("GET", "/api/store/products?page=1&pageSize=100");
+  const listedProducts = allProducts.body?.products ?? [];
+  check(
+    "store product listings expose hasVariants and isBundle booleans",
+    allProducts.status === 200 &&
+      listedProducts.length >= 1 &&
+      listedProducts.every(
+        (product: any) => typeof product.hasVariants === "boolean" && typeof product.isBundle === "boolean",
+      ),
+    listedProducts.slice(0, 3),
+  );
+  const feltListed = listedProducts.find((product: any) => product.slug === "felt-desk-mat-charcoal");
+  const writersListed = listedProducts.find((product: any) => product.slug === "writers-desk-set");
+  check(
+    "store listings use effective variant prices and flag bundles",
+    Boolean(feltListed && writersListed) &&
+      feltListed.hasVariants === true &&
+      feltListed.isBundle === false &&
+      feltListed.priceCentavos === 129000 &&
+      writersListed.isBundle === true &&
+      writersListed.hasVariants === false &&
+      writersListed.priceCentavos === 74900,
+    { feltListed, writersListed },
+  );
+
+  const feltDetail = await productBySlug("felt-desk-mat-charcoal");
+  check(
+    "seeded felt desk mat exposes at least two variants",
+    feltDetail?.hasVariants === true &&
+      Array.isArray(feltDetail.variants) &&
+      feltDetail.variants.length >= 2 &&
+      feltDetail.variants.every(
+        (variant: any) => typeof variant.id === "number" && variant.priceCentavos > 0 && variant.isActive === true,
+      ),
+    feltDetail?.variants,
+  );
+  const writersDetail = await productBySlug("writers-desk-set");
+  check(
+    "seeded writers desk set is a bundle with components",
+    writersDetail?.isBundle === true &&
+      writersDetail.hasVariants === false &&
+      Array.isArray(writersDetail.bundleItems) &&
+      writersDetail.bundleItems.length >= 1 &&
+      writersDetail.bundleItems.every(
+        (item: any) =>
+          typeof item.productId === "number" &&
+          typeof item.name === "string" &&
+          item.name.length > 0 &&
+          item.quantity >= 1,
+      ),
+    writersDetail?.bundleItems,
+  );
+
+  const feltVariant = feltDetail.variants[0];
+  const feltNoVariant = await call("POST", "/api/store/cart/preview", {
+    body: { items: [{ productId: feltDetail.id, quantity: 1, seenPriceCentavos: feltDetail.priceCentavos }] },
+  });
+  check(
+    "preview of a variant product without variantId reports variant_required",
+    feltNoVariant.status === 200 &&
+      feltNoVariant.body?.lines?.[0]?.issue === "variant_required" &&
+      feltNoVariant.body?.hasIssues === true,
+    feltNoVariant.body?.lines?.[0],
+  );
+  const feltWithVariant = await call("POST", "/api/store/cart/preview", {
+    body: {
+      items: [
+        { productId: feltDetail.id, variantId: feltVariant.id, quantity: 2, seenPriceCentavos: feltVariant.priceCentavos },
+      ],
+    },
+  });
+  check(
+    "preview with a valid variantId computes the variant price",
+    feltWithVariant.status === 200 &&
+      feltWithVariant.body?.lines?.[0]?.issue === null &&
+      feltWithVariant.body.lines[0].variantId === feltVariant.id &&
+      feltWithVariant.body.lines[0].variantName === feltVariant.name &&
+      feltWithVariant.body.lines[0].unitPriceCentavos === feltVariant.priceCentavos &&
+      feltWithVariant.body.lines[0].lineTotalCentavos === feltVariant.priceCentavos * 2 &&
+      feltWithVariant.body.subtotalCentavos === feltVariant.priceCentavos * 2,
+    feltWithVariant.body,
+  );
+
+  console.log("\nCustomer self-service and returns");
+  const demoLogin = await retryOnRateLimit(
+    () =>
+      call("POST", "/api/auth/login", {
+        body: { email: "qa.customer@monodesk.demo", password: "DeskCustomer2026!" },
+      }),
+    "demo customer login",
+  );
+  const demoSession = customerCookie(demoLogin);
+  check(
+    "seeded demo customer can sign in",
+    demoLogin.status === 200 &&
+      demoSession.startsWith("monodesk_session=") &&
+      demoLogin.body?.user?.email === "qa.customer@monodesk.demo",
+    demoLogin.body,
+  );
+
+  const variantProductName = "API Variant, \"Quoted\" " + unique;
+  const variantCreate = await call("POST", "/api/admin/products", {
+    cookie,
+    body: {
+      name: variantProductName,
+      categoryId: deskCategory.id,
+      description: "Temporary variant test product created by the API test suite.",
+      images: ["/images/products/test-ceramic-tray.webp"],
+      priceCentavos: 50000,
+      stock: 0,
+      isActive: true,
+      isBundle: false,
+      variants: [
+        {
+          name: "Charcoal",
+          finish: "Matte",
+          material: "Wool felt",
+          sku: "API-VAR-CH-" + unique,
+          priceCentavos: 52000,
+          stock: 5,
+          isActive: true,
+        },
+        {
+          name: "Forest",
+          finish: "Matte",
+          material: "Wool felt",
+          sku: "API-VAR-FO-" + unique,
+          priceCentavos: 56000,
+          stock: 4,
+          isActive: true,
+        },
+      ],
+      bundleItems: [],
+    },
+  });
+  const variantProduct = variantCreate.body?.product;
+  check(
+    "admin can create a product with variants",
+    variantCreate.status === 201 &&
+      variantProduct?.hasVariants === true &&
+      variantProduct.isBundle === false &&
+      Array.isArray(variantProduct.variants) &&
+      variantProduct.variants.length === 2 &&
+      variantProduct.stock === 9 &&
+      variantProduct.variants.every((variant: any) => typeof variant.id === "number"),
+    variantCreate.body,
+  );
+  const variantUpdate = await call("PATCH", "/api/admin/products/" + variantProduct.id, {
+    cookie,
+    body: { description: "Updated variant test product description." },
+  });
+  check(
+    "admin can update a variant product",
+    variantUpdate.status === 200 &&
+      variantUpdate.body?.product?.description === "Updated variant test product description." &&
+      variantUpdate.body.product.variants.length === 2,
+    variantUpdate.body,
+  );
+  const storeAfterCreate = await call("GET", "/api/store/products?page=1&pageSize=100");
+  const variantListed = (storeAfterCreate.body?.products ?? []).find(
+    (product: any) => product.id === variantProduct.id,
+  );
+  check(
+    "store listing uses the cheapest active variant as the effective price",
+    variantListed?.hasVariants === true &&
+      variantListed.isBundle === false &&
+      variantListed.priceCentavos === 52000 &&
+      variantListed.stock === 9,
+    variantListed,
+  );
+
+  const variantBefore = await productBySlug(variantProduct.slug);
+  const charcoal = variantBefore.variants.find((variant: any) => variant.name === "Charcoal");
+  const forest = variantBefore.variants.find((variant: any) => variant.name === "Forest");
+  const customerVariantOrder = await createOrder({
+    cookie: demoSession,
+    body: {
+      customerName: "QA Customer",
+      customerEmail: "qa.customer@monodesk.demo",
+      contactNumber: "+63 917 000 0001",
+      deliveryAddress: "9 Test Lane, Makati City",
+      paymentMethod: "Cash on Delivery",
+      items: [{ productId: variantBefore.id, variantId: forest.id, quantity: 2, seenPriceCentavos: 56000 }],
+    },
+  });
+  const customerVariantOrderData = customerVariantOrder.body?.order;
+  check(
+    "signed-in customer order with a variant is created",
+    customerVariantOrder.status === 201 &&
+      customerVariantOrderData?.items?.[0]?.variantId === forest.id &&
+      customerVariantOrderData.items[0].variantName === "Forest" &&
+      customerVariantOrderData.items[0].unitPriceCentavos === 56000 &&
+      customerVariantOrderData.totalCentavos === 112000,
+    customerVariantOrder.body,
+  );
+  const variantAfterOrder = await productBySlug(variantProduct.slug);
+  const forestAfterOrder = variantAfterOrder.variants.find((variant: any) => variant.id === forest.id);
+  const charcoalAfterOrder = variantAfterOrder.variants.find((variant: any) => variant.id === charcoal.id);
+  check(
+    "variant order decrements the selected variant and product stock",
+    forestAfterOrder.stock === forest.stock - 2 &&
+      charcoalAfterOrder.stock === charcoal.stock &&
+      variantAfterOrder.stock === variantBefore.stock - 2,
+    {
+      forest: forest.stock + " -> " + forestAfterOrder.stock,
+      product: variantBefore.stock + " -> " + variantAfterOrder.stock,
+    },
+  );
+  check(
+    "variant order increments units sold",
+    variantAfterOrder.soldCount === variantBefore.soldCount + 2,
+    { before: variantBefore.soldCount, after: variantAfterOrder.soldCount },
+  );
+  const customerCancel = await call(
+    "POST",
+    "/api/account/orders/" + customerVariantOrderData.orderNumber + "/cancel",
+    { cookie: demoSession },
+  );
+  check(
+    "customer can cancel their own Pending order",
+    customerCancel.status === 200 && customerCancel.body?.order?.status === "Cancelled",
+    customerCancel.body,
+  );
+  const variantAfterCancel = await productBySlug(variantProduct.slug);
+  const forestAfterCancel = variantAfterCancel.variants.find((variant: any) => variant.id === forest.id);
+  check(
+    "cancelling restores variant and product stock",
+    forestAfterCancel.stock === forest.stock &&
+      variantAfterCancel.stock === variantBefore.stock &&
+      variantAfterCancel.variants.find((variant: any) => variant.id === charcoal.id).stock === charcoal.stock,
+    { forest: forestAfterCancel.stock, product: variantAfterCancel.stock },
+  );
+  check(
+    "cancelling restores units sold",
+    variantAfterCancel.soldCount === variantBefore.soldCount,
+    { before: variantBefore.soldCount, after: variantAfterCancel.soldCount },
+  );
+  const customerCancelAgain = await call(
+    "POST",
+    "/api/account/orders/" + customerVariantOrderData.orderNumber + "/cancel",
+    { cookie: demoSession },
+  );
+  check(
+    "repeated customer cancellation returns 409",
+    customerCancelAgain.status === 409 && customerCancelAgain.body?.error?.code === "CANCELLATION_NOT_ALLOWED",
+    customerCancelAgain.body,
+  );
+
+  console.log("\nAdmin-created bundle lifecycle");
+  const compACreate = await call("POST", "/api/admin/products", {
+    cookie,
+    body: {
+      name: "API Bundle Comp A " + unique,
+      categoryId: deskCategory.id,
+      description: "Temporary bundle component A created by the API test suite.",
+      images: ["/images/products/test-ceramic-tray.webp"],
+      priceCentavos: 12000,
+      stock: 10,
+      isActive: true,
+      isBundle: false,
+      variants: [],
+      bundleItems: [],
+    },
+  });
+  const compBName = "API Bundle Comp B " + unique;
+  const compBCreate = await call("POST", "/api/admin/products", {
+    cookie,
+    body: {
+      name: compBName,
+      categoryId: deskCategory.id,
+      description: "Temporary bundle component B created by the API test suite.",
+      images: ["/images/products/test-ceramic-tray.webp"],
+      priceCentavos: 13000,
+      stock: 8,
+      isActive: true,
+      isBundle: false,
+      variants: [],
+      bundleItems: [],
+    },
+  });
+  const compA = compACreate.body?.product;
+  const compB = compBCreate.body?.product;
+  check(
+    "admin can create simple bundle component products",
+    compACreate.status === 201 && compBCreate.status === 201 && compA?.stock === 10 && compB?.stock === 8,
+    { a: compACreate.body, b: compBCreate.body },
+  );
+  const bundleCreate = await call("POST", "/api/admin/products", {
+    cookie,
+    body: {
+      name: "API Test Bundle " + unique,
+      categoryId: deskCategory.id,
+      description: "Temporary bundle created by the API test suite.",
+      images: ["/images/products/test-ceramic-tray.webp"],
+      priceCentavos: 100000,
+      stock: 0,
+      isActive: true,
+      isBundle: true,
+      variants: [],
+      bundleItems: [
+        { productId: compA.id, quantity: 1 },
+        { productId: compB.id, quantity: 2 },
+      ],
+    },
+  });
+  const bundleProduct = bundleCreate.body?.product;
+  check(
+    "admin can create a bundle with components and derived stock",
+    bundleCreate.status === 201 &&
+      bundleProduct?.isBundle === true &&
+      bundleProduct.hasVariants === false &&
+      Array.isArray(bundleProduct.bundleItems) &&
+      bundleProduct.bundleItems.length === 2 &&
+      bundleProduct.stock === 4,
+    bundleCreate.body,
+  );
+  const bundleUpdate = await call("PATCH", "/api/admin/products/" + bundleProduct.id, {
+    cookie,
+    body: { priceCentavos: 99000, description: "Updated bundle test product description." },
+  });
+  const bundleBefore = bundleUpdate.body?.product;
+  check(
+    "admin can update a bundle price and description",
+    bundleUpdate.status === 200 &&
+      bundleBefore?.priceCentavos === 99000 &&
+      bundleBefore.description === "Updated bundle test product description." &&
+      bundleBefore.stock === 4,
+    bundleUpdate.body,
+  );
+  const bundlePreview = await call("POST", "/api/store/cart/preview", {
+    body: { items: [{ productId: bundleProduct.id, quantity: 1, seenPriceCentavos: 99000 }] },
+  });
+  check(
+    "bundle preview is valid at the updated bundle price",
+    bundlePreview.status === 200 &&
+      bundlePreview.body?.lines?.[0]?.issue === null &&
+      bundlePreview.body.lines[0].unitPriceCentavos === 99000 &&
+      bundlePreview.body.lines[0].stock === 4 &&
+      bundlePreview.body.totalCentavos === 99000,
+    bundlePreview.body,
+  );
+  const bundleEmail = "bundle." + unique + "@example.com";
+  const bundleBuyerName = "Bundle Buyer, \"Quoted\" " + unique;
+  const bundleOrderRes = await createOrder({
+    body: {
+      customerName: bundleBuyerName,
+      customerEmail: bundleEmail,
+      contactNumber: "+63 917 555 0122",
+      deliveryAddress: "5 Test Bundle Road, Makati",
+      paymentMethod: "Cash on Delivery",
+      items: [{ productId: bundleProduct.id, quantity: 1, seenPriceCentavos: 99000 }],
+    },
+  });
+  const bundleOrder = bundleOrderRes.body?.order;
+  check(
+    "bundle order is created with 201",
+    bundleOrderRes.status === 201 &&
+      bundleOrder?.totalCentavos === 99000 &&
+      bundleOrder.items[0].productId === bundleProduct.id,
+    bundleOrderRes.body,
+  );
+  const [compAAfterOrderRes, compBAfterOrderRes] = await Promise.all([
+    call("GET", "/api/admin/products/" + compA.id, { cookie }),
+    call("GET", "/api/admin/products/" + compB.id, { cookie }),
+  ]);
+  check(
+    "bundle order decrements each component by its bundle quantity",
+    compAAfterOrderRes.body?.product?.stock === compA.stock - 1 &&
+      compBAfterOrderRes.body?.product?.stock === compB.stock - 2,
+    { a: compAAfterOrderRes.body?.product?.stock, b: compBAfterOrderRes.body?.product?.stock },
+  );
+  const bundleAfterOrder = await productBySlug(bundleProduct.slug);
+  check(
+    "bundle order reduces bundle availability and increments bundle sales",
+    bundleAfterOrder?.stock === 3 && bundleAfterOrder?.soldCount === (bundleBefore?.soldCount ?? 0) + 1,
+    { stock: bundleAfterOrder?.stock, soldCount: bundleAfterOrder?.soldCount },
+  );
+  const wrongGuestCancel = await call("POST", "/api/store/orders/cancel", {
+    body: { orderNumber: bundleOrder.orderNumber, email: "wrong." + bundleEmail },
+  });
+  check("guest cancel with the wrong email returns 404", wrongGuestCancel.status === 404, wrongGuestCancel.body);
+  const rightGuestCancel = await call("POST", "/api/store/orders/cancel", {
+    body: { orderNumber: bundleOrder.orderNumber, email: bundleEmail },
+  });
+  check(
+    "guest can cancel with the order number and email",
+    rightGuestCancel.status === 200 && rightGuestCancel.body?.order?.status === "Cancelled",
+    rightGuestCancel.body,
+  );
+  const [compAAfterCancelRes, compBAfterCancelRes] = await Promise.all([
+    call("GET", "/api/admin/products/" + compA.id, { cookie }),
+    call("GET", "/api/admin/products/" + compB.id, { cookie }),
+  ]);
+  const bundleAfterCancel = await productBySlug(bundleProduct.slug);
+  check(
+    "bundle cancellation restores component and bundle stock",
+    compAAfterCancelRes.body?.product?.stock === compA.stock &&
+      compBAfterCancelRes.body?.product?.stock === compB.stock &&
+      bundleAfterCancel?.stock === 4,
+    {
+      a: compAAfterCancelRes.body?.product?.stock,
+      b: compBAfterCancelRes.body?.product?.stock,
+      bundle: bundleAfterCancel?.stock,
+    },
+  );
+  check(
+    "bundle cancellation restores bundle units sold",
+    bundleAfterCancel?.soldCount === (bundleBefore?.soldCount ?? 0),
+    { before: bundleBefore?.soldCount, after: bundleAfterCancel?.soldCount },
+  );
+  const guestCancelAgain = await call("POST", "/api/store/orders/cancel", {
+    body: { orderNumber: bundleOrder.orderNumber, email: bundleEmail },
+  });
+  check(
+    "repeated guest cancellation returns 409",
+    guestCancelAgain.status === 409 && guestCancelAgain.body?.error?.code === "CANCELLATION_NOT_ALLOWED",
+    guestCancelAgain.body,
+  );
+
+  const tinyCompCreate = await call("POST", "/api/admin/products", {
+    cookie,
+    body: {
+      name: "API Tiny Comp " + unique,
+      categoryId: deskCategory.id,
+      description: "Temporary single-unit component for bundle availability checks.",
+      images: ["/images/products/test-ceramic-tray.webp"],
+      priceCentavos: 10000,
+      stock: 1,
+      isActive: true,
+      isBundle: false,
+      variants: [],
+      bundleItems: [],
+    },
+  });
+  const tinyBundleCreate = await call("POST", "/api/admin/products", {
+    cookie,
+    body: {
+      name: "API Tiny Bundle " + unique,
+      categoryId: deskCategory.id,
+      description: "Temporary bundle whose component stock cannot satisfy one order.",
+      images: ["/images/products/test-ceramic-tray.webp"],
+      priceCentavos: 15000,
+      stock: 0,
+      isActive: true,
+      isBundle: true,
+      variants: [],
+      bundleItems: [{ productId: tinyCompCreate.body?.product?.id, quantity: 2 }],
+    },
+  });
+  const tinyComp = tinyCompCreate.body?.product;
+  const tinyBundle = tinyBundleCreate.body?.product;
+  check(
+    "admin can create an unavailable bundle fixture",
+    tinyCompCreate.status === 201 &&
+      tinyBundleCreate.status === 201 &&
+      tinyComp?.stock === 1 &&
+      tinyBundle?.isBundle === true &&
+      tinyBundle?.stock === 0,
+    { comp: tinyCompCreate.body, bundle: tinyBundleCreate.body },
+  );
+  const tinyPreview = await call("POST", "/api/store/cart/preview", {
+    body: { items: [{ productId: tinyBundle.id, quantity: 1, seenPriceCentavos: 15000 }] },
+  });
+  check(
+    "bundle preview reports bundle_unavailable when a component is out of stock",
+    tinyPreview.status === 200 &&
+      tinyPreview.body?.lines?.[0]?.issue === "bundle_unavailable" &&
+      tinyPreview.body.hasIssues === true,
+    tinyPreview.body,
+  );
+  const tinyOrder = await createOrder({
+    body: {
+      customerName: "Tiny Bundle Buyer",
+      customerEmail: "tiny." + unique + "@example.com",
+      contactNumber: "+63 917 555 0133",
+      deliveryAddress: "1 Tiny Lane, Makati",
+      paymentMethod: "Cash on Delivery",
+      items: [{ productId: tinyBundle.id, quantity: 1, seenPriceCentavos: 15000 }],
+    },
+  });
+  check(
+    "ordering an unavailable bundle returns 409 bundle_unavailable",
+    tinyOrder.status === 409 &&
+      tinyOrder.body?.error?.code === "CART_CHANGED" &&
+      tinyOrder.body?.error?.details?.changes?.[0]?.issue === "bundle_unavailable",
+    tinyOrder.body,
+  );
+  const deleteTinyBundle = await call("DELETE", "/api/admin/products/" + tinyBundle.id, { cookie });
+  const deleteTinyComp = await call("DELETE", "/api/admin/products/" + tinyComp.id, { cookie });
+  check(
+    "temporary unavailable bundle fixture can be deleted",
+    deleteTinyBundle.status === 200 && deleteTinyComp.status === 200,
+    { bundle: deleteTinyBundle.body, component: deleteTinyComp.body },
+  );
+
+  console.log("\nAdmin product validation");
+  const invalidBase = {
+    categoryId: deskCategory.id,
+    description: "Invalid fixture for admin product validation checks.",
+    images: ["/images/products/test-ceramic-tray.webp"],
+    priceCentavos: 50000,
+    stock: 0,
+    isActive: true,
+  };
+  const invalidBundleVariants = await call("POST", "/api/admin/products", {
+    cookie,
+    body: {
+      ...invalidBase,
+      name: "API Invalid Bundle Variants " + unique,
+      isBundle: true,
+      variants: [{ name: "Only", priceCentavos: 1000, stock: 1, isActive: true }],
+      bundleItems: [{ productId: pen.id, quantity: 1 }],
+    },
+  });
+  check(
+    "bundle with variants is rejected with 400",
+    invalidBundleVariants.status === 400 &&
+      invalidBundleVariants.body?.error?.code === "VALIDATION_FAILED" &&
+      invalidBundleVariants.body?.error?.details?.fields?.some((field: any) => field.path === "variants"),
+    invalidBundleVariants.body,
+  );
+  const invalidBundleEmpty = await call("POST", "/api/admin/products", {
+    cookie,
+    body: {
+      ...invalidBase,
+      name: "API Invalid Bundle Empty " + unique,
+      isBundle: true,
+      variants: [],
+      bundleItems: [],
+    },
+  });
+  check(
+    "bundle without components is rejected with 400",
+    invalidBundleEmpty.status === 400 &&
+      invalidBundleEmpty.body?.error?.code === "VALIDATION_FAILED" &&
+      invalidBundleEmpty.body?.error?.details?.fields?.some((field: any) => field.path === "bundleItems"),
+    invalidBundleEmpty.body,
+  );
+  const invalidDuplicateVariants = await call("POST", "/api/admin/products", {
+    cookie,
+    body: {
+      ...invalidBase,
+      name: "API Duplicate Variants " + unique,
+      isBundle: false,
+      variants: [
+        { name: "Charcoal", priceCentavos: 1000, stock: 1, isActive: true },
+        { name: "charcoal", priceCentavos: 2000, stock: 1, isActive: true },
+      ],
+      bundleItems: [],
+    },
+  });
+  check(
+    "duplicate variant names are rejected with 400",
+    invalidDuplicateVariants.status === 400 &&
+      invalidDuplicateVariants.body?.error?.code === "VALIDATION_FAILED" &&
+      invalidDuplicateVariants.body?.error?.details?.fields?.some((field: any) => field.path === "variants"),
+    invalidDuplicateVariants.body,
+  );
+  const invalidUnknownComponent = await call("POST", "/api/admin/products", {
+    cookie,
+    body: {
+      ...invalidBase,
+      name: "API Unknown Component " + unique,
+      isBundle: true,
+      variants: [],
+      bundleItems: [{ productId: 999999, quantity: 1 }],
+    },
+  });
+  check(
+    "unknown bundle component is rejected with 400",
+    invalidUnknownComponent.status === 400 &&
+      invalidUnknownComponent.body?.error?.code === "VALIDATION_FAILED" &&
+      invalidUnknownComponent.body?.error?.details?.fields?.some((field: any) => field.path === "bundleItems"),
+    invalidUnknownComponent.body,
+  );
+
+  const productOptions = await call("GET", "/api/admin/product-options", { cookie });
+  check(
+    "product options list only active simple products with option fields",
+    productOptions.status === 200 &&
+      Array.isArray(productOptions.body?.products) &&
+      productOptions.body.products.length >= 1 &&
+      productOptions.body.products.every(
+        (product: any) =>
+          typeof product.id === "number" &&
+          typeof product.name === "string" &&
+          typeof product.priceCentavos === "number" &&
+          typeof product.stock === "number" &&
+          typeof product.imageUrl === "string",
+      ) &&
+      productOptions.body.products.some((product: any) => product.id === compA.id) &&
+      !productOptions.body.products.some(
+        (product: any) =>
+          product.id === variantProduct.id ||
+          product.id === bundleProduct.id ||
+          product.slug === "felt-desk-mat-charcoal" ||
+          product.slug === "writers-desk-set",
+      ),
+    productOptions.body,
+  );
+
+  console.log("\nReturn lifecycle and timeline");
+  const penBeforeReturnOrder = await productBySlug("graphite-rollerball-pen");
+  const returnOrderRes = await createOrder({
+    cookie: demoSession,
+    body: {
+      customerName: "QA Customer",
+      customerEmail: "qa.customer@monodesk.demo",
+      contactNumber: "+63 917 000 0001",
+      deliveryAddress: "9 Test Lane, Makati City",
+      paymentMethod: "Cash on Delivery",
+      items: [{ productId: pen.id, quantity: 1, seenPriceCentavos: pen.priceCentavos }],
+    },
+  });
+  const returnOrder = returnOrderRes.body?.order;
+  check("signed-in customer can place an order for return testing", returnOrderRes.status === 201, returnOrderRes.body);
+  const penAfterReturnOrder = await productBySlug("graphite-rollerball-pen");
+  check(
+    "return test order decrements stock",
+    penAfterReturnOrder.stock === penBeforeReturnOrder.stock - 1,
+    { before: penBeforeReturnOrder.stock, after: penAfterReturnOrder.stock },
+  );
+
+  const earlyReturn = await call("POST", "/api/account/orders/" + returnOrder.orderNumber + "/return", {
+    cookie: demoSession,
+    body: {
+      reason: "Changed my mind",
+      details: "Requesting a return before the order has been completed.",
+    },
+  });
+  check(
+    "return request before Completed is rejected with 409",
+    earlyReturn.status === 409 && earlyReturn.body?.error?.code === "RETURN_NOT_ELIGIBLE",
+    earlyReturn.body,
+  );
+  const wrongGuestReturn = await call("POST", "/api/store/orders/return", {
+    body: {
+      orderNumber: returnOrder.orderNumber,
+      email: "wrong.return@example.com",
+      reason: "Changed my mind",
+      details: "This request uses the wrong email address.",
+    },
+  });
+  check("guest return with the wrong email returns 404", wrongGuestReturn.status === 404, wrongGuestReturn.body);
+
+  const statusSteps = [
+    { status: "Confirmed" },
+    { status: "Preparing", note: "Packed with care." },
+    { status: "Shipped", note: "Handed to courier." },
+    { status: "Completed" },
+  ];
+  let statusOk = true;
+  let statusFailure: unknown = undefined;
+  for (const step of statusSteps) {
+    const transition = await call("PATCH", "/api/admin/orders/" + returnOrder.id + "/status", {
+      cookie,
+      body: step,
+    });
+    if (transition.status !== 200 || transition.body?.order?.status !== step.status) {
+      statusOk = false;
+      statusFailure = transition.body ?? transition.status;
+      break;
+    }
+  }
+  check("admin advances an order through Confirmed, Preparing, Shipped and Completed", statusOk, statusFailure);
+
+  const visibleNote = "Visible timeline note " + unique;
+  const internalNote = "Internal only note " + unique;
+  const visibleNoteRes = await call("POST", "/api/admin/orders/" + returnOrder.id + "/notes", {
+    cookie,
+    body: { note: visibleNote, isCustomerVisible: true },
+  });
+  check(
+    "admin can add a customer-visible timeline note",
+    visibleNoteRes.status === 201 &&
+      Array.isArray(visibleNoteRes.body?.order?.events) &&
+      visibleNoteRes.body.order.events.some(
+        (event: any) => event.note === visibleNote && event.isCustomerVisible === true,
+      ),
+    visibleNoteRes.body,
+  );
+  const internalNoteRes = await call("POST", "/api/admin/orders/" + returnOrder.id + "/notes", {
+    cookie,
+    body: { note: internalNote, isCustomerVisible: false },
+  });
+  check(
+    "admin can add an internal-only timeline note",
+    internalNoteRes.status === 201 &&
+      internalNoteRes.body?.order?.events?.some(
+        (event: any) => event.note === internalNote && event.isCustomerVisible === false,
+      ),
+    internalNoteRes.body,
+  );
+  const adminReturnOrderDetail = await call("GET", "/api/admin/orders/" + returnOrder.id, { cookie });
+  const adminEvents = adminReturnOrderDetail.body?.order?.events ?? [];
+  check(
+    "admin order detail includes internal notes and status notes",
+    adminReturnOrderDetail.status === 200 &&
+      adminEvents.some((event: any) => event.note === internalNote) &&
+      adminEvents.some((event: any) => event.note === visibleNote) &&
+      adminEvents.some((event: any) => event.status === "Preparing" && event.note === "Packed with care.") &&
+      adminEvents.some((event: any) => event.status === "Shipped" && event.note === "Handed to courier."),
+    adminEvents,
+  );
+  const returnGuestTrack = await call("POST", "/api/store/orders/track", {
+    body: { orderNumber: returnOrder.orderNumber, email: "qa.customer@monodesk.demo" },
+  });
+  const guestEvents = returnGuestTrack.body?.order?.events ?? [];
+  check(
+    "guest tracking shows customer-visible timeline events",
+    returnGuestTrack.status === 200 &&
+      guestEvents.some((event: any) => event.note === visibleNote) &&
+      guestEvents.some((event: any) => event.status === "Preparing" && event.note === "Packed with care.") &&
+      guestEvents.some((event: any) => event.status === "Completed") &&
+      guestEvents.every((event: any) => event.isCustomerVisible === true),
+    guestEvents,
+  );
+  check(
+    "guest tracking hides admin-only internal notes",
+    returnGuestTrack.status === 200 &&
+      guestEvents.length > 0 &&
+      !guestEvents.some((event: any) => event.note === internalNote) &&
+      !JSON.stringify(returnGuestTrack.body).includes(internalNote),
+    guestEvents,
+  );
+  const accountReturnOrderDetail = await call(
+    "GET",
+    "/api/account/orders/" + returnOrder.orderNumber,
+    { cookie: demoSession },
+  );
+  check(
+    "account order timeline hides internal notes",
+    accountReturnOrderDetail.status === 200 &&
+      accountReturnOrderDetail.body?.order?.events?.some((event: any) => event.note === visibleNote) &&
+      !accountReturnOrderDetail.body.order.events.some((event: any) => event.note === internalNote),
+    accountReturnOrderDetail.body?.order?.events,
+  );
+
+  const completedCancel = await call(
+    "POST",
+    "/api/account/orders/" + returnOrder.orderNumber + "/cancel",
+    { cookie: demoSession },
+  );
+  check(
+    "customer cannot cancel a Completed order",
+    completedCancel.status === 409 && completedCancel.body?.error?.code === "CANCELLATION_NOT_ALLOWED",
+    completedCancel.body,
+  );
+
+  const returnPayload = {
+    reason: "Damaged or defective",
+    details: "The pen arrived with a cracked barrel and skips on paper.",
+  };
+  const accountReturn = await call(
+    "POST",
+    "/api/account/orders/" + returnOrder.orderNumber + "/return",
+    { cookie: demoSession, body: returnPayload },
+  );
+  const createdReturn = accountReturn.body?.return;
+  check(
+    "customer can request a return on a Completed order",
+    accountReturn.status === 201 &&
+      createdReturn?.status === "Requested" &&
+      createdReturn?.reason === returnPayload.reason &&
+      accountReturn.body?.order?.latestReturn?.status === "Requested",
+    accountReturn.body,
+  );
+  const duplicateReturn = await call(
+    "POST",
+    "/api/account/orders/" + returnOrder.orderNumber + "/return",
+    { cookie: demoSession, body: returnPayload },
+  );
+  check(
+    "a duplicate open return request is rejected with 409",
+    duplicateReturn.status === 409 && duplicateReturn.body?.error?.code === "RETURN_ALREADY_OPEN",
+    duplicateReturn.body,
+  );
+  const adminReturns = await call("GET", "/api/admin/returns", { cookie });
+  check(
+    "admin returns list includes the new request",
+    adminReturns.status === 200 &&
+      Array.isArray(adminReturns.body?.returns) &&
+      adminReturns.body.returns.some(
+        (row: any) =>
+          row.id === createdReturn.id &&
+          row.orderNumber === returnOrder.orderNumber &&
+          row.status === "Requested" &&
+          row.customerEmail === "qa.customer@monodesk.demo" &&
+          typeof row.itemCount === "number" &&
+          typeof row.totalCentavos === "number",
+      ),
+    adminReturns.body,
+  );
+
+  console.log("\nAdmin operations");
+  const fullOverview = await call("GET", "/api/admin/overview", { cookie });
+  const ov = fullOverview.body?.overview;
+  check(
+    "overview includes a 14-day sales series",
+    fullOverview.status === 200 &&
+      Array.isArray(ov?.salesSeries) &&
+      ov.salesSeries.length === 14 &&
+      ov.salesSeries.every(
+        (day: any, index: number) =>
+          /^\d{4}-\d{2}-\d{2}$/.test(day.date) &&
+          typeof day.orderCount === "number" &&
+          typeof day.revenueCentavos === "number" &&
+          (index === 0 || ov.salesSeries[index - 1].date < day.date),
+      ),
+    ov?.salesSeries,
+  );
+  check(
+    "overview exposes low-stock threshold, count and products",
+    ov?.lowStockThreshold === 5 &&
+      typeof ov?.lowStockCount === "number" &&
+      Array.isArray(ov?.lowStockProducts) &&
+      ov.lowStockProducts.length <= 5 &&
+      ov.lowStockProducts.every(
+        (product: any) =>
+          product.stock <= ov.lowStockThreshold &&
+          typeof product.isBundle === "boolean" &&
+          typeof product.hasVariants === "boolean",
+      ),
+    ov?.lowStockProducts,
+  );
+  check(
+    "overview exposes a pending-order preview",
+    Array.isArray(ov?.pendingOrderPreview) &&
+      ov.pendingOrderPreview.length <= 5 &&
+      ov.pendingOrderPreview.every(
+        (preview: any) =>
+          typeof preview.id === "number" &&
+          typeof preview.orderNumber === "string" &&
+          typeof preview.totalCentavos === "number" &&
+          typeof preview.itemCount === "number" &&
+          typeof preview.createdAt === "string",
+      ),
+    ov?.pendingOrderPreview,
+  );
+  check(
+    "overview counts open and requested returns",
+    typeof ov?.openReturns === "number" &&
+      typeof ov?.requestedReturns === "number" &&
+      ov.requestedReturns >= 1 &&
+      ov.openReturns >= ov.requestedReturns,
+    { openReturns: ov?.openReturns, requestedReturns: ov?.requestedReturns },
+  );
+  const requestedReturnsList = await call("GET", "/api/admin/returns?status=Requested", { cookie });
+  const approvedReturnsList = await call("GET", "/api/admin/returns?status=Approved", { cookie });
+  check(
+    "overview return counts match the admin returns filters",
+    requestedReturnsList.status === 200 &&
+      approvedReturnsList.status === 200 &&
+      requestedReturnsList.body?.total === ov?.requestedReturns &&
+      approvedReturnsList.body?.total + requestedReturnsList.body?.total === ov?.openReturns,
+    {
+      requested: requestedReturnsList.body?.total,
+      approved: approvedReturnsList.body?.total,
+      overview: { open: ov?.openReturns, requested: ov?.requestedReturns },
+    },
+  );
+
+  const ordersPage = await call("GET", "/api/admin/orders?page=1&pageSize=5", { cookie });
+  check(
+    "admin orders returns page metadata",
+    ordersPage.status === 200 &&
+      ordersPage.body?.page === 1 &&
+      ordersPage.body?.pageSize === 5 &&
+      Array.isArray(ordersPage.body?.orders) &&
+      ordersPage.body.orders.length <= 5 &&
+      ordersPage.body.orders.length >= 1 &&
+      typeof ordersPage.body.total === "number" &&
+      typeof ordersPage.body.totalPages === "number" &&
+      ordersPage.body.totalPages === Math.max(1, Math.ceil(ordersPage.body.total / 5)),
+    {
+      page: ordersPage.body?.page,
+      pageSize: ordersPage.body?.pageSize,
+      total: ordersPage.body?.total,
+      totalPages: ordersPage.body?.totalPages,
+    },
+  );
+  const cancelledOrders = await call("GET", "/api/admin/orders?status=Cancelled&page=1&pageSize=100", {
+    cookie,
+  });
+  check(
+    "admin orders filters by status",
+    cancelledOrders.status === 200 &&
+      cancelledOrders.body?.total >= 1 &&
+      cancelledOrders.body.orders.length === cancelledOrders.body.total &&
+      cancelledOrders.body.orders.every((row: any) => row.status === "Cancelled"),
+    { total: cancelledOrders.body?.total },
+  );
+  const searchedOrders = await call(
+    "GET",
+    "/api/admin/orders?q=" + encodeURIComponent(bundleEmail) + "&page=1&pageSize=100",
+    { cookie },
+  );
+  check(
+    "admin orders filters by search term",
+    searchedOrders.status === 200 &&
+      searchedOrders.body?.total >= 1 &&
+      searchedOrders.body.orders.some((row: any) => row.orderNumber === bundleOrder.orderNumber) &&
+      searchedOrders.body.orders.every((row: any) =>
+        (row.orderNumber + " " + row.customerName + " " + row.customerEmail)
+          .toLowerCase()
+          .includes(bundleEmail.toLowerCase()),
+      ),
+    { total: searchedOrders.body?.total },
+  );
+
+  const productsPage = await call("GET", "/api/admin/products?page=1&pageSize=5", { cookie });
+  check(
+    "admin products returns page metadata",
+    productsPage.status === 200 &&
+      productsPage.body?.page === 1 &&
+      productsPage.body?.pageSize === 5 &&
+      productsPage.body.products.length <= 5 &&
+      productsPage.body.products.length >= 1 &&
+      typeof productsPage.body.total === "number" &&
+      typeof productsPage.body.totalPages === "number" &&
+      productsPage.body.totalPages === Math.max(1, Math.ceil(productsPage.body.total / 5)),
+    {
+      page: productsPage.body?.page,
+      pageSize: productsPage.body?.pageSize,
+      total: productsPage.body?.total,
+      totalPages: productsPage.body?.totalPages,
+    },
+  );
+  const lowStockFiltered = await call(
+    "GET",
+    "/api/admin/products?lowStock=1&status=active&page=1&pageSize=100",
+    { cookie },
+  );
+  check(
+    "admin products filters by low stock",
+    lowStockFiltered.status === 200 &&
+      lowStockFiltered.body?.products?.length >= 1 &&
+      lowStockFiltered.body.products.every((product: any) => product.stock <= 5 && product.isActive === true) &&
+      lowStockFiltered.body.total === lowStockFiltered.body.products.length,
+    { total: lowStockFiltered.body?.total },
+  );
+  check(
+    "overview lowStockCount matches the low-stock product filter",
+    lowStockFiltered.status === 200 && ov?.lowStockCount === lowStockFiltered.body?.total,
+    { overview: ov?.lowStockCount, filtered: lowStockFiltered.body?.total },
+  );
+
+  const orderCsv = await call("GET", "/api/admin/orders/export", { cookie });
+  const orderCsvText = typeof orderCsv.body === "string" ? orderCsv.body : "";
+  const orderCsvNoBom = orderCsvText.replace(/^\uFEFF/, "");
+  const orderCsvLines = orderCsvNoBom.split("\r\n");
+  check(
+    "orders export returns CSV with download headers",
+    orderCsv.status === 200 &&
+      (orderCsv.contentType ?? "").toLowerCase().startsWith("text/csv") &&
+      /^attachment; filename="monodesk-orders-\d{4}-\d{2}-\d{2}\.csv"$/.test(orderCsv.contentDisposition ?? ""),
+    { status: orderCsv.status, contentType: orderCsv.contentType, contentDisposition: orderCsv.contentDisposition },
+  );
+  check(
+    "orders export has a BOM and a header row",
+    orderCsvText.startsWith("\uFEFF") &&
+      orderCsvLines[0] ===
+        "Order number,Placed at (UTC),Status,Customer,Email,Phone,Country,Delivery address,Payment method,Items,Subtotal (PHP),Discount (PHP),Promo code,Total (PHP)",
+    orderCsvLines[0],
+  );
+  check(
+    "orders export includes the new order and escapes commas and quotes",
+    orderCsvLines.some((line: string) => line.includes(bundleOrder.orderNumber)) &&
+      orderCsvNoBom.includes("\"" + bundleBuyerName.replace(/"/g, "\"\"") + "\""),
+    orderCsvLines.find((line: string) => line.includes(bundleOrder.orderNumber)),
+  );
+  const productCsv = await call("GET", "/api/admin/products/export", { cookie });
+  const productCsvText = typeof productCsv.body === "string" ? productCsv.body : "";
+  const productCsvNoBom = productCsvText.replace(/^\uFEFF/, "");
+  const productCsvLines = productCsvNoBom.split("\r\n");
+  check(
+    "products export returns CSV with download headers",
+    productCsv.status === 200 &&
+      (productCsv.contentType ?? "").toLowerCase().startsWith("text/csv") &&
+      /^attachment; filename="monodesk-products-\d{4}-\d{2}-\d{2}\.csv"$/.test(productCsv.contentDisposition ?? ""),
+    { status: productCsv.status, contentType: productCsv.contentType, contentDisposition: productCsv.contentDisposition },
+  );
+  check(
+    "products export has a BOM and a header row",
+    productCsvText.startsWith("\uFEFF") &&
+      productCsvLines[0] ===
+        "Product ID,Name,Slug,Category,Price (PHP),Stock,Units sold,Status,Type,Options,Updated",
+    productCsvLines[0],
+  );
+  check(
+    "products export escapes commas and quotes in product names",
+    productCsvNoBom.includes("\"" + variantProductName.replace(/"/g, "\"\"") + "\""),
+    productCsvLines.find((line: string) => line.includes("API Variant")),
+  );
+
+  const illegalReturn = await call("PATCH", "/api/admin/returns/" + createdReturn.id, {
+    cookie,
+    body: { status: "Received" },
+  });
+  check(
+    "return Requested -> Received illegal transition is rejected with 409",
+    illegalReturn.status === 409 && illegalReturn.body?.error?.code === "INVALID_RETURN_TRANSITION",
+    illegalReturn.body,
+  );
+  const approveReturn = await call("PATCH", "/api/admin/returns/" + createdReturn.id, {
+    cookie,
+    body: { status: "Approved", adminNote: "Approved after reviewing the photos." },
+  });
+  check(
+    "admin can approve a requested return",
+    approveReturn.status === 200 &&
+      approveReturn.body?.return?.status === "Approved" &&
+      approveReturn.body.return.adminNote === "Approved after reviewing the photos.",
+    approveReturn.body,
+  );
+  const approvedList = await call("GET", "/api/admin/returns?status=Approved", { cookie });
+  check(
+    "approved return appears in the admin Approved filter",
+    approvedList.status === 200 &&
+      approvedList.body?.returns?.some((row: any) => row.id === createdReturn.id && row.status === "Approved"),
+    approvedList.body,
+  );
+  const receivedReturn = await call("PATCH", "/api/admin/returns/" + createdReturn.id, {
+    cookie,
+    body: { status: "Received" },
+  });
+  check(
+    "admin marks an approved return Received",
+    receivedReturn.status === 200 &&
+      receivedReturn.body?.return?.status === "Received" &&
+      Boolean(receivedReturn.body.return.resolvedAt),
+    receivedReturn.body,
+  );
+  const penAfterReceived = await productBySlug("graphite-rollerball-pen");
+  check(
+    "receiving a return restores stock and units sold",
+    penAfterReceived.stock === penBeforeReturnOrder.stock &&
+      penAfterReceived.soldCount === penBeforeReturnOrder.soldCount &&
+      penBeforeReturnOrder.stock - 1 === penAfterReturnOrder.stock,
+    {
+      stockBeforeOrder: penBeforeReturnOrder.stock,
+      stockAfterOrder: penAfterReturnOrder.stock,
+      stockAfterReturn: penAfterReceived.stock,
+      soldBefore: penBeforeReturnOrder.soldCount,
+      soldAfter: penAfterReceived.soldCount,
+    },
+  );
+  const repeatReceived = await call("PATCH", "/api/admin/returns/" + createdReturn.id, {
+    cookie,
+    body: { status: "Received" },
+  });
+  const penAfterRepeatReceived = await productBySlug("graphite-rollerball-pen");
+  check(
+    "a repeated or illegal return transition is rejected and does not restock twice",
+    repeatReceived.status === 409 &&
+      repeatReceived.body?.error?.code === "INVALID_RETURN_TRANSITION" &&
+      penAfterRepeatReceived.stock === penAfterReceived.stock,
+    { status: repeatReceived.status, body: repeatReceived.body, stock: penAfterRepeatReceived.stock },
+  );
+
+  const cleanupTargets = [variantProduct, bundleProduct, compA, compB];
+  const cleanupResults = await Promise.all(
+    cleanupTargets.map((product: any) =>
+      call("PATCH", "/api/admin/products/" + product.id, { cookie, body: { isActive: false } }),
+    ),
+  );
+  check(
+    "temporary bundle and variant products are deactivated",
+    cleanupResults.every((result: CallResult) => result.status === 200 && result.body?.product?.isActive === false),
+    cleanupResults.map((result: CallResult) => ({ status: result.status, body: result.body })),
+  );
 
   console.log(`\n${passed} passed, ${failed} failed`);
   if (failures.length > 0) {

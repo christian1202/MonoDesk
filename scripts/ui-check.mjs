@@ -28,6 +28,8 @@ const routes = [
   ["products", "/products"],
   ["products-search", "/products?q=pen&sort=price_asc"],
   ["product-detail", "/products/brass-task-lamp"],
+  ["product-variant", "/products/brass-pen-cup"],
+  ["product-bundle", "/products/writers-desk-set"],
   ["cart", "/cart"],
   ["checkout", "/checkout"],
   ["login", "/login"],
@@ -45,6 +47,7 @@ const routes = [
   ["admin-customers", "/admin/customers"],
   ["admin-promos", "/admin/promos"],
   ["admin-reviews", "/admin/reviews"],
+  ["admin-returns", "/admin/returns"],
 ];
 
 const products = await (await fetch(BASE + "/api/store/products")).json();
@@ -75,7 +78,7 @@ const report = {
   failedRequests: [],
   shots: [],
   flow: [],
-  checks: { smallInputs: [], smallTargets: [], password: {}, registration: {}, usCheckout: {}, gbCheckout: {}, promo: {}, review: {}, adminLogin: {}, adminOrders: {}, maps: {}, headerIcons: {} },
+  checks: { smallInputs: [], smallTargets: [], password: {}, registration: {}, usCheckout: {}, gbCheckout: {}, promo: {}, review: {}, adminLogin: {}, adminOrders: {}, adminOverview: {}, adminProducts: {}, adminReturns: {}, productOptions: {}, customerActions: {}, maps: {}, headerIcons: {} },
   violations: [],
 };
 
@@ -246,14 +249,23 @@ for (const viewport of VIEWPORTS) {
     if (label === "admin-overview") {
       await page.goto(BASE + path, { waitUntil: "networkidle" });
       rows.push(await audit(page, viewport, path));
-      const orders = await page.evaluate(async () => (await fetch("/api/admin/orders")).json());
-      const first = orders.orders && orders.orders[0];
-      if (first) {
-        await page.goto(BASE + "/admin/orders/" + first.id, { waitUntil: "networkidle" });
-        rows.push(await audit(page, viewport, "/admin/orders/" + first.id));
-        if (viewport.width === 1280) {
-          report.checks.maps.adminOrder = await page.locator('a[href^="https://www.google.com/maps/search/"]').count();
-        }
+      if (viewport.width === 1280) {
+        report.checks.adminOverview = await page.evaluate(() => {
+          const alertsSection = document.getElementById("alerts-heading")?.closest("section") ?? null;
+          const salesSection = document.getElementById("sales-heading")?.closest("section") ?? null;
+          const chart = salesSection?.querySelector('[role="img"]') ?? null;
+          const links = alertsSection ? Array.from(alertsSection.querySelectorAll("a")).map((link) => link.getAttribute("href") ?? "") : [];
+          return {
+            alertCards: alertsSection ? alertsSection.querySelectorAll("section[aria-label]").length : 0,
+            alertPending: links.includes("/admin/orders?status=Pending"),
+            alertLowStock: links.includes("/admin/products?lowStock=1"),
+            alertReturns: links.includes("/admin/returns"),
+            salesHeading: salesSection?.querySelector("h2")?.textContent?.trim() ?? "",
+            chart: Boolean(chart),
+            chartLabel: chart?.getAttribute("aria-label") ?? "",
+            chartBars: chart ? chart.querySelectorAll("rect").length : 0,
+          };
+        });
       }
       continue;
     }
@@ -274,6 +286,48 @@ for (const viewport of VIEWPORTS) {
           cartLabel: cart?.getAttribute("aria-label") ?? "",
           profileLabel: profile?.getAttribute("aria-label") ?? "",
           profileHref: profile?.getAttribute("href") ?? "",
+        };
+      });
+    }
+    if (viewport.width === 1280 && label === "admin-products") {
+      report.checks.adminProducts = await page.evaluate(() => {
+        const nav = document.querySelector('nav[aria-label="Products pagination"]');
+        const next = nav ? nav.querySelector('button[aria-label="Next page"]') : null;
+        const exportLink = document.querySelector('a[href^="/api/admin/products/export"]');
+        const lowStock = Array.from(document.querySelectorAll("label")).find((node) => /Low stock only/i.test(node.textContent ?? ""));
+        return {
+          pagination: Boolean(nav),
+          nextEnabled: Boolean(next && !next.disabled),
+          exportHref: exportLink?.getAttribute("href") ?? "",
+          lowStockFilter: Boolean(lowStock),
+          rows: document.querySelectorAll("table tbody tr").length,
+          typeBadges: Array.from(document.querySelectorAll("table tbody tr")).some((row) => /Bundle|Variant/i.test(row.textContent ?? "")),
+        };
+      });
+      const nextPage = page.locator('nav[aria-label="Products pagination"] button[aria-label="Next page"]').first();
+      if ((await nextPage.count()) && (await nextPage.isEnabled())) {
+        await nextPage.click();
+        await page
+          .waitForFunction(() => /Page 2 of/.test(document.body.innerText), null, { timeout: 6000 })
+          .catch(() => undefined);
+        report.checks.adminProducts.page2 = await page.evaluate(() => /Page 2 of/.test(document.body.innerText));
+      }
+    }
+    if (viewport.width === 1280 && label === "admin-orders") {
+      report.checks.adminOrders.pagination = await page.locator('nav[aria-label="Orders pagination"]').count();
+      report.checks.adminOrders.exportHref = await page.evaluate(
+        () => document.querySelector('a[href^="/api/admin/orders/export"]')?.getAttribute("href") ?? "",
+      );
+      report.checks.adminOrders.filterSelect = await page.locator('select[aria-label="Filter by status"]').count();
+    }
+    if (viewport.width === 1280 && label === "admin-returns") {
+      report.checks.adminReturns = await page.evaluate(() => {
+        const tabs = document.querySelector('[aria-label="Filter returns by status"]');
+        return {
+          heading: document.querySelector("h1")?.textContent?.trim() ?? "",
+          filterTabs: tabs ? tabs.querySelectorAll("button").length : 0,
+          summary: Boolean(document.querySelector("#returns-summary-heading")),
+          emptyState: /No returns yet/.test(document.body.innerText),
         };
       });
     }
@@ -363,10 +417,9 @@ for (const viewport of VIEWPORTS) {
       await page.goto(BASE + "/admin/orders", { waitUntil: "networkidle" });
       report.checks.adminOrders.orderCount = await page.evaluate(async () => {
         const data = await (await fetch("/api/admin/orders")).json();
-        return (data.orders ?? []).length;
+        return data.total ?? (data.orders ?? []).length;
       });
       report.checks.adminOrders.acceptButton = await page.locator(`button[aria-label="Accept order ${orderNumber}"]`).count();
-      report.checks.adminOrders.showMore = await page.getByRole("button", { name: /show more/i }).count();
 
       // Delay the order fetch so the loading skeleton is observable.
       const delayOrders = async (route) => {
@@ -381,6 +434,11 @@ for (const viewport of VIEWPORTS) {
         .catch(() => false);
       await page.unroute("**/api/admin/orders*", delayOrders);
       await page.waitForLoadState("networkidle");
+      report.checks.adminOrders.pagination = await page.locator('nav[aria-label="Orders pagination"]').count();
+      report.checks.adminOrders.exportHref = await page.evaluate(
+        () => document.querySelector('a[href^="/api/admin/orders/export"]')?.getAttribute("href") ?? "",
+      );
+      report.checks.adminOrders.filterSelect = await page.locator('select[aria-label="Filter by status"]').count();
 
       const accept = page.locator(`button[aria-label="Accept order ${orderNumber}"]`);
       if (await accept.count()) {
@@ -392,6 +450,93 @@ for (const viewport of VIEWPORTS) {
         const found = (data.orders ?? []).find((order) => order.orderNumber === number);
         return found?.status ?? null;
       }, orderNumber);
+
+      if (report.checks.adminOrders.statusAfterAccept === "Confirmed") {
+        // Fulfil the order server-side, then exercise the customer return flow and the admin returns desk.
+        await page.evaluate(async (number) => {
+          const list = await (await fetch("/api/admin/orders?q=" + encodeURIComponent(number))).json();
+          const order = (list.orders ?? []).find((entry) => entry.orderNumber === number);
+          if (!order) return;
+          for (const status of ["Preparing", "Shipped", "Completed"]) {
+            await fetch("/api/admin/orders/" + order.id + "/status", {
+              method: "PATCH",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ status, note: status === "Shipped" ? "Handed to our courier." : undefined }),
+            });
+          }
+        }, orderNumber);
+
+        await page.goto(BASE + "/track-order", { waitUntil: "networkidle" });
+        await page.fill('input[id="orderNumber"]', orderNumber);
+        await page.fill('input[id="email"]', "marisol.aguilar@example.com");
+        await page.getByRole("button", { name: /^track$/i }).first().click();
+        await page.waitForSelector("text=Manage this order", { timeout: 10000 }).catch(() => undefined);
+        await page.waitForTimeout(500);
+        report.checks.customerActions.timeline = await page.evaluate(() => {
+          const heading = Array.from(document.querySelectorAll("h2")).find((node) => node.textContent?.trim() === "Order timeline");
+          const section = heading?.closest("section") ?? null;
+          return {
+            entries: section ? section.querySelectorAll("li").length : 0,
+            visibleNote: section ? /Handed to our courier\./.test(section.innerText) : false,
+            manage: /Manage this order/.test(document.body.innerText),
+          };
+        });
+
+        const returnButton = page.getByRole("button", { name: /^request return$/i }).first();
+        if (await returnButton.count()) {
+          await returnButton.click();
+          const returnForm = page.locator("form", { has: page.getByRole("button", { name: /submit return request/i }) });
+          await returnForm.locator("select").selectOption("Damaged or defective");
+          await returnForm
+            .locator("textarea")
+            .fill("The brass lamp arrived with a dented shade and a loose switch.");
+          await returnForm.getByRole("button", { name: /submit return request/i }).click();
+          await page.waitForSelector("text=/Return request submitted/", { timeout: 10000 }).catch(() => undefined);
+          const returnText = await page.locator("body").innerText();
+          report.checks.customerActions.returnSubmitted = /Return request submitted/.test(returnText);
+          report.checks.customerActions.returnStatusShown = /Requested/.test(returnText);
+        }
+
+        await page.goto(BASE + "/admin/returns", { waitUntil: "networkidle" });
+        report.checks.customerActions.returnAdminSeen = await page.evaluate(
+          (number) => Array.from(document.querySelectorAll("article")).some((article) => article.innerText.includes(number)),
+          orderNumber,
+        );
+        const approveReturn = page.locator(`button[aria-label="Approve return for ${orderNumber}"]`).first();
+        if (await approveReturn.count()) {
+          await approveReturn.click();
+          await page.waitForTimeout(900);
+        }
+        const receivedReturn = page.locator(`button[aria-label="Mark received return for ${orderNumber}"]`).first();
+        if (await receivedReturn.count()) {
+          await receivedReturn.click();
+          await page.waitForTimeout(900);
+        }
+        report.checks.customerActions.returnResolved = await page.evaluate(async (number) => {
+          const data = await (await fetch("/api/admin/returns")).json();
+          const found = (data.returns ?? []).find((item) => item.orderNumber === number);
+          return found?.status ?? null;
+        }, orderNumber);
+      }
+
+      // The completed order's detail page: timeline, return history and its Google Maps address link.
+      const detailId = await page.evaluate(async (number) => {
+        const data = await (await fetch("/api/admin/orders?q=" + encodeURIComponent(number))).json();
+        return (data.orders ?? []).find((item) => item.orderNumber === number)?.id ?? null;
+      }, orderNumber);
+      if (detailId) {
+        await page.goto(BASE + "/admin/orders/" + detailId, { waitUntil: "networkidle" });
+        rows.push(await audit(page, viewport, "/admin/orders/" + detailId));
+        report.checks.maps.adminOrder = await page.locator('a[href^="https://www.google.com/maps/search/"]').count();
+        report.checks.maps.adminOrderTimeline = await page.evaluate(() => {
+          const timeline = document.querySelector('[aria-label="Order timeline"]');
+          return {
+            timelineEntries: timeline ? timeline.querySelectorAll("li").length : 0,
+            privateNotes: /Private note/.test(document.body.innerText),
+            returnHistory: /Damaged or defective/.test(document.body.innerText),
+          };
+        });
+      }
     }
   }
 
@@ -494,6 +639,102 @@ for (const viewport of VIEWPORTS) {
   report.checks.usCheckout.url = page.url();
   report.checks.usCheckout.body = await page.locator("body").innerText().then((text) => text.slice(0, 600));
   await audit(page, { width: 1280, height: 900 }, "/order-confirmation-international");
+
+  const usOrderNumber = (report.checks.usCheckout.url ?? "").split("/order/")[1] ?? "";
+  if (usOrderNumber) {
+    await page.goto(BASE + "/track-order", { waitUntil: "networkidle" });
+    await page.fill('input[id="orderNumber"]', usOrderNumber);
+    await page.fill('input[id="email"]', "dana.whitfield@example.com");
+    await page.getByRole("button", { name: /^track$/i }).first().click();
+    await page.waitForSelector("text=Manage this order", { timeout: 10000 }).catch(() => undefined);
+    await page.waitForTimeout(400);
+    const cancelButton = page.getByRole("button", { name: /^cancel order$/i }).first();
+    report.checks.customerActions.guestCancelButton = await cancelButton.count();
+    if (await cancelButton.count()) {
+      await cancelButton.click();
+      await page
+        .waitForSelector('[role="group"][aria-label="Confirm cancellation"]', { timeout: 5000 })
+        .catch(() => undefined);
+      report.checks.customerActions.cancelConfirm = await page
+        .locator('[role="group"][aria-label="Confirm cancellation"]')
+        .count();
+      const yesCancel = page.getByRole("button", { name: /^yes, cancel order$/i }).first();
+      if (await yesCancel.count()) {
+        await yesCancel.click();
+        await page
+          .getByText(/Order cancelled\./)
+          .first()
+          .waitFor({ timeout: 10000 })
+          .catch(() => undefined);
+        report.checks.customerActions.cancelMessage =
+          (await page.getByText(/Order cancelled\./).count()) > 0;
+      }
+    }
+    report.checks.customerActions.cancelledStatus = await page.evaluate(
+      async ({ orderNumber, email }) => {
+        const res = await fetch("/api/store/orders/track", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ orderNumber, email }),
+        });
+        const data = await res.json();
+        return data?.order?.status ?? null;
+      },
+      { orderNumber: usOrderNumber, email: "dana.whitfield@example.com" },
+    );
+  }
+  await context.close();
+}
+
+// Product options: variant selection before add, and a bundle's contents in the cart.
+{
+  const { context, page } = await newPage({ width: 1280, height: 900 }, false);
+  await page.goto(BASE + "/products/brass-pen-cup", { waitUntil: "networkidle" });
+  report.checks.productOptions.variantInitial = await page.evaluate(() => {
+    const radios = Array.from(document.querySelectorAll('input[name="variant"]'));
+    const add = Array.from(document.querySelectorAll("button")).find((button) =>
+      /add to cart/i.test(button.textContent ?? ""),
+    );
+    return { radios: radios.length, addDisabled: add ? add.disabled : null };
+  });
+  const enabledVariant = page.locator('input[name="variant"]:not([disabled])').first();
+  if (await enabledVariant.count()) {
+    await enabledVariant.check();
+    await page.waitForTimeout(400);
+    report.checks.productOptions.variantChecked = await enabledVariant.isChecked();
+    report.checks.productOptions.addEnabledAfterChoice = await page
+      .getByRole("button", { name: /add to cart/i })
+      .first()
+      .isEnabled();
+    await page.getByRole("button", { name: /add to cart/i }).first().click();
+    await page.waitForSelector("text=/Added 1 ×/", { timeout: 8000 }).catch(() => undefined);
+    report.checks.productOptions.variantAdded = await page.evaluate(() => /Added 1 ×/.test(document.body.innerText));
+  }
+  await page.goto(BASE + "/cart", { waitUntil: "networkidle" });
+  report.checks.productOptions.cartVariant = await page.evaluate(
+    () => /Option:/.test(document.body.innerText) && /Brass Pen Cup/.test(document.body.innerText),
+  );
+
+  await page.goto(BASE + "/products/writers-desk-set", { waitUntil: "networkidle" });
+  report.checks.productOptions.bundle = await page.evaluate(() => {
+    const heading = document.getElementById("bundle-contents-heading");
+    const section = heading?.closest("section") ?? null;
+    const add = Array.from(document.querySelectorAll("button")).find((button) =>
+      /add to cart/i.test(button.textContent ?? ""),
+    );
+    return {
+      heading: heading?.textContent?.trim() ?? "",
+      components: section ? section.querySelectorAll('a[href^="/products/"]').length : 0,
+      addDisabled: add ? add.disabled : null,
+    };
+  });
+  if (report.checks.productOptions.bundle.addDisabled === false) {
+    await page.getByRole("button", { name: /add to cart/i }).first().click();
+    await page.waitForSelector("text=/Added 1 ×/", { timeout: 8000 }).catch(() => undefined);
+    report.checks.productOptions.bundleAdded = await page.evaluate(() => /Added 1 ×/.test(document.body.innerText));
+  }
+  await page.goto(BASE + "/cart", { waitUntil: "networkidle" });
+  report.checks.productOptions.cartBundle = await page.evaluate(() => /Includes 3 items/.test(document.body.innerText));
   await context.close();
 }
 
@@ -614,7 +855,61 @@ const adminOrders = report.checks.adminOrders;
 if (!(adminOrders.acceptButton >= 1)) report.violations.push("the admin order list has no inline accept action");
 if (!adminOrders.skeletonShown) report.violations.push("an admin page never showed its loading skeleton");
 if (adminOrders.statusAfterAccept !== "Confirmed") report.violations.push("the inline accept action did not confirm the order");
-if (adminOrders.orderCount > 12 && !adminOrders.showMore) report.violations.push("long admin lists have no lazy-load control");
+if (!(adminOrders.pagination >= 1)) report.violations.push("the admin order list has no pagination controls");
+if (!(adminOrders.exportHref ?? "").startsWith("/api/admin/orders/export")) {
+  report.violations.push("the admin order list has no CSV export");
+}
+if (!(adminOrders.filterSelect >= 1)) report.violations.push("the admin order list has no status filter");
+
+const overview = report.checks.adminOverview;
+if (!(overview.alertCards >= 3) || !overview.alertPending || !overview.alertLowStock || !overview.alertReturns) {
+  report.violations.push("the admin overview is missing operational alert cards or their links");
+}
+if (!overview.chart || !overview.chartLabel || overview.salesHeading !== "Sales, last 14 days") {
+  report.violations.push("the admin overview has no accessible sales chart");
+}
+
+const adminProductsCheck = report.checks.adminProducts;
+if (!adminProductsCheck.pagination) report.violations.push("the admin product list has no pagination controls");
+if (!(adminProductsCheck.exportHref ?? "").startsWith("/api/admin/products/export")) {
+  report.violations.push("the admin product list has no CSV export");
+}
+if (!adminProductsCheck.lowStockFilter) report.violations.push("the admin product list has no low-stock filter");
+if (adminProductsCheck.page2 !== true) report.violations.push("the admin product list did not move to page 2");
+
+const returnsCheck = report.checks.adminReturns;
+if (returnsCheck.heading !== "Returns" || returnsCheck.filterTabs !== 5 || !returnsCheck.summary) {
+  report.violations.push("the admin returns desk is missing its summary or status filters");
+}
+
+const options = report.checks.productOptions;
+if (!(options.variantInitial?.radios >= 2) || options.variantInitial?.addDisabled !== true) {
+  report.violations.push("the variant selector did not gate add-to-cart");
+}
+if (!options.variantChecked || !options.addEnabledAfterChoice || !options.variantAdded) {
+  report.violations.push("choosing a variant did not add it to the cart");
+}
+if (!options.cartVariant) report.violations.push("the cart did not show the chosen variant");
+if (options.bundle?.heading !== "What's inside" || !(options.bundle?.components >= 3) || options.bundle?.addDisabled !== false) {
+  report.violations.push("the bundle page did not list its contents");
+}
+if (!options.bundleAdded || !options.cartBundle) report.violations.push("the bundle was not added with its contents in the cart");
+
+const actions = report.checks.customerActions;
+if (!(actions.guestCancelButton >= 1) || actions.cancelConfirm !== 1) {
+  report.violations.push("guest order tracking did not offer a cancel action");
+}
+if (!actions.cancelMessage || actions.cancelledStatus !== "Cancelled") {
+  report.violations.push("guest cancellation did not cancel the order");
+}
+if (!(actions.timeline?.entries >= 2) || !actions.timeline?.visibleNote) {
+  report.violations.push("the customer order timeline did not show status events and the customer-visible note");
+}
+if (!actions.returnSubmitted || !actions.returnStatusShown) {
+  report.violations.push("a completed order could not request a return");
+}
+if (!actions.returnAdminSeen) report.violations.push("the return request did not appear in the admin returns desk");
+if (actions.returnResolved !== "Received") report.violations.push("the admin returns desk did not mark the return received");
 
 report.consoleErrors = report.consoleErrors.slice(0, 20);
 report.pageErrors = report.pageErrors.slice(0, 20);
@@ -629,6 +924,11 @@ console.log("review:", JSON.stringify({ submitted: report.checks.review.submitte
 console.log("header icons:", JSON.stringify(report.checks.headerIcons));
 console.log("maps:", JSON.stringify(report.checks.maps));
 console.log("admin orders:", JSON.stringify(report.checks.adminOrders));
+console.log("admin overview:", JSON.stringify(report.checks.adminOverview));
+console.log("admin products:", JSON.stringify(report.checks.adminProducts));
+console.log("admin returns:", JSON.stringify(report.checks.adminReturns));
+console.log("product options:", JSON.stringify(report.checks.productOptions));
+console.log("customer actions:", JSON.stringify(report.checks.customerActions));
 console.log("small inputs:", report.checks.smallInputs.length, "pages; small targets:", report.checks.smallTargets.length, "pages");
 console.log("auth noise (expected 429/401 during login retries):", report.authNoise.length);
 console.log("violations:", report.violations.length ? report.violations : "none");

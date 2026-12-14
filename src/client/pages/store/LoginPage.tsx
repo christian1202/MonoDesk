@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import type { AccountUser } from "../../../shared/dto";
 import { AuthLayout } from "../../components/AuthLayout";
-import { Alert, Button, Field, inputClass } from "../../components/ui";
+import { Alert, Button, cx, Eyebrow, Field, inputClass, linkClass } from "../../components/ui";
 import { api, ApiError, fieldErrors } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 
@@ -56,16 +56,16 @@ export function LoginPage() {
       footer={
         <>
           New here?{" "}
-          <Link to="/register" className="font-medium text-ink underline underline-offset-4">
+          <Link to="/register" className={cx("font-medium text-ink", linkClass)}>
             Create an account
           </Link>
         </>
       }
     >
       <div className="space-y-6">
-        <div>
-          <p className="text-[11px] uppercase tracking-[0.22em] text-muted">Welcome back</p>
-          <h2 className="mt-2 font-display text-2xl">Sign in</h2>
+        <div className="space-y-2">
+          <Eyebrow>Welcome back</Eyebrow>
+          <h2 className="font-display text-2xl leading-tight">Sign in</h2>
         </div>
 
         {message ? <Alert tone="error">{message}</Alert> : null}
@@ -99,18 +99,18 @@ export function LoginPage() {
             />
           </Field>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-            <label className="flex items-center gap-2 text-sm text-ink-soft">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pt-1">
+            <label className="flex min-h-11 items-center gap-2 text-sm text-ink-soft">
               <input
                 type="checkbox"
                 name="remember"
                 checked={remember}
                 onChange={(event) => setRemember(event.target.checked)}
-                className="size-4 rounded border-line-strong accent-[#17181a]"
+                className="size-4 rounded border-line-strong accent-ink"
               />
               Remember me for 30 days
             </label>
-            <Link to="/forgot-password" className="text-sm text-muted underline underline-offset-4 hover:text-ink">
+            <Link to="/forgot-password" className={cx("text-sm text-muted", linkClass)}>
               Forgot password?
             </Link>
           </div>

@@ -4,15 +4,65 @@ import { AdminPageSkeleton } from "../../components/admin";
 import { ErrorNotice, Skeleton, cx } from "../../components/ui";
 import { api } from "../../lib/api";
 
-const NAV = [
-  { to: "overview", label: "Overview" },
-  { to: "products", label: "Products" },
-  { to: "categories", label: "Categories" },
-  { to: "orders", label: "Orders" },
-  { to: "customers", label: "Customers" },
-  { to: "promos", label: "Promo codes" },
-  { to: "reviews", label: "Reviews" },
+const NAV: { to: string; label: string; icon: string }[] = [
+  {
+    to: "overview",
+    label: "Overview",
+    icon: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z",
+  },
+  {
+    to: "products",
+    label: "Products",
+    icon: "M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3zM12 12l8-4.5M12 12v9M12 12L4 7.5",
+  },
+  {
+    to: "categories",
+    label: "Categories",
+    icon: "M4 11V4h7l9 9-7 7-9-9zM8 8h.01",
+  },
+  {
+    to: "orders",
+    label: "Orders",
+    icon: "M6 3h12v18l-3-2-3 2-3-2-3 2V3zM9 8h6M9 12h6",
+  },
+  {
+    to: "returns",
+    label: "Returns",
+    icon: "M9 14l-4-4 4-4M5 10h9a5 5 0 015 5v1",
+  },
+  {
+    to: "customers",
+    label: "Customers",
+    icon: "M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2M9 11a4 4 0 100-8 4 4 0 000 8M22 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75",
+  },
+  {
+    to: "promos",
+    label: "Promo codes",
+    icon: "M3 8a2 2 0 012-2h14a2 2 0 012 2v2a2 2 0 000 4v2a2 2 0 01-2 2H5a2 2 0 01-2-2v-2a2 2 0 000-4V8zM9 9l6 6M9.5 9.5h.01M14.5 14.5h.01",
+  },
+  {
+    to: "reviews",
+    label: "Reviews",
+    icon: "M12 3l2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1L3.2 9.4l6.1-.9L12 3z",
+  },
 ];
+
+function NavGlyph({ d }: { d: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className="size-4 shrink-0"
+    >
+      <path d={d} />
+    </svg>
+  );
+}
 
 export default function AdminLayout() {
   const navigate = useNavigate();
@@ -70,6 +120,7 @@ export default function AdminLayout() {
       import("./AdminCategoriesPage"),
       import("./AdminOrdersPage"),
       import("./AdminOrderDetailPage"),
+      import("./AdminReturnsPage"),
       import("./AdminCustomersPage"),
       import("./AdminPromosPage"),
       import("./AdminReviewsPage"),
@@ -88,7 +139,7 @@ export default function AdminLayout() {
   if (state.status === "loading") {
     return (
       <div className="flex min-h-dvh flex-col bg-paper md:flex-row" role="status" aria-busy="true" aria-label="Checking admin session">
-        <aside className="space-y-4 bg-ink px-5 py-6 md:w-60 md:shrink-0">
+        <aside className="space-y-4 bg-ink px-5 py-6 md:w-64 md:shrink-0">
           <Skeleton className="h-6 w-28" />
           <Skeleton className="h-3 w-20" />
           <Skeleton className="h-9 w-full rounded-control" />
@@ -114,32 +165,51 @@ export default function AdminLayout() {
     );
   }
 
+  const initial = state.email.trim().charAt(0).toUpperCase() || "A";
+
   return (
     <div className="flex min-h-dvh flex-col bg-paper md:flex-row">
-      <aside className="flex flex-col justify-between bg-ink text-paper md:w-60 md:shrink-0">
+      <aside className="flex flex-col justify-between border-b border-paper/10 bg-ink text-paper md:sticky md:top-0 md:h-dvh md:w-64 md:shrink-0 md:overflow-y-auto md:border-b-0 md:border-r">
         <div>
-          <div className="flex items-center justify-between px-5 pb-5 pt-6">
-            <Link to="/admin/overview" className="font-display text-xl">
-              MonoDesk<span className="text-accent">.</span>
+          <div className="flex items-center justify-between gap-3 px-5 pb-5 pt-6">
+            <Link to="/admin/overview" className="inline-flex items-center gap-2.5 font-display text-xl leading-none">
+              <span
+                aria-hidden="true"
+                className="grid size-8 place-items-center rounded-control bg-paper/10 font-sans text-xs font-medium tracking-[0.08em] text-paper"
+              >
+                M
+              </span>
+              <span>
+                MonoDesk<span className="text-accent">.</span>
+              </span>
             </Link>
             <span className="rounded-pill border border-paper/25 px-2 py-0.5 text-[9px] uppercase tracking-[0.16em] text-paper/70">
               Console
             </span>
           </div>
           <nav aria-label="Admin" className="hidden px-3 md:block">
-            <ul className="space-y-0.5">
+            <p className="px-3 pb-2 text-[10px] font-medium uppercase tracking-[0.2em] text-paper/40">Workspace</p>
+            <ul className="space-y-1">
               {NAV.map((item) => (
                 <li key={item.to}>
                   <NavLink
                     to={item.to}
                     className={({ isActive }) =>
                       cx(
-                        "flex items-center justify-between rounded-control px-3 py-2 text-sm transition-colors",
-                        isActive ? "bg-paper/10 text-paper" : "text-paper/65 hover:bg-paper/5 hover:text-paper",
+                        "group flex items-center gap-3 rounded-control px-3 py-2.5 text-sm transition-colors",
+                        isActive ? "bg-paper text-ink shadow-card" : "text-paper/65 hover:bg-paper/10 hover:text-paper",
                       )
                     }
                   >
-                    {item.label}
+                    {({ isActive }) => (
+                      <>
+                        <span className={cx("transition-colors", isActive ? "text-accent" : "text-paper/45 group-hover:text-paper/80")}>
+                          <NavGlyph d={item.icon} />
+                        </span>
+                        <span className="flex-1">{item.label}</span>
+                        {isActive ? <span aria-hidden="true" className="size-1.5 rounded-pill bg-accent" /> : null}
+                      </>
+                    )}
                   </NavLink>
                 </li>
               ))}
@@ -153,12 +223,19 @@ export default function AdminLayout() {
                     to={item.to}
                     className={({ isActive }) =>
                       cx(
-                        "whitespace-nowrap rounded-control px-3 py-1.5 text-xs transition-colors",
-                        isActive ? "bg-paper/10 text-paper" : "text-paper/65",
+                        "inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-control px-3 py-1.5 text-xs transition-colors",
+                        isActive ? "bg-paper text-ink" : "text-paper/65 hover:bg-paper/10 hover:text-paper",
                       )
                     }
                   >
-                    {item.label}
+                    {({ isActive }) => (
+                      <>
+                        <span className={isActive ? "text-accent" : "text-paper/45"}>
+                          <NavGlyph d={item.icon} />
+                        </span>
+                        {item.label}
+                      </>
+                    )}
                   </NavLink>
                 </li>
               ))}
@@ -166,11 +243,24 @@ export default function AdminLayout() {
           </nav>
         </div>
 
-        <div className="space-y-3 px-5 py-5 text-xs">
-          <p className="text-paper/50">Signed in as</p>
-          <p className="truncate text-paper/90">{state.email}</p>
-          <div className="flex flex-wrap gap-3 pt-1">
-            <Link to="/" className="inline-flex min-h-11 items-center text-paper/70 underline underline-offset-4 hover:text-paper sm:min-h-0">
+        <div className="space-y-3 border-t border-paper/10 px-5 py-5 text-xs">
+          <div className="flex items-center gap-2.5">
+            <span
+              aria-hidden="true"
+              className="grid size-8 shrink-0 place-items-center rounded-pill bg-paper/10 text-[11px] font-medium text-paper/80"
+            >
+              {initial}
+            </span>
+            <div className="min-w-0">
+              <p className="text-paper/50">Signed in as</p>
+              <p className="truncate text-paper/90">{state.email}</p>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-x-4 gap-y-1 pt-1">
+            <Link
+              to="/"
+              className="inline-flex min-h-11 items-center text-paper/70 underline underline-offset-4 hover:text-paper sm:min-h-0"
+            >
               View store
             </Link>
             <button

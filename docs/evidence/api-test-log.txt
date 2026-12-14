@@ -53,7 +53,7 @@ Admin authentication
   PASS  admin session is accepted
 
 Admin overview and customers
-  PASS  overview returns six KPIs
+  PASS  overview returns the six core KPIs
   PASS  overview counts every product
   PASS  overview counts every order
   PASS  overview counts distinct customers
@@ -173,4 +173,95 @@ Guest order tracking
   PASS  tracking with the wrong email returns 404
   PASS  another customer cannot open that order
 
-141 passed, 0 failed
+Variants and bundles catalog
+  PASS  store product listings expose hasVariants and isBundle booleans
+  PASS  store listings use effective variant prices and flag bundles
+  PASS  seeded felt desk mat exposes at least two variants
+  PASS  seeded writers desk set is a bundle with components
+  PASS  preview of a variant product without variantId reports variant_required
+  PASS  preview with a valid variantId computes the variant price
+
+Customer self-service and returns
+  PASS  seeded demo customer can sign in
+  PASS  admin can create a product with variants
+  PASS  admin can update a variant product
+  PASS  store listing uses the cheapest active variant as the effective price
+  ....  order rate limit reached, waiting 60s for the window to reset
+  PASS  signed-in customer order with a variant is created
+  PASS  variant order decrements the selected variant and product stock
+  PASS  variant order increments units sold
+  PASS  customer can cancel their own Pending order
+  PASS  cancelling restores variant and product stock
+  PASS  cancelling restores units sold
+  PASS  repeated customer cancellation returns 409
+
+Admin-created bundle lifecycle
+  PASS  admin can create simple bundle component products
+  PASS  admin can create a bundle with components and derived stock
+  PASS  admin can update a bundle price and description
+  PASS  bundle preview is valid at the updated bundle price
+  PASS  bundle order is created with 201
+  PASS  bundle order decrements each component by its bundle quantity
+  PASS  bundle order reduces bundle availability and increments bundle sales
+  PASS  guest cancel with the wrong email returns 404
+  PASS  guest can cancel with the order number and email
+  PASS  bundle cancellation restores component and bundle stock
+  PASS  bundle cancellation restores bundle units sold
+  PASS  repeated guest cancellation returns 409
+  PASS  admin can create an unavailable bundle fixture
+  PASS  bundle preview reports bundle_unavailable when a component is out of stock
+  PASS  ordering an unavailable bundle returns 409 bundle_unavailable
+  PASS  temporary unavailable bundle fixture can be deleted
+
+Admin product validation
+  PASS  bundle with variants is rejected with 400
+  PASS  bundle without components is rejected with 400
+  PASS  duplicate variant names are rejected with 400
+  PASS  unknown bundle component is rejected with 400
+  PASS  product options list only active simple products with option fields
+
+Return lifecycle and timeline
+  PASS  signed-in customer can place an order for return testing
+  PASS  return test order decrements stock
+  PASS  return request before Completed is rejected with 409
+  PASS  guest return with the wrong email returns 404
+  PASS  admin advances an order through Confirmed, Preparing, Shipped and Completed
+  PASS  admin can add a customer-visible timeline note
+  PASS  admin can add an internal-only timeline note
+  PASS  admin order detail includes internal notes and status notes
+  PASS  guest tracking shows customer-visible timeline events
+  PASS  guest tracking hides admin-only internal notes
+  PASS  account order timeline hides internal notes
+  PASS  customer cannot cancel a Completed order
+  PASS  customer can request a return on a Completed order
+  PASS  a duplicate open return request is rejected with 409
+  PASS  admin returns list includes the new request
+
+Admin operations
+  PASS  overview includes a 14-day sales series
+  PASS  overview exposes low-stock threshold, count and products
+  PASS  overview exposes a pending-order preview
+  PASS  overview counts open and requested returns
+  PASS  overview return counts match the admin returns filters
+  PASS  admin orders returns page metadata
+  PASS  admin orders filters by status
+  PASS  admin orders filters by search term
+  PASS  admin products returns page metadata
+  PASS  admin products filters by low stock
+  PASS  overview lowStockCount matches the low-stock product filter
+  PASS  orders export returns CSV with download headers
+  PASS  orders export has a BOM and a header row
+  PASS  orders export includes the new order and escapes commas and quotes
+  PASS  products export returns CSV with download headers
+  PASS  products export has a BOM and a header row
+  PASS  products export escapes commas and quotes in product names
+  PASS  return Requested -> Received illegal transition is rejected with 409
+  PASS  admin can approve a requested return
+  PASS  approved return appears in the admin Approved filter
+  PASS  admin marks an approved return Received
+  PASS  receiving a return restores stock and units sold
+  PASS  a repeated or illegal return transition is rejected and does not restock twice
+  PASS  temporary bundle and variant products are deactivated
+
+218 passed, 0 failed
+EXIT:0

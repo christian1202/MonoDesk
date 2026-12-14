@@ -1,6 +1,12 @@
 import { z } from "zod";
 import { COUNTRIES, DEFAULT_COUNTRY } from "./countries";
-import { CART_MAX_DISTINCT_ITEMS, CART_MAX_QUANTITY_PER_LINE, ORDER_STATUSES, PAYMENT_METHODS } from "./order-rules";
+import {
+  CART_MAX_DISTINCT_ITEMS,
+  CART_MAX_QUANTITY_PER_LINE,
+  ORDER_STATUSES,
+  PAYMENT_METHODS,
+  RETURN_REASONS,
+} from "./order-rules";
 import { PASSWORD_RULES } from "./password";
 import { PROMO_CODE_PATTERN, PROMO_KINDS, PROMO_MAX_FIXED_CENTAVOS, PROMO_MAX_PERCENT } from "./promo";
 
@@ -9,6 +15,8 @@ const trimmed = (min: number, max: number, message: string) =>
 
 export const cartItemSchema = z.object({
   productId: z.number().int().positive(),
+  /** Chosen option for a variant product; omitted for simple products and bundles. */
+  variantId: z.number().int().positive().optional(),
   quantity: z
     .number()
     .int("Quantity must be a whole number")
@@ -156,7 +164,53 @@ export const productImagesSchema = z
   .min(1, "Add at least one product image")
   .max(6, "Use at most six images per product");
 
-export const productInputSchema = z.object({
+const optionalVariantText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max, `Must be ${max} characters or fewer`)
+    .nullish()
+    .transform((value) => (value && value.length > 0 ? value : null));
+
+const optionalVariantImage = z
+  .string()
+  .trim()
+  .max(300)
+  .nullish()
+  .transform((value) => (value && value.length > 0 ? value : null))
+  .refine(
+    (value) => value === null || (/^(\/images\/[A-Za-z0-9._\-/]+|https:\/\/[^\s]+)$/.test(value) && !value.includes("..")),
+    "Use a local /images/ path or an https:// URL",
+  );
+
+/** One finish/colour/material option. The product editor sends the complete list on every save. */
+export const productVariantInputSchema = z.object({
+  id: z.number().int().positive().optional(),
+  name: trimmed(1, 80, "Variant name is required"),
+  finish: optionalVariantText(60),
+  color: optionalVariantText(60),
+  material: optionalVariantText(60),
+  sku: optionalVariantText(80),
+  priceCentavos: z
+    .number()
+    .int("Variant price must be a whole number of centavos")
+    .positive("Variant price must be greater than zero")
+    .max(100_000_000, "Variant price is too large"),
+  stock: z.number().int("Variant stock must be a whole number").min(0, "Variant stock cannot be negative").max(1_000_000),
+  imageUrl: optionalVariantImage,
+  isActive: z.boolean(),
+});
+
+export const bundleItemInputSchema = z.object({
+  productId: z.number().int().positive("Choose a component product"),
+  quantity: z
+    .number()
+    .int("Bundle quantity must be a whole number")
+    .min(1, "Bundle quantity must be at least 1")
+    .max(99, "Bundle quantity must be 99 or fewer"),
+});
+
+const productBaseObject = z.object({
   name: trimmed(1, 120, "Product name is required"),
   categoryId: z.number().int().positive("Choose a category"),
   description: trimmed(1, 2000, "Description is required"),
@@ -168,12 +222,69 @@ export const productInputSchema = z.object({
     .max(100_000_000, "Price is too large"),
   stock: z.number().int("Stock must be a whole number").min(0, "Stock cannot be negative").max(1_000_000),
   isActive: z.boolean(),
+  isBundle: z.boolean(),
+  variants: z.array(productVariantInputSchema).max(20, "Use at most 20 variants per product"),
+  bundleItems: z.array(bundleItemInputSchema).max(20, "Use at most 20 components per bundle"),
 });
 
-export const productUpdateSchema = productInputSchema.partial().refine(
-  (value) => Object.keys(value).length > 0,
-  "Provide at least one field to update",
-);
+function validateProductShape(
+  value: z.infer<typeof productBaseObject>,
+  context: z.RefinementCtx,
+) {
+  if (value.isBundle && value.variants.length > 0) {
+    context.addIssue({
+      code: "custom",
+      path: ["variants"],
+      message: "A bundle cannot also have variants. Choose one or the other.",
+    });
+  }
+  if (!value.isBundle && value.bundleItems.length > 0) {
+    context.addIssue({
+      code: "custom",
+      path: ["bundleItems"],
+      message: "Bundle components are only allowed when this product is a bundle.",
+    });
+  }
+  if (value.isBundle && value.bundleItems.length === 0) {
+    context.addIssue({
+      code: "custom",
+      path: ["bundleItems"],
+      message: "Add at least one component to the bundle.",
+    });
+  }
+  const names = new Set<string>();
+  for (const variant of value.variants) {
+    const key = variant.name.toLowerCase();
+    if (names.has(key)) {
+      context.addIssue({ code: "custom", path: ["variants"], message: "Variant names must be unique." });
+      break;
+    }
+    names.add(key);
+  }
+  const components = new Set<number>();
+  for (const item of value.bundleItems) {
+    if (components.has(item.productId)) {
+      context.addIssue({ code: "custom", path: ["bundleItems"], message: "Each component may appear only once." });
+      break;
+    }
+    components.add(item.productId);
+  }
+}
+
+// Creation applies the defaults; PATCH uses productBaseObject so unmentioned fields
+// (including variants and bundle contents) are never reset.
+export const productInputSchema = z
+  .object({
+    ...productBaseObject.shape,
+    isBundle: productBaseObject.shape.isBundle.default(false),
+    variants: productBaseObject.shape.variants.default([]),
+    bundleItems: productBaseObject.shape.bundleItems.default([]),
+  })
+  .superRefine(validateProductShape);
+
+export const productUpdateSchema = productBaseObject
+  .partial()
+  .refine((value) => Object.keys(value).length > 0, "Provide at least one field to update");
 
 export const categoryInputSchema = z.object({
   name: trimmed(1, 60, "Category name is required"),
@@ -181,6 +292,33 @@ export const categoryInputSchema = z.object({
 
 export const orderStatusSchema = z.object({
   status: z.enum(ORDER_STATUSES, "Unknown order status"),
+  /** Optional timeline note shown to the customer with this status change. */
+  note: z.string().trim().max(500, "Notes must be 500 characters or fewer").optional(),
+});
+
+export const orderNoteSchema = z.object({
+  note: trimmed(2, 500, "Write a short note for the order timeline"),
+  isCustomerVisible: z.boolean().default(true),
+});
+
+export const orderNumberSchema = z.string().trim().min(4, "Enter your order number").max(40);
+
+/** Proof for guest self-service: the order number plus the email it was placed with. */
+export const guestOrderActionSchema = z.object({
+  orderNumber: orderNumberSchema,
+  email: customerEmailSchema,
+});
+
+export const returnRequestSchema = z.object({
+  reason: z.enum(RETURN_REASONS, "Choose a reason for the return"),
+  details: trimmed(10, 1000, "Tell us what happened (at least 10 characters)"),
+});
+
+export const guestReturnRequestSchema = guestOrderActionSchema.extend(returnRequestSchema.shape);
+
+export const returnUpdateSchema = z.object({
+  status: z.enum(["Approved", "Declined", "Received"], "Choose Approved, Declined or Received"),
+  adminNote: z.string().trim().max(500, "Notes must be 500 characters or fewer").optional(),
 });
 
 
@@ -256,6 +394,13 @@ export type ProductUpdateInput = z.infer<typeof productUpdateSchema>;
 export type CategoryInput = z.infer<typeof categoryInputSchema>;
 export type AdminLoginInput = z.infer<typeof adminLoginSchema>;
 export type OrderStatusInput = z.infer<typeof orderStatusSchema>;
+export type OrderNoteInput = z.infer<typeof orderNoteSchema>;
 export type ReviewInput = z.infer<typeof reviewInputSchema>;
 export type PromoInput = z.infer<typeof promoInputSchema>;
 export type PromoUpdateInput = z.infer<typeof promoUpdateSchema>;
+export type ProductVariantInput = z.infer<typeof productVariantInputSchema>;
+export type BundleItemInput = z.infer<typeof bundleItemInputSchema>;
+export type ReturnRequestInput = z.infer<typeof returnRequestSchema>;
+export type GuestOrderActionInput = z.infer<typeof guestOrderActionSchema>;
+export type GuestReturnRequestInput = z.infer<typeof guestReturnRequestSchema>;
+export type ReturnUpdateInput = z.infer<typeof returnUpdateSchema>;

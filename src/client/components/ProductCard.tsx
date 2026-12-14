@@ -10,6 +10,9 @@ interface ProductCardProps {
   eager?: boolean;
 }
 
+const CARD_LINK_BUTTON =
+  "inline-flex h-11 min-h-11 items-center justify-center rounded-control border border-line-strong bg-surface px-3.5 text-xs font-medium tracking-wide text-ink transition-colors hover:border-ink/40 hover:bg-paper-deep focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent/25 sm:h-9 sm:min-h-9";
+
 export function ProductCard({ product, onAdd, eager = false }: ProductCardProps) {
   const lowStock = product.inStock && product.stock <= 5;
 
@@ -33,7 +36,14 @@ export function ProductCard({ product, onAdd, eager = false }: ProductCardProps)
       </Link>
 
       <div className="flex flex-1 flex-col gap-1 pt-3">
-        <p className="text-[10px] uppercase tracking-[0.18em] text-muted">{product.categoryName}</p>
+        <p className="flex flex-wrap items-center gap-2 text-[10px] uppercase tracking-[0.18em] text-muted">
+          <span>{product.categoryName}</span>
+          {product.isBundle ? (
+            <span className="rounded-pill border border-line-strong bg-surface px-2 py-0.5 text-[10px] font-medium tracking-[0.14em] text-ink-soft">
+              Bundle
+            </span>
+          ) : null}
+        </p>
         <h3 className="font-display text-lg leading-snug">
           <Link to={"/products/" + product.slug} className="hover:text-accent">
             {product.name}
@@ -51,14 +61,29 @@ export function ProductCard({ product, onAdd, eager = false }: ProductCardProps)
 
         <div className="mt-2 flex items-end justify-between gap-3 border-t border-line pt-3">
           <div>
-            <p className="text-sm font-medium tabular-nums">{formatCentavos(product.priceCentavos)}</p>
+            <p className="text-sm font-medium tabular-nums">
+              {product.hasVariants ? <span className="text-[11px] font-normal text-muted">From </span> : null}
+              {formatCentavos(product.priceCentavos)}
+            </p>
             <p className="text-[11px] text-muted">
               {product.inStock ? (lowStock ? "Only " + product.stock + " left" : "In stock") : "Out of stock"}
             </p>
           </div>
-          <Button size="sm" variant="secondary" disabled={!product.inStock} onClick={() => onAdd(product)}>
-            Add
-          </Button>
+          {product.hasVariants ? (
+            product.inStock ? (
+              <Link to={"/products/" + product.slug} className={CARD_LINK_BUTTON} aria-label={"Choose options for " + product.name}>
+                Choose options
+              </Link>
+            ) : (
+              <Button size="sm" variant="secondary" disabled>
+                Out of stock
+              </Button>
+            )
+          ) : (
+            <Button size="sm" variant="secondary" disabled={!product.inStock} onClick={() => onAdd(product)}>
+              Add
+            </Button>
+          )}
         </div>
       </div>
     </article>

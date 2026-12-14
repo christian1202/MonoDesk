@@ -30,6 +30,9 @@ export const products = sqliteTable(
     priceCentavos: integer("price_centavos").notNull(),
     stock: integer("stock").notNull(),
     isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
+    // Bundles sell a fixed set of component products; their stock is derived from the
+    // components rather than stored on the bundle row itself.
+    isBundle: integer("is_bundle", { mode: "boolean" }).notNull().default(false),
     // Denormalised sales counter: incremented in the same checkout batch as the stock
     // decrement (and decremented by the cancellation trigger), so listings never need
     // to aggregate the order tables.
@@ -53,6 +56,43 @@ export const productImages = sqliteTable(
     createdAt: text("created_at").notNull(),
   },
   (table) => [index("idx_product_images_product").on(table.productId, table.position)],
+);
+
+export const productVariants = sqliteTable(
+  "product_variants",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    productId: integer("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    finish: text("finish"),
+    color: text("color"),
+    material: text("material"),
+    sku: text("sku"),
+    priceCentavos: integer("price_centavos").notNull(),
+    stock: integer("stock").notNull().default(0),
+    imageUrl: text("image_url"),
+    isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
+    position: integer("position").notNull().default(0),
+    createdAt: text("created_at").notNull(),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (table) => [index("idx_product_variants_product").on(table.productId, table.isActive, table.position)],
+);
+
+export const bundleItems = sqliteTable(
+  "bundle_items",
+  {
+    bundleProductId: integer("bundle_product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    componentProductId: integer("component_product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "restrict" }),
+    quantity: integer("quantity").notNull().default(1),
+  },
+  (table) => [index("idx_bundle_items_component").on(table.componentProductId)],
 );
 
 export const users = sqliteTable(
@@ -142,6 +182,9 @@ export const orderItems = sqliteTable(
       .notNull()
       .references(() => products.id, { onDelete: "restrict" }),
     productNameSnapshot: text("product_name_snapshot").notNull(),
+    // Variant chosen at checkout, snapshotted so history stays readable if the variant is later removed.
+    variantId: integer("variant_id").references(() => productVariants.id, { onDelete: "set null" }),
+    variantName: text("variant_name"),
     unitPriceCentavos: integer("unit_price_centavos").notNull(),
     quantity: integer("quantity").notNull(),
     lineTotalCentavos: integer("line_total_centavos").notNull(),
@@ -185,6 +228,46 @@ export const promoCodes = sqliteTable(
   (table) => [index("idx_promo_codes_active").on(table.isActive, table.isPublic)],
 );
 
+export const orderEvents = sqliteTable(
+  "order_events",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    orderId: integer("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    status: text("status").notNull(),
+    note: text("note"),
+    isCustomerVisible: integer("is_customer_visible", { mode: "boolean" }).notNull().default(true),
+    createdBy: text("created_by").notNull(),
+    createdAt: text("created_at").notNull(),
+  },
+  (table) => [index("idx_order_events_order").on(table.orderId, table.createdAt, table.id)],
+);
+
+export const orderReturns = sqliteTable(
+  "order_returns",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    orderId: integer("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    orderNumber: text("order_number").notNull(),
+    userId: integer("user_id").references(() => users.id, { onDelete: "set null" }),
+    customerEmailNormalized: text("customer_email_normalized").notNull(),
+    reason: text("reason").notNull(),
+    details: text("details").notNull(),
+    status: text("status").notNull().default("Requested"),
+    adminNote: text("admin_note"),
+    createdAt: text("created_at").notNull(),
+    updatedAt: text("updated_at").notNull(),
+    resolvedAt: text("resolved_at"),
+  },
+  (table) => [
+    index("idx_order_returns_status").on(table.status, table.createdAt),
+    index("idx_order_returns_order").on(table.orderId),
+  ],
+);
+
 export type CategoryRow = typeof categories.$inferSelect;
 export type ReviewRow = typeof reviews.$inferSelect;
 export type PromoCodeRow = typeof promoCodes.$inferSelect;
@@ -192,4 +275,8 @@ export type ProductRow = typeof products.$inferSelect;
 export type ProductImageRow = typeof productImages.$inferSelect;
 export type OrderRow = typeof orders.$inferSelect;
 export type OrderItemRow = typeof orderItems.$inferSelect;
+export type ProductVariantRow = typeof productVariants.$inferSelect;
+export type BundleItemRow = typeof bundleItems.$inferSelect;
+export type OrderEventRow = typeof orderEvents.$inferSelect;
+export type OrderReturnRow = typeof orderReturns.$inferSelect;
 export type UserRow = typeof users.$inferSelect;

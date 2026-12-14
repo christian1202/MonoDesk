@@ -1,36 +1,58 @@
 import { useState, type FormEvent } from "react";
 import type { OrderDetail } from "../../../shared/dto";
-import { Button, Field, PageLoader, StatusBadge, inputClass } from "../../components/ui";
+import { Alert, Button, Field, PageLoader, StatusBadge, inputClass } from "../../components/ui";
 import { formatCentavos } from "../../../shared/money";
 import { formatDateTime } from "../../lib/format";
 import { api, ApiError } from "../../lib/api";
-import { Alert } from "../../components/ui";
 import { ORDER_STATUSES } from "../../../shared/order-rules";
+import { OrderActions, OrderTimeline, ReturnSummaryCard } from "./AccountPage";
 
 export function TrackOrderPage() {
   const [orderNumber, setOrderNumber] = useState("");
   const [email, setEmail] = useState("");
   const [order, setOrder] = useState<OrderDetail | null>(null);
+  const [trackedEmail, setTrackedEmail] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
+    const submittedOrderNumber = orderNumber.trim();
+    const submittedEmail = email.trim();
     setLoading(true);
     setError(null);
+    setFeedback(null);
     setOrder(null);
+    setTrackedEmail(null);
     try {
       const body = await api<{ order: OrderDetail }>("/api/store/orders/track", {
         method: "POST",
-        body: { orderNumber, email },
+        body: { orderNumber: submittedOrderNumber, email: submittedEmail },
       });
       setOrder(body.order);
+      setTrackedEmail(submittedEmail);
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : "We could not reach the server. Try again.");
     } finally {
       setLoading(false);
     }
   }
+
+  async function refreshOrder(orderNumberToTrack: string, emailToUse: string) {
+    try {
+      const body = await api<{ order: OrderDetail }>("/api/store/orders/track", {
+        method: "POST",
+        body: { orderNumber: orderNumberToTrack, email: emailToUse },
+      });
+      setOrder(body.order);
+    } catch {
+      // Keep the last known order visible; the action error is already shown inline.
+    }
+  }
+
+  const orderCancelled = order?.status === "Cancelled";
+  const currentStep = order ? ORDER_STATUSES.indexOf(order.status) : -1;
 
   return (
     <div className="mx-auto max-w-[900px] px-4 py-12 sm:px-6 lg:py-16">
@@ -73,6 +95,12 @@ export function TrackOrderPage() {
 
       {order ? (
         <div className="mt-8 space-y-6">
+          {feedback ? (
+            <div aria-live="polite">
+              <Alert tone="success">{feedback}</Alert>
+            </div>
+          ) : null}
+
           <div className="rounded-panel border border-line bg-surface p-6 sm:p-8">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
@@ -98,7 +126,7 @@ export function TrackOrderPage() {
 
             <ol className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-6">
               {ORDER_STATUSES.filter((status) => status !== "Cancelled").map((status) => {
-                const reached = ORDER_STATUSES.indexOf(status) <= ORDER_STATUSES.indexOf(order.status);
+                const reached = !orderCancelled && ORDER_STATUSES.indexOf(status) <= currentStep;
                 return (
                   <li key={status} className="space-y-2">
                     <span className={["block h-1 rounded-pill", reached ? "bg-ink" : "bg-line"].join(" ")} />
@@ -112,15 +140,53 @@ export function TrackOrderPage() {
 
             <ul className="mt-8 divide-y divide-line border-t border-line">
               {order.items.map((item) => (
-                <li key={item.id} className="flex items-center justify-between gap-4 py-3 text-sm">
-                  <span>
+                <li key={item.id} className="flex items-start justify-between gap-4 py-3 text-sm">
+                  <span className="min-w-0 break-words">
                     {item.productName}
                     <span className="ml-2 text-muted">× {item.quantity}</span>
                   </span>
-                  <span className="tabular-nums">{formatCentavos(item.lineTotalCentavos)}</span>
+                  <span className="shrink-0 tabular-nums">{formatCentavos(item.lineTotalCentavos)}</span>
                 </li>
               ))}
             </ul>
+          </div>
+
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
+            <section className="min-w-0 rounded-panel border border-line bg-surface p-6 sm:p-8">
+              <h2 className="text-xl">Order timeline</h2>
+              <p className="mt-1 text-sm leading-relaxed text-muted">Updates visible to you, oldest first.</p>
+              <div className="mt-5">
+                <OrderTimeline events={order.events} />
+              </div>
+            </section>
+
+            <section className="min-w-0 space-y-5 rounded-panel border border-line bg-surface p-6 sm:p-8">
+              <div>
+                <h2 className="text-xl">Manage this order</h2>
+                <p className="mt-1 text-sm leading-relaxed text-muted">
+                  Cancel while Pending or Confirmed, or request a return after delivery.
+                </p>
+              </div>
+              {order.latestReturn ? <ReturnSummaryCard latestReturn={order.latestReturn} /> : null}
+              {trackedEmail ? (
+                <OrderActions
+                  key={order.orderNumber}
+                  orderNumber={order.orderNumber}
+                  canCancel={order.canCancel}
+                  canReturnRequest={order.canReturnRequest}
+                  status={order.status}
+                  latestReturnStatus={order.latestReturn?.status ?? null}
+                  guestEmail={trackedEmail}
+                  onUpdated={(updated, message) => {
+                    setOrder(updated);
+                    setFeedback(message);
+                  }}
+                  onStale={() => {
+                    void refreshOrder(order.orderNumber, trackedEmail);
+                  }}
+                />
+              ) : null}
+            </section>
           </div>
         </div>
       ) : null}

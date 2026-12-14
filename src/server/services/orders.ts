@@ -2,18 +2,21 @@ import { and, asc, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { sumCentavos } from "../../shared/money";
 import { quotePromo } from "./promos";
 import {
+  CANCELLABLE_ORDER_STATUSES,
   CART_MAX_QUANTITY_PER_LINE,
   canTransition,
   nextStatuses,
   type OrderStatus,
   type PaymentMethod,
 } from "../../shared/order-rules";
-import type { CartItemInput, CheckoutInput } from "../../shared/schemas";
+import type { CartItemInput, CheckoutInput, OrderNoteInput } from "../../shared/schemas";
 import type { Database } from "../db/client";
-import { orderItems, orders, products, promoCodes } from "../db/schema";
+import { orderEvents, orderItems, orders, productVariants, products, promoCodes } from "../db/schema";
 import { errorChainMessages, HttpError, isUniqueViolation } from "../lib/errors";
 import { makeOrderNumber } from "../lib/order-number";
 import { nowIso } from "../lib/time";
+import { loadBundleComposition, loadVariants } from "./catalog";
+import { getLatestReturnSummary } from "./returns";
 
 import type {
   AdminOrderSummary,
@@ -21,6 +24,7 @@ import type {
   CartPreview,
   CartPreviewLine,
   OrderDetail,
+  OrderEvent,
   OrderItemDetail,
 } from "../../shared/dto";
 
@@ -28,6 +32,7 @@ export type { AdminOrderSummary, CartLineIssue, CartPreview, CartPreviewLine, Or
 
 interface MergedLine {
   productId: number;
+  variantId: number | null;
   quantity: number;
   seenPriceCentavos: number;
 }
@@ -38,25 +43,35 @@ const ISSUE_MESSAGES: Record<CartLineIssue, string> = {
   out_of_stock: "This product is out of stock.",
   insufficient_stock: "Only a smaller quantity is available.",
   price_changed: "The price changed since you added this item.",
+  variant_required: "Choose an option before adding this product to your cart.",
+  variant_unavailable: "That option is no longer available. Choose another option.",
+  bundle_unavailable: "This bundle is currently unavailable.",
 };
 
-/** Collapses duplicate product lines and enforces the per-line quantity ceiling. */
+/** Collapses duplicate product + option lines and enforces the per-line quantity ceiling. */
 function mergeLines(items: readonly CartItemInput[]): MergedLine[] {
-  const merged = new Map<number, MergedLine>();
+  const merged = new Map<string, MergedLine>();
   for (const item of items) {
-    const existing = merged.get(item.productId);
+    const variantId = item.variantId ?? null;
+    const key = item.productId + ":" + (variantId ?? "");
+    const existing = merged.get(key);
     if (existing) {
       existing.quantity += item.quantity;
     } else {
-      merged.set(item.productId, { ...item });
+      merged.set(key, {
+        productId: item.productId,
+        variantId,
+        quantity: item.quantity,
+        seenPriceCentavos: item.seenPriceCentavos,
+      });
     }
   }
 
   for (const line of merged.values()) {
     if (line.quantity > CART_MAX_QUANTITY_PER_LINE) {
-      throw new HttpError(400, "That quantity is too large for a single product.", {
+      throw new HttpError(400, "That quantity is too large for a single option.", {
         code: "INVALID_QUANTITY",
-        details: { productId: line.productId, max: CART_MAX_QUANTITY_PER_LINE },
+        details: { productId: line.productId, variantId: line.variantId, max: CART_MAX_QUANTITY_PER_LINE },
       });
     }
   }
@@ -69,7 +84,7 @@ export async function buildPreview(
   merged: readonly MergedLine[],
   promoCode?: string,
 ): Promise<CartPreview> {
-  const ids = merged.map((line) => line.productId);
+  const ids = [...new Set(merged.map((line) => line.productId))];
   const rows = ids.length
     ? await db
         .select({
@@ -80,18 +95,28 @@ export async function buildPreview(
           priceCentavos: products.priceCentavos,
           stock: products.stock,
           isActive: products.isActive,
+          isBundle: products.isBundle,
         })
         .from(products)
         .where(inArray(products.id, ids))
     : [];
 
   const byId = new Map(rows.map((row) => [row.id, row]));
+  const [variantsMap, bundles] = await Promise.all([
+    loadVariants(db, ids, false),
+    loadBundleComposition(
+      db,
+      rows.filter((row) => row.isBundle).map((row) => row.id),
+    ),
+  ]);
 
   const lines = merged.map((line): CartPreviewLine => {
     const product = byId.get(line.productId);
     if (!product) {
       return {
         productId: line.productId,
+        variantId: line.variantId,
+        variantName: null,
         name: "Unavailable product",
         slug: "",
         imageUrl: "",
@@ -104,24 +129,76 @@ export async function buildPreview(
       };
     }
 
-    const unitPriceCentavos = product.priceCentavos;
-    const lineTotalCentavos = unitPriceCentavos * line.quantity;
-
+    const allVariants = variantsMap.get(product.id) ?? [];
+    let unitPriceCentavos = product.priceCentavos;
+    let stock = product.stock;
+    let variantName: string | null = null;
     let issue: CartLineIssue | null = null;
-    if (!product.isActive) issue = "inactive";
-    else if (product.stock <= 0) issue = "out_of_stock";
-    else if (product.stock < line.quantity) issue = "insufficient_stock";
-    else if (product.priceCentavos !== line.seenPriceCentavos) issue = "price_changed";
 
+    if (product.isBundle) {
+      if (line.variantId !== null) {
+        issue = "variant_unavailable";
+      } else {
+        const composition = bundles.get(product.id);
+        stock = composition?.stock ?? 0;
+      }
+    } else if (allVariants.length > 0) {
+      if (line.variantId === null) {
+        issue = "variant_required";
+        const active = allVariants.filter((variant) => variant.isActive);
+        unitPriceCentavos = active.length
+          ? Math.min(...active.map((variant) => variant.priceCentavos))
+          : product.priceCentavos;
+        stock = active.reduce((sum, variant) => sum + variant.stock, 0);
+      } else {
+        const selected = allVariants.find((variant) => variant.id === line.variantId);
+        if (!selected || !selected.isActive || selected.productId !== product.id) {
+          issue = "variant_unavailable";
+          if (selected) {
+            unitPriceCentavos = selected.priceCentavos;
+            stock = selected.stock;
+            variantName = selected.name;
+          } else {
+            stock = 0;
+          }
+        } else {
+          unitPriceCentavos = selected.priceCentavos;
+          stock = selected.stock;
+          variantName = selected.name;
+        }
+      }
+    } else if (line.variantId !== null) {
+      issue = "variant_unavailable";
+    }
+
+    if (!product.isActive) {
+      issue = "inactive";
+    } else if (issue === null) {
+      if (product.isBundle) {
+        if (stock <= 0) issue = "bundle_unavailable";
+        else if (stock < line.quantity) issue = "insufficient_stock";
+        else if (unitPriceCentavos !== line.seenPriceCentavos) issue = "price_changed";
+      } else if (stock <= 0) {
+        issue = "out_of_stock";
+      } else if (stock < line.quantity) {
+        issue = "insufficient_stock";
+      } else if (unitPriceCentavos !== line.seenPriceCentavos) {
+        issue = "price_changed";
+      }
+    }
+
+    const lineTotalCentavos = unitPriceCentavos * line.quantity;
     return {
       productId: product.id,
+      variantId: line.variantId,
+      variantName,
       name: product.name,
       slug: product.slug,
       imageUrl: product.imageUrl,
       unitPriceCentavos,
       quantity: line.quantity,
       lineTotalCentavos,
-      stock: product.stock,
+      stock,
       issue,
       message: issue ? ISSUE_MESSAGES[issue] : null,
     };
@@ -142,7 +219,7 @@ export async function buildPreview(
   };
 }
 
-/** Server-authoritative cart preview: prices, stock and availability come from the database. */
+/** Server-authoritative cart preview: prices, options, bundles and stock come from the database. */
 export async function previewCart(
   db: Database,
   items: readonly CartItemInput[],
@@ -157,7 +234,7 @@ function translateCheckoutError(error: unknown): unknown {
   }
   const message = errorChainMessages(error);
 
-  if (/PRODUCT_UNAVAILABLE/.test(message)) {
+  if (/PRODUCT_UNAVAILABLE|VARIANT_UNAVAILABLE/.test(message)) {
     return new HttpError(409, "Some items are no longer available. Review your cart and try again.", {
       code: "CART_CHANGED",
     });
@@ -195,26 +272,92 @@ interface WriteOrderInput {
 }
 
 /**
- * Single atomic D1 batch: conditional stock decrements, the order insert, then the
- * snapshot line items. Any failure rolls the whole batch back, so stock can never be
- * decremented without an order or an item written without stock being reserved.
+ * Single atomic D1 batch: conditional stock decrements, the order insert, the snapshot
+ * line items, promo redemption and the first timeline event. Any failure rolls the whole
+ * batch back, so stock can never be decremented without an order.
  */
 async function writeOrder(db: Database, payload: WriteOrderInput): Promise<void> {
   const timestamp = nowIso();
   const { orderNumber, input, lines, subtotalCentavos, discountCentavos, promoCode, totalCentavos, userId } = payload;
-
-  // Stock and the sales counter move together; the WHERE clause keeps an inactive
-  // product from being sold, and the CHECK constraints keep stock and units non-negative.
-  const stockUpdates = lines.map((line) =>
-    db
-      .update(products)
-      .set({
-        stock: sql`${products.stock} - ${line.quantity}`,
-        unitsSold: sql`${products.unitsSold} + ${line.quantity}`,
-        updatedAt: timestamp,
-      })
-      .where(and(eq(products.id, line.productId), eq(products.isActive, true))),
+  const productIds = [...new Set(lines.map((line) => line.productId))];
+  const flags = await db
+    .select({ id: products.id, isBundle: products.isBundle })
+    .from(products)
+    .where(inArray(products.id, productIds));
+  const flagById = new Map(flags.map((row) => [row.id, row.isBundle]));
+  const bundles = await loadBundleComposition(
+    db,
+    productIds.filter((id) => flagById.get(id)),
   );
+
+  // Each statement targets one product row, so a 0-change result means the option or
+  // product disappeared between the preview and the batch. CHECK constraints guard stock.
+  const stockStatements: unknown[] = [];
+  for (const line of lines) {
+    if (line.variantId !== null) {
+      stockStatements.push(
+        db
+          .update(productVariants)
+          .set({
+            stock: sql`${productVariants.stock} - ${line.quantity}`,
+            updatedAt: timestamp,
+          })
+          .where(
+            and(
+              eq(productVariants.id, line.variantId),
+              eq(productVariants.productId, line.productId),
+              eq(productVariants.isActive, true),
+            ),
+          ),
+      );
+      stockStatements.push(
+        db
+          .update(products)
+          .set({
+            stock: sql`${products.stock} - ${line.quantity}`,
+            unitsSold: sql`${products.unitsSold} + ${line.quantity}`,
+            updatedAt: timestamp,
+          })
+          .where(and(eq(products.id, line.productId), eq(products.isActive, true))),
+      );
+    } else if (flagById.get(line.productId)) {
+      const composition = bundles.get(line.productId);
+      if (!composition || composition.items.length === 0) {
+        throw new HttpError(409, "Some items are no longer available. Review your cart and try again.", {
+          code: "CART_CHANGED",
+        });
+      }
+      for (const component of composition.items) {
+        const units = component.quantity * line.quantity;
+        stockStatements.push(
+          db
+            .update(products)
+            .set({
+              stock: sql`${products.stock} - ${units}`,
+              updatedAt: timestamp,
+            })
+            .where(and(eq(products.id, component.productId), eq(products.isActive, true))),
+        );
+      }
+      stockStatements.push(
+        db
+          .update(products)
+          .set({ unitsSold: sql`${products.unitsSold} + ${line.quantity}`, updatedAt: timestamp })
+          .where(and(eq(products.id, line.productId), eq(products.isActive, true))),
+      );
+    } else {
+      stockStatements.push(
+        db
+          .update(products)
+          .set({
+            stock: sql`${products.stock} - ${line.quantity}`,
+            unitsSold: sql`${products.unitsSold} + ${line.quantity}`,
+            updatedAt: timestamp,
+          })
+          .where(and(eq(products.id, line.productId), eq(products.isActive, true))),
+      );
+    }
+  }
 
   const orderInsert = db.insert(orders).values({
     orderNumber,
@@ -240,6 +383,8 @@ async function writeOrder(db: Database, payload: WriteOrderInput): Promise<void>
     lines.map((line) => ({
       orderId: sql`(SELECT id FROM orders WHERE order_number = ${orderNumber})`,
       productId: line.productId,
+      variantId: line.variantId,
+      variantName: line.variantName,
       productNameSnapshot: line.name,
       unitPriceCentavos: line.unitPriceCentavos,
       quantity: line.quantity,
@@ -258,15 +403,25 @@ async function writeOrder(db: Database, payload: WriteOrderInput): Promise<void>
           .where(and(eq(promoCodes.code, promoCode), eq(promoCodes.isActive, true)))
       : null;
 
-  const statements = promoUpdate
-    ? [...stockUpdates, orderInsert, promoUpdate, itemInsert]
-    : [...stockUpdates, orderInsert, itemInsert];
-  type Statement = (typeof statements)[number];
-  const results = (await db.batch(
-    statements as unknown as [Statement, ...Statement[]],
-  )) as unknown as Array<{ meta?: { changes?: number } }>;
+  const eventInsert = db.insert(orderEvents).values({
+    orderId: sql`(SELECT id FROM orders WHERE order_number = ${orderNumber})`,
+    status: "Pending",
+    note: "Order placed.",
+    isCustomerVisible: true,
+    createdBy: "system",
+    createdAt: timestamp,
+  });
 
-  for (let index = 0; index < lines.length; index += 1) {
+  const statements: unknown[] = [
+    ...stockStatements,
+    orderInsert,
+    ...(promoUpdate ? [promoUpdate] : []),
+    itemInsert,
+    eventInsert,
+  ];
+  const results = (await db.batch(statements as never)) as unknown as Array<{ meta?: { changes?: number } }>;
+
+  for (let index = 0; index < stockStatements.length; index += 1) {
     const changed = results[index]?.meta?.changes ?? 0;
     if (changed !== 1) {
       throw new HttpError(409, "Some items are no longer available. Review your cart and try again.", {
@@ -291,6 +446,7 @@ export async function createOrder(
       details: {
         changes: changes.map((line) => ({
           productId: line.productId,
+          variantId: line.variantId,
           name: line.name,
           issue: line.issue,
           message: line.message,
@@ -369,7 +525,12 @@ async function findOrderIdByNumber(db: Database, orderNumber: string): Promise<n
   return row?.id ?? null;
 }
 
-export async function getOrderDetail(db: Database, id: number): Promise<OrderDetail> {
+/** Admin endpoints include internal notes; customer endpoints only see visible events. */
+export async function getOrderDetail(
+  db: Database,
+  id: number,
+  options: { includeInternal?: boolean } = {},
+): Promise<OrderDetail> {
   const [row] = await db.select().from(orders).where(eq(orders.id, id)).limit(1);
   if (!row) {
     throw new HttpError(404, "Order not found.", { code: "ORDER_NOT_FOUND" });
@@ -380,6 +541,8 @@ export async function getOrderDetail(db: Database, id: number): Promise<OrderDet
       id: orderItems.id,
       productId: orderItems.productId,
       productName: orderItems.productNameSnapshot,
+      variantId: orderItems.variantId,
+      variantName: orderItems.variantName,
       unitPriceCentavos: orderItems.unitPriceCentavos,
       quantity: orderItems.quantity,
       lineTotalCentavos: orderItems.lineTotalCentavos,
@@ -388,6 +551,30 @@ export async function getOrderDetail(db: Database, id: number): Promise<OrderDet
     .where(eq(orderItems.orderId, id))
     .orderBy(asc(orderItems.id));
 
+  const eventConditions: SQL[] = [eq(orderEvents.orderId, id)];
+  if (!options.includeInternal) {
+    eventConditions.push(eq(orderEvents.isCustomerVisible, true));
+  }
+  const eventRows = await db
+    .select({
+      id: orderEvents.id,
+      status: orderEvents.status,
+      note: orderEvents.note,
+      isCustomerVisible: orderEvents.isCustomerVisible,
+      createdBy: orderEvents.createdBy,
+      createdAt: orderEvents.createdAt,
+    })
+    .from(orderEvents)
+    .where(and(...eventConditions))
+    .orderBy(asc(orderEvents.createdAt), asc(orderEvents.id));
+
+  const events: OrderEvent[] = eventRows.map((event) => ({
+    ...event,
+    status: event.status as OrderStatus,
+    createdBy: event.createdBy as OrderEvent["createdBy"],
+  }));
+
+  const latestReturn = await getLatestReturnSummary(db, id);
   const status = row.status as OrderStatus;
 
   return {
@@ -407,15 +594,21 @@ export async function getOrderDetail(db: Database, id: number): Promise<OrderDet
     totalCentavos: row.totalCentavos,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
-    items,
+    items: items.map((item) => ({
+      ...item,
+      variantId: item.variantId ?? null,
+      variantName: item.variantName ?? null,
+    })),
     availableStatuses: [...nextStatuses(status)],
+    events,
+    latestReturn,
+    canCancel: CANCELLABLE_ORDER_STATUSES.includes(status),
+    canReturnRequest: status === "Completed" && (latestReturn === null || latestReturn.status === "Declined"),
   };
 }
 
-export async function listAdminOrders(
-  db: Database,
-  query: { status?: OrderStatus; q?: string } = {},
-): Promise<AdminOrderSummary[]> {
+/** Admin order list filters shared by the paginated UI and CSV export. */
+function adminOrderConditions(query: { status?: OrderStatus; q?: string }): SQL[] {
   const conditions: SQL[] = [];
   if (query.status) {
     conditions.push(eq(orders.status, query.status));
@@ -428,25 +621,139 @@ export async function listAdminOrders(
         OR ${sql`instr(lower(${orders.customerEmail}), ${term}) > 0`})`,
     );
   }
+  return conditions;
+}
 
-  const rows = await db
+async function queryAdminOrderRows(db: Database, query: { status?: OrderStatus; q?: string }) {
+  const conditions = adminOrderConditions(query);
+  return db
     .select({
       id: orders.id,
       orderNumber: orders.orderNumber,
       customerName: orders.customerName,
       customerEmail: orders.customerEmail,
+      contactNumber: orders.contactNumber,
       deliveryCountry: orders.deliveryCountry,
+      deliveryAddress: orders.deliveryAddress,
+      paymentMethod: orders.paymentMethod,
       status: orders.status,
+      subtotalCentavos: orders.subtotalCentavos,
+      discountCentavos: orders.discountCentavos,
+      promoCode: orders.promoCode,
       totalCentavos: orders.totalCentavos,
       createdAt: orders.createdAt,
       updatedAt: orders.updatedAt,
-      itemCount: sql<number>`(SELECT COALESCE(SUM(quantity), 0) FROM order_items WHERE order_id = ${orders.id})`,
+      itemCount: sql`(SELECT COALESCE(SUM(quantity), 0) FROM order_items WHERE order_id = ${orders.id})`,
     })
     .from(orders)
     .where(conditions.length > 0 ? and(...conditions) : undefined)
     .orderBy(desc(orders.createdAt), desc(orders.id));
+}
 
-  return rows.map((row) => ({ ...row, status: row.status as OrderStatus }));
+export interface AdminOrderQuery {
+  status?: OrderStatus;
+  q?: string;
+  page?: number;
+  pageSize?: number;
+}
+
+export interface AdminOrderPage {
+  orders: AdminOrderSummary[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
+export async function listAdminOrders(
+  db: Database,
+  query: AdminOrderQuery = {},
+): Promise<AdminOrderPage> {
+  const rows = await queryAdminOrderRows(db, query);
+  const requestedPage = Math.max(1, Math.trunc(query.page ?? 1) || 1);
+  const pageSize = Math.min(100, Math.max(1, Math.trunc(query.pageSize ?? 100) || 100));
+  const total = rows.length;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const page = Math.min(requestedPage, totalPages);
+  const start = (page - 1) * pageSize;
+  const orders = rows.slice(start, start + pageSize).map(
+    (row): AdminOrderSummary => ({
+      id: row.id,
+      orderNumber: row.orderNumber,
+      customerName: row.customerName,
+      customerEmail: row.customerEmail,
+      deliveryCountry: row.deliveryCountry,
+      status: row.status as OrderStatus,
+      totalCentavos: row.totalCentavos,
+      itemCount: Number(row.itemCount),
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+    }),
+  );
+  return { orders, total, page, pageSize, totalPages };
+}
+
+export interface AdminOrderExportRow {
+  orderNumber: string;
+  createdAt: string;
+  status: OrderStatus;
+  customerName: string;
+  customerEmail: string;
+  contactNumber: string;
+  deliveryCountry: string;
+  deliveryAddress: string;
+  paymentMethod: string;
+  itemCount: number;
+  subtotalCentavos: number;
+  discountCentavos: number;
+  promoCode: string | null;
+  totalCentavos: number;
+}
+
+export async function exportAdminOrders(
+  db: Database,
+  query: { status?: OrderStatus; q?: string } = {},
+): Promise<AdminOrderExportRow[]> {
+  const rows = await queryAdminOrderRows(db, query);
+  return rows.map((row) => ({
+    orderNumber: row.orderNumber,
+    createdAt: row.createdAt,
+    status: row.status as OrderStatus,
+    customerName: row.customerName,
+    customerEmail: row.customerEmail,
+    contactNumber: row.contactNumber,
+    deliveryCountry: row.deliveryCountry,
+    deliveryAddress: row.deliveryAddress,
+    paymentMethod: row.paymentMethod,
+    itemCount: Number(row.itemCount),
+    subtotalCentavos: row.subtotalCentavos ?? row.totalCentavos + row.discountCentavos,
+    discountCentavos: row.discountCentavos,
+    promoCode: row.promoCode,
+    totalCentavos: row.totalCentavos,
+  }));
+}
+
+function defaultStatusNote(status: OrderStatus): string {
+  switch (status) {
+    case "Confirmed":
+      return "Order confirmed.";
+    case "Preparing":
+      return "Your order is being prepared.";
+    case "Shipped":
+      return "Your order has been shipped.";
+    case "Completed":
+      return "Order completed.";
+    case "Cancelled":
+      return "Order cancelled.";
+    default:
+      return "Order status updated to " + status + ".";
+  }
+}
+
+export interface UpdateOrderStatusOptions {
+  note?: string;
+  createdBy?: "admin" | "system" | "customer";
+  includeInternal?: boolean;
 }
 
 /**
@@ -455,7 +762,12 @@ export async function listAdminOrders(
  * concurrent admins cannot both advance the same order. Restocking is a trigger, so a
  * cancellation restores stock exactly once even if the request is replayed.
  */
-export async function updateOrderStatus(db: Database, id: number, next: OrderStatus): Promise<OrderDetail> {
+export async function updateOrderStatus(
+  db: Database,
+  id: number,
+  next: OrderStatus,
+  options: UpdateOrderStatusOptions = {},
+): Promise<OrderDetail> {
   const [existing] = await db
     .select({ id: orders.id, status: orders.status })
     .from(orders)
@@ -480,11 +792,12 @@ export async function updateOrderStatus(db: Database, id: number, next: OrderSta
     });
   }
 
+  const timestamp = nowIso();
   // RETURNING is the reliable "did my conditional update match" signal: the cancellation
   // trigger restocks products, which inflates meta.changes beyond one row.
   const updated = await db
     .update(orders)
-    .set({ status: next, updatedAt: nowIso() })
+    .set({ status: next, updatedAt: timestamp })
     .where(and(eq(orders.id, id), eq(orders.status, current)))
     .returning({ id: orders.id });
 
@@ -494,8 +807,89 @@ export async function updateOrderStatus(db: Database, id: number, next: OrderSta
     });
   }
 
-  return getOrderDetail(db, id);
+  const note = options.note?.trim() || defaultStatusNote(next);
+  await db.insert(orderEvents).values({
+    orderId: id,
+    status: next,
+    note,
+    isCustomerVisible: true,
+    createdBy: options.createdBy ?? "admin",
+    createdAt: timestamp,
+  });
+
+  return getOrderDetail(db, id, { includeInternal: options.includeInternal ?? false });
 }
+
+/** Adds an admin note to the timeline; private notes are hidden from customer views. */
+export async function addOrderNote(db: Database, id: number, input: OrderNoteInput): Promise<OrderDetail> {
+  const [existing] = await db
+    .select({ id: orders.id, status: orders.status })
+    .from(orders)
+    .where(eq(orders.id, id))
+    .limit(1);
+  if (!existing) {
+    throw new HttpError(404, "Order not found.", { code: "ORDER_NOT_FOUND" });
+  }
+  await db.insert(orderEvents).values({
+    orderId: id,
+    status: existing.status,
+    note: input.note,
+    isCustomerVisible: input.isCustomerVisible,
+    createdBy: "admin",
+    createdAt: nowIso(),
+  });
+  return getOrderDetail(db, id, { includeInternal: true });
+}
+
+/** Customer cancellation: allowed only while the order is still Pending or Confirmed. */
+export async function cancelOrderByCustomer(db: Database, orderId: number): Promise<OrderDetail> {
+  const [existing] = await db
+    .select({ id: orders.id, status: orders.status })
+    .from(orders)
+    .where(eq(orders.id, orderId))
+    .limit(1);
+  if (!existing) {
+    throw new HttpError(404, "Order not found.", { code: "ORDER_NOT_FOUND" });
+  }
+  const current = existing.status as OrderStatus;
+  if (!CANCELLABLE_ORDER_STATUSES.includes(current)) {
+    throw new HttpError(
+      409,
+      current === "Cancelled"
+        ? "This order is already cancelled."
+        : "This order can no longer be cancelled. Contact support if you need help.",
+      { code: "CANCELLATION_NOT_ALLOWED", details: { status: current } },
+    );
+  }
+  return updateOrderStatus(db, orderId, "Cancelled", {
+    note: "Cancelled by customer.",
+    createdBy: "customer",
+    includeInternal: false,
+  });
+}
+
+/** Guest cancellation: the order number and the email on the order must both match. */
+export async function cancelGuestOrder(
+  db: Database,
+  orderNumber: string,
+  email: string,
+): Promise<OrderDetail> {
+  const [row] = await db
+    .select({ id: orders.id })
+    .from(orders)
+    .where(
+      and(
+        eq(orders.orderNumber, orderNumber.trim().toUpperCase()),
+        eq(orders.customerEmailNormalized, email.trim().toLowerCase()),
+      ),
+    )
+    .limit(1);
+  if (!row) {
+    throw new HttpError(404, "No order matches those details.", { code: "ORDER_NOT_FOUND" });
+  }
+  return cancelOrderByCustomer(db, row.id);
+}
+
 /** Order detail scoped to its owner: a mismatched or unknown number is a 404, never a 403. */
 export async function getAccountOrder(db: Database, userId: number, orderNumber: string): Promise<OrderDetail> {
   const [row] = await db

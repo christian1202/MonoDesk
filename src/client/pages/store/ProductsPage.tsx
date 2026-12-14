@@ -2,7 +2,19 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import type { StoreCategory, StoreProduct } from "../../../shared/dto";
 import { ProductCard } from "../../components/ProductCard";
-import { Button, EmptyState, ErrorNotice, inputClass, SectionHeading, Skeleton } from "../../components/ui";
+import {
+  Button,
+  cx,
+  EmptyState,
+  ErrorNotice,
+  inputClass,
+  labelClass,
+  PAGE_SHELL,
+  SectionHeading,
+  selectClass,
+  selectInlineClass,
+  Skeleton,
+} from "../../components/ui";
 import { api } from "../../lib/api";
 import { useCart } from "../../lib/cart";
 
@@ -11,6 +23,11 @@ const SORT_OPTIONS = [
   { value: "price_asc", label: "Price: low to high" },
   { value: "price_desc", label: "Price: high to low" },
 ];
+
+const SHELF_BUTTON =
+  "flex min-h-11 w-full items-center justify-between gap-2 rounded-control px-2.5 py-2 text-left text-sm transition-colors hover:bg-paper-deep focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent/25 sm:min-h-0 sm:py-1.5";
+
+const PRODUCT_GRID = "grid grid-cols-2 gap-x-4 gap-y-10 md:grid-cols-3";
 
 export function ProductsPage() {
   const [params, setParams] = useSearchParams();
@@ -98,7 +115,7 @@ export function ProductsPage() {
   const activeCategory = categories.find((item) => item.slug === category) ?? null;
 
   return (
-    <div className="mx-auto max-w-[1200px] px-4 py-12 sm:px-6">
+    <div className={PAGE_SHELL}>
       <SectionHeading
         as="h1"
         eyebrow="Collection"
@@ -109,7 +126,7 @@ export function ProductsPage() {
       <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-[220px_1fr]">
         <aside className="space-y-6">
           <div className="space-y-2">
-            <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-muted">Search</p>
+            <p className={labelClass}>Search</p>
             <input
               type="search"
               value={search}
@@ -121,16 +138,13 @@ export function ProductsPage() {
           </div>
 
           <div className="space-y-2">
-            <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-muted">Shelves</p>
+            <p className={labelClass}>Shelves</p>
             <ul className="-mx-2 space-y-0.5">
               <li>
                 <button
                   type="button"
                   onClick={() => update("category", "")}
-                  className={
-                    "flex min-h-11 w-full items-center justify-between rounded-control px-2 py-2 text-left text-sm transition-colors hover:bg-paper-deep sm:min-h-0 sm:py-1.5 " +
-                    (category === "" ? "bg-paper-deep font-medium text-ink" : "text-ink-soft")
-                  }
+                  className={cx(SHELF_BUTTON, category === "" ? "bg-paper-deep font-medium text-ink" : "text-ink-soft")}
                 >
                   All products
                 </button>
@@ -140,10 +154,10 @@ export function ProductsPage() {
                   <button
                     type="button"
                     onClick={() => update("category", item.slug)}
-                    className={
-                      "flex min-h-11 w-full items-center justify-between gap-2 rounded-control px-2 py-2 text-left text-sm transition-colors hover:bg-paper-deep sm:min-h-0 sm:py-1.5 " +
-                      (category === item.slug ? "bg-paper-deep font-medium text-ink" : "text-ink-soft")
-                    }
+                    className={cx(
+                      SHELF_BUTTON,
+                      category === item.slug ? "bg-paper-deep font-medium text-ink" : "text-ink-soft",
+                    )}
                   >
                     <span>{item.name}</span>
                     <span className="text-xs text-muted tabular-nums">{item.productCount}</span>
@@ -154,10 +168,10 @@ export function ProductsPage() {
           </div>
 
           <div className="space-y-2">
-            <label htmlFor="sort" className="block text-[11px] font-medium uppercase tracking-[0.18em] text-muted">
+            <label htmlFor="sort" className={cx("block", labelClass)}>
               Sort
             </label>
-            <select id="sort" value={sort} onChange={(event) => update("sort", event.target.value)} className={inputClass}>
+            <select id="sort" value={sort} onChange={(event) => update("sort", event.target.value)} className={selectClass}>
               {SORT_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.label}
@@ -173,15 +187,19 @@ export function ProductsPage() {
           ) : null}
         </aside>
 
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3 text-xs text-muted">
-            <p>
+            <p className="leading-relaxed">
               {products === null ? "Loading products" : products.length === 1 ? "1 product" : products.length + " products"}
               {query ? " for “" + query + "”" : ""}
             </p>
             <label className="flex items-center gap-2 lg:hidden">
               <span className="sr-only">Sort products</span>
-              <select value={sort} onChange={(event) => update("sort", event.target.value)} className="h-11 rounded-control border border-line-strong bg-surface px-2 text-base sm:text-sm">
+              <select
+                value={sort}
+                onChange={(event) => update("sort", event.target.value)}
+                className={selectInlineClass}
+              >
                 {SORT_OPTIONS.map((option) => (
                   <option key={option.value} value={option.value}>
                     {option.label}
@@ -194,7 +212,7 @@ export function ProductsPage() {
           {error ? (
             <ErrorNotice error={error} onRetry={() => setAttempt((value) => value + 1)} />
           ) : products === null ? (
-            <div className="grid grid-cols-2 gap-x-4 gap-y-8 lg:grid-cols-3">
+            <div className={PRODUCT_GRID}>
               {[0, 1, 2, 3, 4, 5].map((key) => (
                 <div key={key} className="space-y-3">
                   <Skeleton className="aspect-[4/3] w-full" />
@@ -214,7 +232,7 @@ export function ProductsPage() {
               }
             />
           ) : (
-            <div className="grid grid-cols-2 gap-x-4 gap-y-10 lg:grid-cols-3">
+            <div className={PRODUCT_GRID}>
               {products.map((product, index) => (
                 <ProductCard
                   key={product.id}

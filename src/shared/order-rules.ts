@@ -39,6 +39,42 @@ export function isTerminalStatus(status: OrderStatus): boolean {
   return TERMINAL_ORDER_STATUSES.includes(status);
 }
 
+/** Only completed orders can be sent back; the customer picks one of these reasons. */
+export const RETURN_REASONS = [
+  "Damaged or defective",
+  "Wrong item received",
+  "Item not as described",
+  "Changed my mind",
+  "Other",
+] as const;
+
+export type ReturnReason = (typeof RETURN_REASONS)[number];
+
+export const RETURN_STATUSES = ["Requested", "Approved", "Declined", "Received"] as const;
+
+export type ReturnStatus = (typeof RETURN_STATUSES)[number];
+
+/** Requested -> Approved or Declined; Approved -> Received (which restores stock once). */
+export const RETURN_TRANSITIONS: Readonly<Record<ReturnStatus, readonly ReturnStatus[]>> = {
+  Requested: ["Approved", "Declined"],
+  Approved: ["Received"],
+  Declined: [],
+  Received: [],
+};
+
+export const OPEN_RETURN_STATUSES: readonly ReturnStatus[] = ["Requested", "Approved"];
+
+export function isOpenReturn(status: ReturnStatus): boolean {
+  return OPEN_RETURN_STATUSES.includes(status);
+}
+
+export function canTransitionReturn(from: ReturnStatus, to: ReturnStatus): boolean {
+  return RETURN_TRANSITIONS[from].includes(to);
+}
+
+/** Products at or below this effective stock are surfaced on the admin overview. */
+export const LOW_STOCK_THRESHOLD = 5;
+
 export const PAYMENT_METHODS = ["Cash on Delivery", "E-Wallet", "Bank Transfer"] as const;
 
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];

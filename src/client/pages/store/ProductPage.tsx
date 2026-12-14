@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import type { ProductReview, ProductReviews, StoreProduct, StoreProductDetail, StoreProductImage } from "../../../shared/dto";
 import { ProductCard } from "../../components/ProductCard";
 import { QuantityStepper } from "../../components/QuantityStepper";
@@ -23,6 +23,8 @@ import { formatCentavos, formatDate, pluralise } from "../../lib/format";
 
 export function ProductPage() {
   const { slug = "" } = useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedVariant = searchParams.get("variant");
   const { add } = useCart();
   const [data, setData] = useState<{
     product: StoreProductDetail;
@@ -32,6 +34,7 @@ export function ProductPage() {
   const [error, setError] = useState<unknown>(null);
   const [notFound, setNotFound] = useState(false);
   const [quantity, setQuantity] = useState(1);
+  const [selectedVariantId, setSelectedVariantId] = useState<number | null>(null);
   const [added, setAdded] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [activeImage, setActiveImage] = useState(0);
@@ -53,6 +56,7 @@ export function ProductPage() {
     setError(null);
     setNotFound(false);
     setQuantity(1);
+    setSelectedVariantId(null);
     setAdded(false);
     setActiveImage(0);
     setReviewError(null);
@@ -77,6 +81,30 @@ export function ProductPage() {
       });
     return () => controller.abort();
   }, [slug, attempt]);
+
+  // Deep links such as /products/slug?variant=12 select the option once the detail arrives.
+  useEffect(() => {
+    if (!data || !data.product.hasVariants) {
+      setSelectedVariantId(null);
+      return;
+    }
+    const parsed = requestedVariant === null ? Number.NaN : Number(requestedVariant);
+    const match = data.product.variants.find((variant) => variant.id === parsed) ?? null;
+    setSelectedVariantId(match ? match.id : null);
+  }, [data, requestedVariant]);
+
+  const chooseVariant = useCallback(
+    (variantId: number) => {
+      setSelectedVariantId(variantId);
+      setQuantity(1);
+      setAdded(false);
+      setActiveImage(0);
+      const next = new URLSearchParams(searchParams);
+      next.set("variant", String(variantId));
+      setSearchParams(next, { replace: true });
+    },
+    [searchParams, setSearchParams],
+  );
 
   async function submitReview(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -125,18 +153,36 @@ export function ProductPage() {
     if (!data) {
       return;
     }
+    const product = data.product;
+    const variants = product.hasVariants ? product.variants : [];
+    const variant = variants.find((entry) => entry.id === selectedVariantId) ?? null;
+    const bundleAvailable =
+      !product.isBundle ||
+      (product.inStock &&
+        product.stock > 0 &&
+        product.bundleItems.every((component) => component.inStock && component.stock >= component.quantity));
+    const available = product.hasVariants
+      ? Boolean(variant && variant.inStock && variant.stock > 0)
+      : product.inStock && product.stock > 0 && bundleAvailable;
+    // A variant product must never reach the cart without an explicit option.
+    if (!available || (product.hasVariants && !variant)) {
+      return;
+    }
     add(
       {
-        productId: data.product.id,
-        slug: data.product.slug,
-        name: data.product.name,
-        imageUrl: data.product.imageUrl,
-        priceCentavos: data.product.priceCentavos,
+        productId: product.id,
+        variantId: variant?.id ?? null,
+        variantName: variant?.name ?? null,
+        slug: product.slug,
+        name: product.name,
+        imageUrl: variant?.imageUrl ?? product.imageUrl,
+        priceCentavos: variant?.priceCentavos ?? product.priceCentavos,
+        bundleItemCount: product.isBundle ? product.bundleItems.length : undefined,
       },
       quantity,
     );
     setAdded(true);
-  }, [add, data, quantity]);
+  }, [add, data, quantity, selectedVariantId]);
 
   useEffect(() => {
     if (!added) {
@@ -185,11 +231,39 @@ export function ProductPage() {
   }
 
   const { product: item, related } = data;
-  const gallery: StoreProductImage[] =
+  const variants = item.hasVariants ? item.variants : [];
+  const selectedVariant = variants.find((variant) => variant.id === selectedVariantId) ?? null;
+  const bundleAvailable =
+    !item.isBundle ||
+    (item.inStock &&
+      item.stock > 0 &&
+      item.bundleItems.every((component) => component.inStock && component.stock >= component.quantity));
+  const effectivePrice = selectedVariant ? selectedVariant.priceCentavos : item.priceCentavos;
+  const effectiveStock = selectedVariant ? selectedVariant.stock : item.stock;
+  const effectiveInStock = item.hasVariants
+    ? Boolean(selectedVariant && selectedVariant.inStock && selectedVariant.stock > 0)
+    : item.inStock && bundleAvailable && item.stock > 0;
+  const maxQuantity = Math.min(99, Math.max(1, effectiveStock));
+  const baseGallery: StoreProductImage[] =
     data.images.length > 0 ? data.images : [{ url: item.imageUrl, alt: item.name }];
+  const variantImageUrl = selectedVariant?.imageUrl ?? null;
+  const gallery: StoreProductImage[] =
+    variantImageUrl && !baseGallery.some((image) => image.url === variantImageUrl)
+      ? [{ url: variantImageUrl, alt: item.name + " – " + (selectedVariant?.name ?? "") }, ...baseGallery]
+      : baseGallery;
   const activeIndex = Math.min(activeImage, gallery.length - 1);
   const active = gallery[activeIndex] ?? { url: item.imageUrl, alt: item.name };
-  const maxQuantity = Math.min(99, Math.max(1, item.stock));
+  const bundleValueCentavos = item.bundleItems.reduce(
+    (total, component) => total + component.priceCentavos * component.quantity,
+    0,
+  );
+  const bundleSavingsCentavos =
+    item.isBundle && bundleValueCentavos > item.priceCentavos ? bundleValueCentavos - item.priceCentavos : 0;
+  const bundlePieceCount = item.bundleItems.reduce((total, component) => total + component.quantity, 0);
+  const hasSelectedAttributes = Boolean(
+    selectedVariant &&
+      (selectedVariant.finish || selectedVariant.color || selectedVariant.material || selectedVariant.sku),
+  );
   const reviews = item.reviews;
   const reviewFieldErrors = fieldErrors(reviewError);
   const distributionMax = Math.max(1, ...reviews.summary.distribution);
@@ -280,7 +354,12 @@ export function ProductPage() {
           <div className="space-y-3">
             <Eyebrow>{item.categoryName}</Eyebrow>
             <h1 className="text-3xl leading-tight sm:text-4xl">{item.name}</h1>
-            <p className="text-xl tabular-nums">{formatCentavos(item.priceCentavos)}</p>
+            <p className="text-xl tabular-nums">
+              {item.hasVariants && !selectedVariant ? (
+                <span className="text-xs font-normal text-muted">From </span>
+              ) : null}
+              {formatCentavos(effectivePrice)}
+            </p>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
               <a href="#reviews" className="inline-flex items-center gap-1.5 hover:text-ink">
                 {item.reviewCount > 0 ? (
@@ -293,31 +372,203 @@ export function ProductPage() {
               <span>{item.soldCount > 0 ? item.soldCount + " sold" : "New arrival"}</span>
             </div>
             <p className="text-xs uppercase tracking-[0.16em] text-muted">
-              {item.inStock
-                ? item.stock <= 5
-                  ? "Only " + item.stock + " left in stock"
-                  : "In stock, ships in two working days"
-                : "Currently out of stock"}
+              {item.hasVariants && !selectedVariant
+                ? "Choose an option to check availability"
+                : !effectiveInStock
+                  ? item.isBundle
+                    ? "This bundle is currently unavailable"
+                    : item.hasVariants
+                      ? "This option is out of stock"
+                      : "Currently out of stock"
+                  : effectiveStock <= 5
+                    ? "Only " + effectiveStock + " left in stock"
+                    : "In stock, ships in two working days"}
             </p>
           </div>
 
           <p className="border-t border-line pt-5 text-sm leading-relaxed text-ink-soft">{item.description}</p>
+
+          {variants.length > 0 ? (
+            <fieldset className="border-t border-line pt-5">
+              <legend className="text-[11px] uppercase tracking-[0.16em] text-muted">
+                Choose an option{selectedVariant ? " — " + selectedVariant.name : ""}
+              </legend>
+              <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {variants.map((variant) => {
+                  const unavailable = !variant.inStock || variant.stock <= 0;
+                  const selected = variant.id === selectedVariantId;
+                  return (
+                    <label
+                      key={variant.id}
+                      className={
+                        "flex min-h-11 items-center justify-between gap-3 rounded-control border px-3.5 py-2.5 text-sm transition-colors " +
+                        (selected
+                          ? "border-ink bg-paper-deep text-ink"
+                          : "border-line text-ink-soft hover:border-line-strong") +
+                        (unavailable ? " cursor-not-allowed opacity-55" : " cursor-pointer")
+                      }
+                    >
+                      <span className="flex min-w-0 flex-1 items-center gap-2.5">
+                        <input
+                          type="radio"
+                          name="variant"
+                          value={variant.id}
+                          checked={selected}
+                          disabled={unavailable}
+                          onChange={() => chooseVariant(variant.id)}
+                          className="h-4 w-4 shrink-0 accent-ink focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent/25"
+                        />
+                        <span className="min-w-0">
+                          <span className="block truncate">{variant.name}</span>
+                          <span className="block text-[11px] text-muted">
+                            {unavailable
+                              ? "Out of stock"
+                              : variant.stock <= 5
+                                ? "Only " + variant.stock + " left"
+                                : "In stock"}
+                          </span>
+                        </span>
+                      </span>
+                      <span className="shrink-0 text-sm tabular-nums">
+                        {formatCentavos(variant.priceCentavos)}
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+              {!selectedVariant ? (
+                <p className="mt-2 text-xs text-muted" role="status">
+                  Choose an option to see its price and availability.
+                </p>
+              ) : null}
+            </fieldset>
+          ) : null}
+
+          {selectedVariant && hasSelectedAttributes ? (
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-surface border border-line bg-paper-deep p-4 text-sm sm:grid-cols-4">
+              {selectedVariant.finish ? (
+                <div>
+                  <dt className="text-[11px] uppercase tracking-[0.16em] text-muted">Finish</dt>
+                  <dd className="mt-0.5">{selectedVariant.finish}</dd>
+                </div>
+              ) : null}
+              {selectedVariant.color ? (
+                <div>
+                  <dt className="text-[11px] uppercase tracking-[0.16em] text-muted">Colour</dt>
+                  <dd className="mt-0.5">{selectedVariant.color}</dd>
+                </div>
+              ) : null}
+              {selectedVariant.material ? (
+                <div>
+                  <dt className="text-[11px] uppercase tracking-[0.16em] text-muted">Material</dt>
+                  <dd className="mt-0.5">{selectedVariant.material}</dd>
+                </div>
+              ) : null}
+              {selectedVariant.sku ? (
+                <div>
+                  <dt className="text-[11px] uppercase tracking-[0.16em] text-muted">SKU</dt>
+                  <dd className="mt-0.5 font-mono text-xs">{selectedVariant.sku}</dd>
+                </div>
+              ) : null}
+            </dl>
+          ) : null}
+
+          {item.isBundle && item.bundleItems.length > 0 ? (
+            <section className="border-t border-line pt-5" aria-labelledby="bundle-contents-heading">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                <h2 id="bundle-contents-heading" className="font-display text-lg">
+                  What's inside
+                </h2>
+                <span className="text-xs text-muted">
+                  {pluralise(item.bundleItems.length, "item")} · {pluralise(bundlePieceCount, "piece")}
+                </span>
+              </div>
+              <ul className="mt-3 divide-y divide-line overflow-hidden rounded-surface border border-line">
+                {item.bundleItems.map((component) => {
+                  const componentAvailable = component.inStock && component.stock >= component.quantity;
+                  return (
+                    <li key={component.productId} className="flex items-start gap-3 p-3">
+                      <img
+                        src={component.imageUrl}
+                        alt=""
+                        width={80}
+                        height={60}
+                        loading="lazy"
+                        className="h-14 w-16 shrink-0 rounded-[6px] border border-line bg-paper-deep object-cover"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <Link
+                          to={"/products/" + component.slug}
+                          className="font-display text-sm leading-snug hover:text-accent"
+                        >
+                          {component.name}
+                        </Link>
+                        <p className="mt-0.5 text-xs text-muted tabular-nums">
+                          Qty {component.quantity} · {formatCentavos(component.priceCentavos)} each
+                        </p>
+                        <p className={"mt-0.5 text-[11px] " + (componentAvailable ? "text-muted" : "text-danger")}>
+                          {!component.inStock || component.stock <= 0
+                            ? "Out of stock"
+                            : component.stock < component.quantity
+                              ? "Only " + component.stock + " available (bundle needs " + component.quantity + ")"
+                              : "In stock"}
+                        </p>
+                      </div>
+                      <p className="shrink-0 text-sm tabular-nums">
+                        {formatCentavos(component.priceCentavos * component.quantity)}
+                      </p>
+                    </li>
+                  );
+                })}
+              </ul>
+              {bundleSavingsCentavos > 0 ? (
+                <p className="mt-3 text-sm text-ink-soft">
+                  Components bought separately:{" "}
+                  <span className="tabular-nums line-through">{formatCentavos(bundleValueCentavos)}</span> · Save{" "}
+                  <span className="font-medium tabular-nums">{formatCentavos(bundleSavingsCentavos)}</span> with the
+                  bundle.
+                </p>
+              ) : null}
+              <p className="mt-1 text-xs text-muted">
+                {bundleAvailable
+                  ? item.stock <= 5
+                    ? "Only " + item.stock + " bundle" + (item.stock === 1 ? "" : "s") + " left in stock"
+                    : "In stock, ships in two working days"
+                  : "This bundle cannot be shipped right now because a component is unavailable."}
+              </p>
+            </section>
+          ) : null}
 
           <div className="space-y-3 border-t border-line pt-5">
             <div className="flex flex-wrap items-center gap-4">
               <QuantityStepper
                 value={quantity}
                 max={maxQuantity}
-                disabled={!item.inStock}
+                disabled={!effectiveInStock}
                 onChange={setQuantity}
               />
-              <Button size="lg" className="flex-1 sm:flex-none sm:px-10" disabled={!item.inStock} onClick={addToCart}>
-                {item.inStock ? "Add to cart" : "Out of stock"}
+              <Button
+                size="lg"
+                className="flex-1 sm:flex-none sm:px-10"
+                disabled={!effectiveInStock}
+                onClick={addToCart}
+              >
+                {effectiveInStock || (item.hasVariants && !selectedVariant)
+                  ? "Add to cart"
+                  : item.isBundle
+                    ? "Bundle unavailable"
+                    : "Out of stock"}
               </Button>
             </div>
+            {item.hasVariants && !selectedVariant ? (
+              <p className="text-xs text-muted" role="status">
+                Choose an option above before adding this product to your cart.
+              </p>
+            ) : null}
             {added ? (
               <Alert tone="success">
-                Added {quantity} × {item.name} to your cart.{" "}
+                Added {quantity} × {item.name}
+                {selectedVariant ? " — " + selectedVariant.name : ""} to your cart.{" "}
                 <Link to="/cart" className="font-medium underline underline-offset-4">
                   View cart
                 </Link>

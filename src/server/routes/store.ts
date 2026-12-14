@@ -1,12 +1,20 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { cartPreviewSchema, checkoutSchema, reviewInputSchema, trackOrderSchema } from "../../shared/schemas";
+import {
+  cartPreviewSchema,
+  checkoutSchema,
+  guestOrderActionSchema,
+  guestReturnRequestSchema,
+  reviewInputSchema,
+  trackOrderSchema,
+} from "../../shared/schemas";
 import { parseBody, parseInput } from "../lib/http";
 import { cachedValue, purgeCatalogCache } from "../lib/micro-cache";
 import { clientKey, enforceRateLimit } from "../lib/rate-limit";
 import * as catalog from "../services/catalog";
 import * as orderService from "../services/orders";
 import * as promos from "../services/promos";
+import * as returns from "../services/returns";
 import * as reviews from "../services/reviews";
 import type { AppContext } from "../types";
 
@@ -77,6 +85,36 @@ storeRoutes.post("/orders/track", async (c) => {
   const input = await parseBody(c, trackOrderSchema);
   const order = await orderService.trackOrder(c.get("db"), input.orderNumber, input.email);
   return c.json({ order });
+});
+
+/** Guest self-service cancellation: order number plus the email on the order. */
+storeRoutes.post("/orders/cancel", async (c) => {
+  await enforceRateLimit(
+    c.env.ORDER_RATE_LIMITER,
+    clientKey(c, "order-cancel"),
+    "Too many order changes from this connection. Please wait a minute and try again.",
+  );
+  const input = await parseBody(c, guestOrderActionSchema);
+  const order = await orderService.cancelGuestOrder(c.get("db"), input.orderNumber, input.email);
+  // Restocking happens in a trigger, so cached catalogue reads are stale.
+  purgeCatalogCache();
+  return c.json({ order });
+});
+
+/** Guest return request. Track the order first to verify ownership by number + email. */
+storeRoutes.post("/orders/return", async (c) => {
+  await enforceRateLimit(
+    c.env.ORDER_RATE_LIMITER,
+    clientKey(c, "order-return"),
+    "Too many order changes from this connection. Please wait a minute and try again.",
+  );
+  const input = await parseBody(c, guestReturnRequestSchema);
+  const request = await returns.createGuestReturnRequest(c.get("db"), input.orderNumber, input.email, {
+    reason: input.reason,
+    details: input.details,
+  });
+  const order = await orderService.trackOrder(c.get("db"), input.orderNumber, input.email);
+  return c.json({ return: request, order }, 201);
 });
 
 storeRoutes.post("/orders", async (c) => {

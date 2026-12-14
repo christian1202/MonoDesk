@@ -5,7 +5,7 @@
  * importing any server code. Type-only module: no runtime dependencies beyond the shared
  * order rules.
  */
-import type { OrderStatus, PaymentMethod } from "./order-rules";
+import type { OrderStatus, PaymentMethod, ReturnReason, ReturnStatus } from "./order-rules";
 import type { PromoKind, PromoQuote } from "./promo";
 
 export interface StoreCategory {
@@ -32,6 +32,39 @@ export interface StoreProduct {
   reviewCount: number;
   /** Units sold, kept on the product row and maintained by the checkout and cancel paths. */
   soldCount: number;
+  /** True when the product is sold as a bundle of other products. */
+  isBundle: boolean;
+  /** True when the product offers finish/colour/material options. */
+  hasVariants: boolean;
+}
+
+/** One sellable option of a product. */
+export interface StoreProductVariant {
+  id: number;
+  productId: number;
+  name: string;
+  finish: string | null;
+  color: string | null;
+  material: string | null;
+  sku: string | null;
+  priceCentavos: number;
+  stock: number;
+  inStock: boolean;
+  imageUrl: string | null;
+  isActive: boolean;
+  position: number;
+}
+
+/** One component inside a bundle, with the quantity the bundle ships. */
+export interface BundleComponent {
+  productId: number;
+  name: string;
+  slug: string;
+  imageUrl: string;
+  priceCentavos: number;
+  quantity: number;
+  stock: number;
+  inStock: boolean;
 }
 
 /** One published customer review. */
@@ -96,6 +129,10 @@ export interface StoreProductImage {
 export interface StoreProductDetail extends StoreProduct {
   images: StoreProductImage[];
   reviews: ProductReviews;
+  /** Active options, ordered by position. Empty for single-SKU products and bundles. */
+  variants: StoreProductVariant[];
+  /** Components when isBundle is true. Empty otherwise. */
+  bundleItems: BundleComponent[];
 }
 
 export interface AdminProduct extends StoreProduct {
@@ -104,16 +141,29 @@ export interface AdminProduct extends StoreProduct {
   updatedAt: string;
   /** Every gallery URL in order; the first entry is the cover. */
   images: string[];
+  /** All options, active or not, for the product editor. */
+  variants: StoreProductVariant[];
+  bundleItems: BundleComponent[];
 }
 
 export interface AdminCategory extends StoreCategory {
   createdAt: string;
 }
 
-export type CartLineIssue = "missing" | "inactive" | "out_of_stock" | "insufficient_stock" | "price_changed";
+export type CartLineIssue =
+  | "missing"
+  | "inactive"
+  | "out_of_stock"
+  | "insufficient_stock"
+  | "price_changed"
+  | "variant_required"
+  | "variant_unavailable"
+  | "bundle_unavailable";
 
 export interface CartPreviewLine {
   productId: number;
+  variantId: number | null;
+  variantName: string | null;
   name: string;
   slug: string;
   imageUrl: string;
@@ -143,9 +193,33 @@ export interface OrderItemDetail {
   id: number;
   productId: number;
   productName: string;
+  variantId: number | null;
+  variantName: string | null;
   unitPriceCentavos: number;
   quantity: number;
   lineTotalCentavos: number;
+}
+
+/** One entry on the order timeline. Internal admin notes are filtered out for customers. */
+export interface OrderEvent {
+  id: number;
+  status: OrderStatus;
+  note: string | null;
+  isCustomerVisible: boolean;
+  createdBy: "system" | "admin" | "customer";
+  createdAt: string;
+}
+
+export interface OrderReturnSummary {
+  id: number;
+  orderNumber: string;
+  reason: ReturnReason;
+  details: string;
+  status: ReturnStatus;
+  adminNote: string | null;
+  createdAt: string;
+  updatedAt: string;
+  resolvedAt: string | null;
 }
 
 export interface OrderDetail {
@@ -169,6 +243,14 @@ export interface OrderDetail {
   updatedAt: string;
   items: OrderItemDetail[];
   availableStatuses: OrderStatus[];
+  /** Customer-visible timeline entries, oldest first. */
+  events: OrderEvent[];
+  /** The most recent return request for this order, if any. */
+  latestReturn: OrderReturnSummary | null;
+  /** True while the customer may still cancel from the account or tracking page. */
+  canCancel: boolean;
+  /** True when the order is completed and has no open return request. */
+  canReturnRequest: boolean;
 }
 
 export interface AdminOrderSummary {
@@ -192,6 +274,16 @@ export interface AdminOverview {
   completedOrders: number;
   uniqueCustomers: number;
   completedSalesCentavos: number;
+  /** Last 14 Manila days, oldest first, including days with no orders. */
+  salesSeries: SalesDay[];
+  lowStockThreshold: number;
+  lowStockCount: number;
+  lowStockProducts: LowStockProduct[];
+  pendingOrderPreview: PendingOrderPreview[];
+  /** Requested + Approved returns still open. */
+  openReturns: number;
+  /** Requested returns waiting for an admin decision. */
+  requestedReturns: number;
 }
 
 export interface AdminCustomer {
@@ -204,6 +296,41 @@ export interface AdminCustomer {
   completedOrders: number;
   completedCentavos: number;
   lastOrderAt: string;
+}
+
+export interface SalesDay {
+  /** Local Manila date, YYYY-MM-DD. */
+  date: string;
+  orderCount: number;
+  revenueCentavos: number;
+}
+
+export interface LowStockProduct {
+  id: number;
+  name: string;
+  slug: string;
+  imageUrl: string;
+  stock: number;
+  isBundle: boolean;
+  hasVariants: boolean;
+}
+
+export interface PendingOrderPreview {
+  id: number;
+  orderNumber: string;
+  customerName: string;
+  totalCentavos: number;
+  itemCount: number;
+  createdAt: string;
+}
+
+/** Admin returns-list row, with the order context needed to resolve it. */
+export interface AdminReturn extends OrderReturnSummary {
+  orderId: number;
+  customerName: string;
+  customerEmail: string;
+  totalCentavos: number;
+  itemCount: number;
 }
 
 
@@ -224,6 +351,9 @@ export interface AccountOrderSummary {
   totalCentavos: number;
   itemCount: number;
   createdAt: string;
+  canCancel: boolean;
+  canReturnRequest: boolean;
+  latestReturnStatus: ReturnStatus | null;
 }
 
 /** Error envelope returned by every non-2xx API response. */

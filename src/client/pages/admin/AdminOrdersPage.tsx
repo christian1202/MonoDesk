@@ -1,31 +1,56 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import type { AdminOrderSummary } from "../../../shared/dto";
 import { ORDER_STATUSES, nextStatuses, type OrderStatus } from "../../../shared/order-rules";
 import { countryName } from "../../../shared/countries";
-import { AdminPageSkeleton, LazyListFooter, TableShell, Td, Th } from "../../components/admin";
-import { AdminPageHeader } from "../../components/admin";
+import { AdminPageHeader, AdminPageSkeleton, TableShell, Td, Th } from "../../components/admin";
 import { Alert, Button, EmptyState, ErrorNotice, StatusBadge } from "../../components/ui";
 import { api } from "../../lib/api";
 import { statusActionLabel } from "../../lib/order-actions";
 import { formatCentavos, formatDateTime, pluralise } from "../../lib/format";
-import { useLazyList } from "../../lib/use-lazy-list";
+
+const PAGE_SIZE = 12;
+
+interface AdminOrdersResponse {
+  orders: AdminOrderSummary[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
+function initialStatus(value: string | null): string {
+  return value && (ORDER_STATUSES as readonly string[]).includes(value) ? value : "";
+}
+
+const EXPORT_LINK_CLASS =
+  "inline-flex h-11 min-h-11 items-center justify-center rounded-control border border-line-strong bg-surface px-3.5 text-xs font-medium tracking-wide text-ink transition-[background-color,border-color,color] duration-150 hover:border-ink/40 hover:bg-paper-deep sm:h-10 sm:min-h-10";
 
 export default function AdminOrdersPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [status, setStatus] = useState(() => initialStatus(searchParams.get("status")));
+  const [search, setSearch] = useState(() => searchParams.get("q") ?? "");
+  const [query, setQuery] = useState(() => searchParams.get("q") ?? "");
+  const [page, setPage] = useState(1);
   const [orders, setOrders] = useState<AdminOrderSummary[] | null>(null);
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
   const [error, setError] = useState<unknown>(null);
   const [attempt, setAttempt] = useState(0);
-  const [status, setStatus] = useState("");
-  const [search, setSearch] = useState("");
-  const [query, setQuery] = useState("");
   const [updatingId, setUpdatingId] = useState<number | null>(null);
   const [actionError, setActionError] = useState<unknown>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setQuery(search.trim()), 300);
+    const timer = window.setTimeout(() => {
+      const next = search.trim();
+      if (next !== query) {
+        setQuery(next);
+        setPage(1);
+      }
+    }, 300);
     return () => window.clearTimeout(timer);
-  }, [search]);
+  }, [search, query]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -37,19 +62,45 @@ export default function AdminOrdersPage() {
     if (query) {
       params.set("q", query);
     }
-    api<{ orders: AdminOrderSummary[] }>("/api/admin/orders" + (params.toString() ? "?" + params.toString() : ""), {
+    params.set("page", String(page));
+    params.set("pageSize", String(PAGE_SIZE));
+    api<AdminOrdersResponse>("/api/admin/orders?" + params.toString(), {
       signal: controller.signal,
     })
-      .then((body) => setOrders(body.orders))
+      .then((body) => {
+        setOrders(body.orders);
+        setTotal(body.total);
+        setTotalPages(body.totalPages);
+        setPage((current) => (current === body.page ? current : body.page));
+      })
       .catch((reason: unknown) => {
         if (!controller.signal.aborted) {
           setError(reason);
         }
       });
     return () => controller.abort();
-  }, [status, query, attempt]);
+  }, [status, query, page, attempt]);
 
-  const lazy = useLazyList(orders ?? [], 12, [status, query, attempt].join("|"));
+  function handleStatusChange(next: string) {
+    setStatus(next);
+    setPage(1);
+    setNotice(null);
+    const params = new URLSearchParams(searchParams);
+    if (next) {
+      params.set("status", next);
+    } else {
+      params.delete("status");
+    }
+    setSearchParams(params, { replace: true });
+  }
+
+  function goToPage(next: number) {
+    if (next === page || next < 1 || next > totalPages) {
+      return;
+    }
+    setPage(next);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
 
   async function advance(order: AdminOrderSummary, next: OrderStatus) {
     if (updatingId !== null) {
@@ -75,13 +126,28 @@ export default function AdminOrdersPage() {
           item.id === order.id ? { ...item, status: body.order.status, updatedAt: body.order.updatedAt } : item,
         );
       });
+      if (status && body.order.status !== status) {
+        setTotal((current) => Math.max(0, current - 1));
+      }
       setNotice(order.orderNumber + " is now " + body.order.status + ".");
+      setAttempt((value) => value + 1);
     } catch (reason: unknown) {
       setActionError(reason);
     } finally {
       setUpdatingId(null);
     }
   }
+
+  const exportParams = new URLSearchParams();
+  if (status) {
+    exportParams.set("status", status);
+  }
+  if (query) {
+    exportParams.set("q", query);
+  }
+  const exportHref = "/api/admin/orders/export" + (exportParams.toString() ? "?" + exportParams.toString() : "");
+  const from = total === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
+  const to = Math.min(total, page * PAGE_SIZE);
 
   return (
     <div className="space-y-8">
@@ -119,7 +185,7 @@ export default function AdminOrdersPage() {
         />
         <select
           value={status}
-          onChange={(event) => setStatus(event.target.value)}
+          onChange={(event) => handleStatusChange(event.target.value)}
           aria-label="Filter by status"
           className="h-11 rounded-control border border-line-strong bg-surface px-2 text-base sm:h-10 sm:text-sm"
         >
@@ -130,9 +196,12 @@ export default function AdminOrdersPage() {
             </option>
           ))}
         </select>
-        <p className="text-xs text-muted">
-          {orders === null ? "Loading" : pluralise(orders.length, "order")}
+        <p className="text-xs text-muted" aria-live="polite">
+          {orders === null ? "Loading" : pluralise(total, "order")}
         </p>
+        <a href={exportHref} download className={EXPORT_LINK_CLASS + " sm:ml-auto"}>
+          Export CSV
+        </a>
       </div>
 
       {error ? (
@@ -160,7 +229,7 @@ export default function AdminOrdersPage() {
                 </tr>
               </thead>
               <tbody>
-                {lazy.visible.map((order) => {
+                {orders.map((order) => {
                   const next = nextStatuses(order.status).find((value) => value !== "Cancelled");
                   return (
                     <tr key={order.id} className="transition-colors hover:bg-paper-deep/50">
@@ -216,7 +285,7 @@ export default function AdminOrdersPage() {
           </div>
 
           <ul className="space-y-3 md:hidden">
-            {lazy.visible.map((order) => {
+            {orders.map((order) => {
               const next = nextStatuses(order.status).find((value) => value !== "Cancelled");
               return (
                 <li key={order.id} className="space-y-3 rounded-surface border border-line bg-surface p-4">
@@ -264,13 +333,39 @@ export default function AdminOrdersPage() {
             })}
           </ul>
 
-          <LazyListFooter
-            shown={lazy.visible.length}
-            total={lazy.total}
-            hasMore={lazy.hasMore}
-            onShowMore={lazy.showMore}
-            sentinelRef={lazy.sentinelRef}
-          />
+          <nav
+            aria-label="Orders pagination"
+            className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4"
+          >
+            <p className="text-xs text-muted tabular-nums">
+              Showing {from}–{to} of {pluralise(total, "order")}
+            </p>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                onClick={() => goToPage(page - 1)}
+                disabled={page <= 1}
+                aria-label="Previous page"
+              >
+                Previous
+              </Button>
+              <span className="px-1 text-xs text-muted tabular-nums" aria-live="polite">
+                Page {page} of {totalPages}
+              </span>
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                onClick={() => goToPage(page + 1)}
+                disabled={page >= totalPages}
+                aria-label="Next page"
+              >
+                Next
+              </Button>
+            </div>
+          </nav>
         </>
       )}
     </div>
