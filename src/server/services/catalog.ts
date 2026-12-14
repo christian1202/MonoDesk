@@ -13,8 +13,10 @@ import type {
   AdminProduct,
   StoreCategory,
   StoreProduct,
+  StoreProductDetail,
   StoreProductImage,
 } from "../../shared/dto";
+import { listProductReviews } from "./reviews";
 
 export type { AdminCategory, AdminProduct, StoreCategory, StoreProduct, StoreProductImage };
 
@@ -29,6 +31,11 @@ const STORE_PRODUCT_COLUMNS = {
   categoryId: products.categoryId,
   categoryName: categories.name,
   categorySlug: categories.slug,
+  // Denormalised counters: the aggregate columns are indexed lookups per product
+  // (idx_reviews_product) and units_sold is a plain column maintained at checkout.
+  ratingAverage: sql<number>`(SELECT ROUND(COALESCE(AVG(r.rating), 0), 2) FROM reviews r WHERE r.product_id = ${products.id})`,
+  reviewCount: sql<number>`(SELECT COUNT(*) FROM reviews r WHERE r.product_id = ${products.id})`,
+  soldCount: products.unitsSold,
 };
 
 const ADMIN_PRODUCT_COLUMNS = {
@@ -38,8 +45,18 @@ const ADMIN_PRODUCT_COLUMNS = {
   updatedAt: products.updatedAt,
 };
 
-function withStockFlag<T extends { stock: number }>(row: T): T & { inStock: boolean } {
-  return { ...row, inStock: row.stock > 0 };
+function withStockFlag<T extends { stock: number; ratingAverage: number; reviewCount: number; soldCount: number }>(
+  row: T,
+): T & { inStock: boolean } {
+  return {
+    ...row,
+    inStock: row.stock > 0,
+    // SQLite aggregates arrive as numbers, but a driver can hand back a string; normalise
+    // so the API contract is always numeric.
+    ratingAverage: Number(row.ratingAverage ?? 0),
+    reviewCount: Number(row.reviewCount ?? 0),
+    soldCount: Number(row.soldCount ?? 0),
+  };
 }
 
 function fallbackAlt(name: string, index: number): string {
@@ -185,7 +202,7 @@ async function findStoreProduct(db: Database, slug: string): Promise<StoreProduc
 export async function getStoreProduct(
   db: Database,
   slug: string,
-): Promise<{ product: StoreProduct; images: StoreProductImage[]; related: StoreProduct[] }> {
+): Promise<{ product: StoreProductDetail; images: StoreProductImage[]; related: StoreProduct[] }> {
   const product = await findStoreProduct(db, slug);
   if (!product) {
     throw new HttpError(404, "This product is no longer available.", { code: "PRODUCT_NOT_FOUND" });
@@ -205,9 +222,12 @@ export async function getStoreProduct(
     .orderBy(asc(products.name))
     .limit(3);
 
-  const images = await readGallery(db, product.id, product.name, product.imageUrl);
+  const [images, reviews] = await Promise.all([
+    readGallery(db, product.id, product.name, product.imageUrl),
+    listProductReviews(db, product.id),
+  ]);
 
-  return { product, images, related: related.map(withStockFlag) };
+  return { product: { ...product, images, reviews }, images, related: related.map(withStockFlag) };
 }
 
 async function findAdminProduct(db: Database, id: number): Promise<AdminProduct | null> {

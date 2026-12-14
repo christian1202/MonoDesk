@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import type { StoreCategory, StoreProduct } from "../../../shared/dto";
+import type { PublicPromo, StoreCategory, StoreProduct } from "../../../shared/dto";
+import { promoValueLabel } from "../../../shared/promo";
 import { ProductCard } from "../../components/ProductCard";
 import { Button, EmptyState, ErrorNotice, Eyebrow, SectionHeading, Skeleton } from "../../components/ui";
 import { api } from "../../lib/api";
@@ -28,8 +29,18 @@ const PROMISES = [
 export function HomePage() {
   const { add } = useCart();
   const [catalog, setCatalog] = useState<{ categories: StoreCategory[]; products: StoreProduct[] } | null>(null);
+  const [promos, setPromos] = useState<PublicPromo[]>([]);
   const [error, setError] = useState<unknown>(null);
   const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    // Offers are optional decoration: a promo outage must never hide the catalogue.
+    api<{ promos: PublicPromo[] }>("/api/store/promos", { signal: controller.signal })
+      .then((body) => setPromos(body.promos))
+      .catch(() => setPromos([]));
+    return () => controller.abort();
+  }, [attempt]);
 
   const reload = useCallback(() => setAttempt((value) => value + 1), []);
 
@@ -66,7 +77,7 @@ export function HomePage() {
             </h1>
             <p className="max-w-md text-base leading-relaxed text-ink-soft">
               MonoDesk makes the eighty-eight objects that do the most work on a desk: stands, trays, notebooks and light.
-              No seasonal drops, no plastic filler. Buy one, keep it.
+              No seasonal drops, no plastic filler. Buy one, keep it. We ship worldwide from Makati.
             </p>
             <div className="flex flex-wrap items-center gap-3">
               <Link to="/products">
@@ -81,7 +92,7 @@ export function HomePage() {
             <dl className="flex flex-wrap gap-x-10 gap-y-4 border-t border-line pt-6 text-sm">
               <div>
                 <dt className="text-[11px] uppercase tracking-[0.18em] text-muted">Delivery</dt>
-                <dd className="mt-1">Metro Manila, 2 days</dd>
+                <dd className="mt-1">PH 2–5 days · Worldwide 5–10</dd>
               </div>
               <div>
                 <dt className="text-[11px] uppercase tracking-[0.18em] text-muted">Returns</dt>
@@ -211,6 +222,30 @@ export function HomePage() {
         </div>
       </section>
 
+      {promos.length > 0 ? (
+        <section className="mx-auto max-w-[1200px] px-4 pt-20 sm:px-6">
+          <SectionHeading
+            eyebrow="Offers"
+            title="Codes for your order"
+            description="Enter a code at checkout. One code per order, and the discount is confirmed by the server when you apply it."
+          />
+          <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {promos.map((promo) => (
+              <div key={promo.code} className="rounded-surface border border-line bg-surface p-5">
+                <p className="font-display text-2xl tracking-tight">{promo.code}</p>
+                <p className="mt-1 text-sm leading-relaxed text-ink-soft">{promo.description}</p>
+                <p className="mt-3 text-xs text-muted">
+                  {promoValueLabel(promo.kind, promo.value)}
+                  {promo.minSubtotalCentavos > 0
+                    ? " · Minimum spend " + formatCentavos(promo.minSubtotalCentavos)
+                    : " · No minimum spend"}
+                </p>
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
       <section className="mt-24 border-y border-line bg-paper-deep">
         <div className="mx-auto grid grid-cols-1 max-w-[1200px] gap-10 px-4 py-14 sm:px-6 lg:grid-cols-3">
           {PROMISES.map((promise) => (
@@ -229,6 +264,10 @@ export function HomePage() {
             <h2 className="text-3xl">Build a desk that outlasts the lease.</h2>
             <p className="max-w-lg text-sm leading-relaxed text-muted">
               Every order ships from our Makati warehouse with a care card and a lifetime spare-parts promise.
+              Philippines in 2–5 days, 61 countries in 5–10.{" "}
+              <Link to="/support/shipping-returns" className="underline underline-offset-4 hover:text-ink">
+                Shipping details
+              </Link>
             </p>
           </div>
           <Link to="/products">

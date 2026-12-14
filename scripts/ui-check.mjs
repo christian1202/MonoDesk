@@ -36,12 +36,15 @@ const routes = [
   ["track-order", "/track-order"],
   ["support-shipping", "/support/shipping-returns"],
   ["studio-materials", "/studio/materials"],
+  ["terms", "/terms"],
   ["admin-login", "/admin/login"],
   ["admin-overview", "/admin/overview"],
   ["admin-products", "/admin/products"],
   ["admin-categories", "/admin/categories"],
   ["admin-orders", "/admin/orders"],
   ["admin-customers", "/admin/customers"],
+  ["admin-promos", "/admin/promos"],
+  ["admin-reviews", "/admin/reviews"],
 ];
 
 const products = await (await fetch(BASE + "/api/store/products")).json();
@@ -72,7 +75,7 @@ const report = {
   failedRequests: [],
   shots: [],
   flow: [],
-  checks: { smallInputs: [], smallTargets: [], password: {}, registration: {}, usCheckout: {}, gbCheckout: {} },
+  checks: { smallInputs: [], smallTargets: [], password: {}, registration: {}, usCheckout: {}, gbCheckout: {}, promo: {}, review: {} },
   violations: [],
 };
 
@@ -408,6 +411,73 @@ for (const viewport of VIEWPORTS) {
   await context.close();
 }
 
+
+// Promo codes at checkout: an unknown code explains itself; a valid code is quoted by the server.
+{
+  const { context, page } = await newPage({ width: 1280, height: 900 }, false);
+  await page.goto(BASE + "/products/brass-task-lamp", { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: /add to cart/i }).first().click();
+  await page.waitForTimeout(400);
+  await page.goto(BASE + "/checkout", { waitUntil: "networkidle" });
+
+  await page.fill("#promoCode", "nope1");
+  await page.getByRole("button", { name: /^apply$/i }).click();
+  await page.waitForSelector("#promo-error", { timeout: 8000 }).catch(() => undefined);
+  const errorText = await page.locator("#promo-error").innerText().catch(() => "");
+  report.checks.promo.errorText = errorText;
+
+  await page.fill("#promoCode", "welcome10");
+  await page.getByRole("button", { name: /^apply$/i }).click();
+  await page.waitForSelector("text=/WELCOME10 applied/", { timeout: 8000 }).catch(() => undefined);
+  const bodyText = await page.locator("body").innerText();
+  report.checks.promo.errorShown = /not recognised/.test(errorText);
+  report.checks.promo.applied = /WELCOME10 applied/.test(bodyText);
+  report.checks.promo.discountShown = /− PHP 475\.00/.test(bodyText);
+  report.checks.promo.totalShown = /PHP 4,275\.00/.test(bodyText);
+  report.checks.promo.errorAfterApply = await page.locator("#promo-error").count();
+  await context.close();
+}
+
+// Reviews: publish one from the product page and confirm it appears in the list.
+{
+  const { context, page } = await newPage({ width: 390, height: 844 }, false);
+  const stamp = Date.now();
+  const reviewTitle = "QA review " + stamp;
+  await page.goto(BASE + "/products/brass-task-lamp", { waitUntil: "networkidle" });
+  await page.locator('label:has(input[name="reviewRating"][value="5"])').click();
+  await page.fill("#reviewAuthor", "QA Reviewer");
+  await page.fill("#reviewTitle", reviewTitle);
+  await page.fill("#reviewBody", "A temporary review written by the automatic UI sweep to check the publish flow and the layout of the review list.");
+  await page.getByRole("button", { name: /publish review/i }).click();
+  await page.waitForSelector("text=/Thank you\. Your review is now on the page\./", { timeout: 12000 }).catch(() => undefined);
+  const pageText = await page.locator("body").innerText();
+  const stored = await page.evaluate(async (slug) => (await (await fetch("/api/store/products/" + slug)).json()).product.reviews, "brass-task-lamp");
+  report.checks.review.title = reviewTitle;
+  report.checks.review.submitted = /Thank you\. Your review is now on the page\./.test(pageText);
+  report.checks.review.titleShown = pageText.includes(reviewTitle);
+  report.checks.review.stored = (stored?.items ?? []).some((item) => item.title === reviewTitle);
+  // Best-effort cleanup so repeated sweeps do not litter the live catalogue with QA text.
+  // The admin login limiter may refuse here; the review is still asserted above.
+  report.checks.review.cleanup = await page.evaluate(async (title) => {
+    try {
+      const login = await fetch("/api/admin/login", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email: "admin@monodesk.demo", password: "MonoDeskDemo2026" }),
+      });
+      if (!login.ok) return "login " + login.status;
+      const list = await (await fetch("/api/admin/reviews")).json();
+      const found = (list.reviews ?? []).find((item) => item.title === title);
+      if (!found) return "not found";
+      const removed = await fetch("/api/admin/reviews/" + found.id, { method: "DELETE" });
+      return removed.ok ? "deleted" : "delete " + removed.status;
+    } catch (error) {
+      return String(error);
+    }
+  }, reviewTitle);
+  await context.close();
+}
+
 await browser.close();
 
 // ---------------------------------------------------------------- summary
@@ -430,6 +500,10 @@ if (!report.checks.password.meterLabels.some((label) => /weak|fair|strong/i.test
 if (report.checks.registration.us.contactNumber !== "+14155550132") report.violations.push("US registration did not store an E.164 number");
 if (report.checks.registration.gb.contactNumber !== "+447700900123") report.violations.push("GB registration did not store an E.164 number");
 if (report.checks.usCheckout.payments.join(",") !== "Bank Transfer") report.violations.push("US checkout did not restrict payment to bank transfer");
+if (report.checks.promo.applied !== true) report.violations.push("a valid promo code was not applied at checkout");
+if (report.checks.promo.errorShown !== true) report.violations.push("an unknown promo code was not explained at checkout");
+if (report.checks.promo.discountShown !== true || report.checks.promo.totalShown !== true) report.violations.push("the promo discount was not reflected in the checkout total");
+if (report.checks.review.submitted !== true || report.checks.review.stored !== true) report.violations.push("the review form did not publish a stored review");
 if (report.checks.smallInputs.length > 0) report.violations.push("fields under 16px on a phone would trigger iOS zoom");
 
 report.consoleErrors = report.consoleErrors.slice(0, 20);
@@ -440,6 +514,8 @@ console.log(JSON.stringify(report.summary, null, 2));
 console.log("password checks:", JSON.stringify(report.checks.password));
 console.log("registration:", JSON.stringify(report.checks.registration));
 console.log("us checkout:", JSON.stringify({ payments: report.checks.usCheckout.payments, url: report.checks.usCheckout.url }));
+console.log("promo:", JSON.stringify(report.checks.promo));
+console.log("review:", JSON.stringify({ submitted: report.checks.review.submitted, stored: report.checks.review.stored, titleShown: report.checks.review.titleShown }));
 console.log("small inputs:", report.checks.smallInputs.length, "pages; small targets:", report.checks.smallTargets.length, "pages");
 console.log("auth noise (expected 429/401 during login retries):", report.authNoise.length);
 console.log("violations:", report.violations.length ? report.violations : "none");

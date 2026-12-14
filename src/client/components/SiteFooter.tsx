@@ -6,6 +6,7 @@ const SUPPORT_LINKS = [
   { label: "Product care", to: "/support/product-care" },
   { label: "Contact us", to: "/support/contact" },
   { label: "Track an order", to: "/track-order" },
+  { label: "Terms & Conditions", to: "/terms" },
 ];
 
 const STUDIO_LINKS = [
@@ -26,6 +27,9 @@ export function SiteFooter() {
           <p className="max-w-xs text-sm leading-relaxed text-muted">
             Desk objects for people who think on paper. Designed in Manila, made in small batches from aluminium,
             walnut and brass.
+          </p>
+          <p className="max-w-xs text-xs leading-relaxed text-muted">
+            We ship worldwide from our Makati warehouse: 2–5 days across the Philippines, 5–10 days internationally.
           </p>
           <address className="space-y-1 text-sm not-italic leading-relaxed text-muted">
             <p>Unit 4B, Warehouse 8</p>

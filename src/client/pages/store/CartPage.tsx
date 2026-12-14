@@ -197,7 +197,7 @@ export function CartPage() {
             </dl>
             <p className="text-xs leading-relaxed text-muted">
               No payment is collected online in this demo. Delivery is arranged by message after the order is
-              confirmed.
+              confirmed. Have a promo code? Apply it at checkout — the discount is checked by the server.
             </p>
             {hasIssues ? (
               <Button disabled className="w-full" size="lg">

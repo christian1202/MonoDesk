@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { PAYMENT_METHODS, type PaymentMethod } from "../../../shared/order-rules";
-import type { OrderDetail } from "../../../shared/dto";
+import type { CartPreview, OrderDetail } from "../../../shared/dto";
+import type { PromoQuote } from "../../../shared/promo";
 import { COUNTRIES, byCode } from "../../../shared/countries";
 import { phoneError, splitE164, toE164 } from "../../../shared/phone";
 import { PhoneField } from "../../components/PhoneField";
@@ -54,6 +55,10 @@ export function CheckoutPage() {
   const [error, setError] = useState<unknown>(null);
   const [changes, setChanges] = useState<ChangeNotice[] | null>(null);
   const submittedRef = useRef(false);
+  const [promoCodeInput, setPromoCodeInput] = useState("");
+  const [promoQuote, setPromoQuote] = useState<PromoQuote | null>(null);
+  const [promoErrorText, setPromoErrorText] = useState<string | null>(null);
+  const [applyingPromo, setApplyingPromo] = useState(false);
 
   useEffect(() => {
     if (!user) return;
@@ -72,6 +77,87 @@ export function CheckoutPage() {
   }, [user]);
 
   const payments = paymentsFor(form.deliveryCountry);
+
+  // The server owns every discount calculation. When the cart or the applied code
+  // changes, ask it again instead of trusting an old summary.
+  const appliedPromoCode = promoQuote?.code ?? null;
+  useEffect(() => {
+    if (!appliedPromoCode) {
+      return;
+    }
+    let cancelled = false;
+    api<CartPreview>("/api/store/cart/preview", {
+      method: "POST",
+      body: {
+        items: items.map((line) => ({
+          productId: line.productId,
+          quantity: line.quantity,
+          seenPriceCentavos: line.priceCentavos,
+        })),
+        promoCode: appliedPromoCode,
+      },
+    })
+      .then((body) => {
+        if (cancelled) return;
+        if (body.promo) {
+          setPromoQuote(body.promo);
+          setPromoErrorText(null);
+        } else {
+          setPromoQuote(null);
+          setPromoErrorText(body.promoError ?? "That code can no longer be applied to this cart.");
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [subtotalCentavos, appliedPromoCode]);
+
+  async function applyPromo() {
+    const raw = promoCodeInput.trim().toUpperCase();
+    if (!raw) {
+      setPromoQuote(null);
+      setPromoErrorText("Enter a promo code, or leave the box empty to pay the normal price.");
+      return;
+    }
+    setApplyingPromo(true);
+    setPromoErrorText(null);
+    try {
+      const body = await api<CartPreview>("/api/store/cart/preview", {
+        method: "POST",
+        body: {
+          items: items.map((line) => ({
+            productId: line.productId,
+            quantity: line.quantity,
+            seenPriceCentavos: line.priceCentavos,
+          })),
+          promoCode: raw,
+        },
+      });
+      if (body.promo) {
+        setPromoQuote(body.promo);
+        setPromoCodeInput(body.promo.code);
+        setPromoErrorText(null);
+      } else {
+        setPromoQuote(null);
+        setPromoErrorText(body.promoError ?? "That code cannot be applied to this order.");
+      }
+    } catch (reason: unknown) {
+      setPromoQuote(null);
+      setPromoErrorText(
+        reason instanceof ApiError ? reason.message : "We could not check that code. Check your connection and try again.",
+      );
+    } finally {
+      setApplyingPromo(false);
+    }
+  }
+
+  function removePromo() {
+    setPromoQuote(null);
+    setPromoCodeInput("");
+    setPromoErrorText(null);
+  }
 
   function update<K extends keyof typeof form>(key: K, value: (typeof form)[K]) {
     setForm((current) => ({ ...current, [key]: value }));
@@ -92,6 +178,8 @@ export function CheckoutPage() {
 
   const errors = fieldErrors(error);
   const itemCount = items.reduce((sum, line) => sum + line.quantity, 0);
+  const discountCentavos = promoQuote?.discountCentavos ?? 0;
+  const totalCentavos = subtotalCentavos - discountCentavos;
   const phoneProblem = national.trim() ? phoneError(byCode(phoneCountry), national) : "Enter a phone number";
   const showPhoneProblem = phoneTouched || attempted ? phoneProblem : null;
 
@@ -119,6 +207,7 @@ export function CheckoutPage() {
           deliveryAddress: form.deliveryAddress,
           paymentMethod: form.paymentMethod,
           notes: form.notes.trim() ? form.notes : undefined,
+          promoCode: promoQuote?.code,
           items: items.map((line) => ({
             productId: line.productId,
             quantity: line.quantity,
@@ -322,6 +411,59 @@ export function CheckoutPage() {
                 </li>
               ))}
             </ul>
+            <div className="border-t border-line pt-3">
+              <label htmlFor="promoCode" className="text-[13px] font-medium text-ink-soft">
+                Promo code
+              </label>
+              <div className="mt-1.5 flex items-center gap-2">
+                <input
+                  id="promoCode"
+                  name="promoCode"
+                  value={promoCodeInput}
+                  onChange={(event) => setPromoCodeInput(event.target.value.toUpperCase())}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      event.preventDefault();
+                      void applyPromo();
+                    }
+                  }}
+                  maxLength={24}
+                  autoComplete="off"
+                  placeholder="e.g. WELCOME10"
+                  aria-invalid={Boolean(promoErrorText)}
+                  aria-describedby={promoErrorText ? "promo-error" : undefined}
+                  className={inputClass + " min-w-0 flex-1 uppercase"}
+                />
+                {promoQuote ? (
+                  <Button type="button" variant="secondary" onClick={removePromo}>
+                    Remove
+                  </Button>
+                ) : (
+                  <Button type="button" variant="secondary" onClick={applyPromo} loading={applyingPromo}>
+                    Apply
+                  </Button>
+                )}
+              </div>
+              {promoErrorText ? (
+                <p id="promo-error" className="mt-1.5 text-xs text-[#7c3a34]" role="alert">
+                  {promoErrorText}
+                </p>
+              ) : null}
+              {promoQuote ? (
+                <p className="mt-1.5 text-xs leading-relaxed text-[#3f6b52]">
+                  {promoQuote.code} applied — {promoQuote.description}. You save{" "}
+                  {formatCentavos(promoQuote.discountCentavos)}.
+                </p>
+              ) : (
+                <p className="mt-1.5 text-xs text-muted">
+                  One code per order.{" "}
+                  <Link to="/" className="underline underline-offset-4 hover:text-ink">
+                    See current codes
+                  </Link>
+                  .
+                </p>
+              )}
+            </div>
             <dl className="space-y-2 border-t border-line pt-3 text-sm">
               <div className="flex items-center justify-between">
                 <dt className="text-muted">{pluralise(itemCount, "piece")}</dt>
@@ -331,9 +473,15 @@ export function CheckoutPage() {
                 <dt className="text-muted">Ship to</dt>
                 <dd>{byCode(form.deliveryCountry).name}</dd>
               </div>
+              {promoQuote ? (
+                <div className="flex items-center justify-between">
+                  <dt className="text-muted">Promo {promoQuote.code}</dt>
+                  <dd className="tabular-nums text-[#3f6b52]">− {formatCentavos(discountCentavos)}</dd>
+                </div>
+              ) : null}
               <div className="flex items-center justify-between text-base">
                 <dt>Total</dt>
-                <dd className="font-medium tabular-nums">{formatCentavos(subtotalCentavos)}</dd>
+                <dd className="font-medium tabular-nums">{formatCentavos(totalCentavos)}</dd>
               </div>
             </dl>
             {/* A wrapper, not a display utility on the button: the button owns "inline-flex". */}
@@ -344,6 +492,13 @@ export function CheckoutPage() {
             </div>
             <p className="text-xs leading-relaxed text-muted">
               Placing the order reserves stock immediately. No online payment is collected in this demo store.
+            </p>
+            <p className="text-xs leading-relaxed text-muted">
+              By placing this order you agree to our{" "}
+              <Link to="/terms" className="underline underline-offset-4 hover:text-ink">
+                Terms & Conditions
+              </Link>
+              .
             </p>
             <Link
               to="/cart"
@@ -360,7 +515,12 @@ export function CheckoutPage() {
         <div className="mx-auto flex max-w-[1200px] items-center gap-3">
           <div className="min-w-0 flex-1">
             <p className="text-[11px] uppercase tracking-[0.16em] text-muted">Total</p>
-            <p className="text-base font-medium tabular-nums">{formatCentavos(subtotalCentavos)}</p>
+            <p className="text-base font-medium tabular-nums">{formatCentavos(totalCentavos)}</p>
+            {promoQuote ? (
+              <p className="text-[11px] text-[#3f6b52]">
+                Promo {promoQuote.code} − {formatCentavos(discountCentavos)}
+              </p>
+            ) : null}
           </div>
           <Button type="submit" form="checkout-form" size="lg" className="flex-1" loading={submitting}>
             Place order

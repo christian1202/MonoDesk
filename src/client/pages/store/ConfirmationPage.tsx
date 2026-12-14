@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import type { OrderDetail } from "../../../shared/dto";
+import { countryName } from "../../../shared/countries";
 import { Alert, Button, EmptyState, Eyebrow, PageLoader, StatusBadge } from "../../components/ui";
 import { api } from "../../lib/api";
 import { formatCentavos, formatDateTime } from "../../lib/format";
@@ -117,10 +118,24 @@ export function ConfirmationPage() {
               </li>
             ))}
           </ul>
-          <div className="flex items-center justify-between text-base">
-            <span>Total</span>
-            <span className="font-medium tabular-nums">{formatCentavos(order.totalCentavos)}</span>
-          </div>
+          <dl className="space-y-2 border-t border-line pt-3 text-sm">
+            <div className="flex items-center justify-between">
+              <dt className="text-muted">Subtotal</dt>
+              <dd className="tabular-nums">{formatCentavos(order.subtotalCentavos)}</dd>
+            </div>
+            {order.discountCentavos > 0 ? (
+              <div className="flex items-center justify-between">
+                <dt className="text-muted">
+                  {order.promoCode ? "Promo " + order.promoCode : "Promo discount"}
+                </dt>
+                <dd className="tabular-nums text-[#3f6b52]">− {formatCentavos(order.discountCentavos)}</dd>
+              </div>
+            ) : null}
+            <div className="flex items-center justify-between border-t border-line pt-2 text-base">
+              <dt>Total</dt>
+              <dd className="font-medium tabular-nums">{formatCentavos(order.totalCentavos)}</dd>
+            </div>
+          </dl>
           <Alert tone="info">
             Prices and product names on this order are frozen at the moment of purchase, even if the catalogue changes
             later.
@@ -130,9 +145,17 @@ export function ConfirmationPage() {
         <section className="space-y-5">
           <div className="space-y-1.5">
             <h2 className="text-xl">Delivery</h2>
+            <p className="text-sm font-medium text-ink">
+              {countryName(order.deliveryCountry)} · {order.paymentMethod}
+            </p>
             <p className="whitespace-pre-line text-sm leading-relaxed text-ink-soft">{order.deliveryAddress}</p>
             <p className="text-sm text-muted">
-              {order.contactNumber} · {order.paymentMethod}
+              {order.contactNumber}
+            </p>
+            <p className="text-xs text-muted">
+              {order.deliveryCountry === "PH"
+                ? "Usually delivered in 2–5 working days."
+                : "Usually delivered in 5–10 working days; local customs duties are the recipient's responsibility."}
             </p>
             {order.notes ? <p className="text-xs text-muted">Notes: {order.notes}</p> : null}
           </div>
@@ -144,6 +167,13 @@ export function ConfirmationPage() {
               <li>2. Your parcel is packed in Makati and handed to the courier.</li>
               <li>3. The status moves through Confirmed, Preparing and Shipped.</li>
             </ol>
+            <p className="text-xs leading-relaxed text-muted">
+              Placing this order means you accepted our{" "}
+              <Link to="/terms" className="underline underline-offset-4 hover:text-ink">
+                Terms & Conditions
+              </Link>
+              .
+            </p>
           </div>
 
           <Link to="/products" className="inline-block">

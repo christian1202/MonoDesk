@@ -90,6 +90,44 @@ Product and category administration
   PASS  category with products cannot be deleted
   PASS  empty category can be deleted
 
+Reviews, ratings and sold counts
+  PASS  product listings carry rating, review count and sold counts
+  PASS  product detail includes a review summary
+  PASS  a guest can publish a review
+  PASS  publishing a review updates the summary count
+  PASS  the review distribution counts the new five-star rating
+  PASS  an invalid review is rejected with 400
+  PASS  a review for an unknown product returns 404
+  PASS  admin lists reviews across products
+  PASS  admin can remove a review
+  PASS  deleting a review restores the count
+
+Promo codes and discounts
+  PASS  public promos list WELCOME10 and STUDY15
+  PASS  private promo DESK250 is not advertised
+  PASS  a product suitable for promo tests is in stock
+  PASS  preview accepts a lower-case code and normalises it
+  PASS  a 10% discount rounds down to whole centavos
+  PASS  discounted total = subtotal - discount
+  PASS  a code below its minimum spend explains the minimum
+  PASS  an unknown code returns a friendly error without failing the preview
+  PASS  promo admin list includes usage counts
+  PASS  an order with a promo code is created with 201
+  PASS  order stores subtotal, discount and promo code
+  PASS  order detail exposes subtotal, discount and promo code
+  PASS  redeeming a code increments its redemption count
+  PASS  placing an order increments units sold
+  PASS  admin can create a promo code
+  PASS  duplicate promo codes are rejected with 409
+  PASS  an invalid promo payload is rejected with 400
+  PASS  admin can deactivate a promo code
+  PASS  an inactive code is rejected with a clear message
+  PASS  admin can delete a promo code
+  PASS  admin can cap a code at its current redemptions
+  PASS  a fully redeemed code is declined in preview
+  PASS  checkout rejects a fully redeemed code with 422
+  PASS  admin can restore an unlimited code without wiping unmentioned fields
+
 Security
   PASS  cross-origin state change is blocked with 403
   PASS  repeated failed logins are rate limited with 429
@@ -135,4 +173,4 @@ Guest order tracking
   PASS  tracking with the wrong email returns 404
   PASS  another customer cannot open that order
 
-107 passed, 0 failed
+141 passed, 0 failed

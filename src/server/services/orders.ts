@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { sumCentavos } from "../../shared/money";
+import { quotePromo } from "./promos";
 import {
   CART_MAX_QUANTITY_PER_LINE,
   canTransition,
@@ -9,7 +10,7 @@ import {
 } from "../../shared/order-rules";
 import type { CartItemInput, CheckoutInput } from "../../shared/schemas";
 import type { Database } from "../db/client";
-import { orderItems, orders, products } from "../db/schema";
+import { orderItems, orders, products, promoCodes } from "../db/schema";
 import { errorChainMessages, HttpError, isUniqueViolation } from "../lib/errors";
 import { makeOrderNumber } from "../lib/order-number";
 import { nowIso } from "../lib/time";
@@ -63,7 +64,11 @@ function mergeLines(items: readonly CartItemInput[]): MergedLine[] {
   return [...merged.values()];
 }
 
-async function buildPreview(db: Database, merged: readonly MergedLine[]): Promise<CartPreview> {
+export async function buildPreview(
+  db: Database,
+  merged: readonly MergedLine[],
+  promoCode?: string,
+): Promise<CartPreview> {
   const ids = merged.map((line) => line.productId);
   const rows = ids.length
     ? await db
@@ -122,17 +127,28 @@ async function buildPreview(db: Database, merged: readonly MergedLine[]): Promis
     };
   });
 
+  const subtotalCentavos = sumCentavos(lines.map((line) => line.lineTotalCentavos));
+  const quote = promoCode ? await quotePromo(db, promoCode, subtotalCentavos) : { promo: null, promoError: null };
+
   return {
     lines,
     itemCount: lines.reduce((total, line) => total + line.quantity, 0),
-    subtotalCentavos: sumCentavos(lines.map((line) => line.lineTotalCentavos)),
+    subtotalCentavos,
     hasIssues: lines.some((line) => line.issue !== null),
+    discountCentavos: quote.promo?.discountCentavos ?? 0,
+    totalCentavos: subtotalCentavos - (quote.promo?.discountCentavos ?? 0),
+    promo: quote.promo,
+    promoError: quote.promoError,
   };
 }
 
 /** Server-authoritative cart preview: prices, stock and availability come from the database. */
-export async function previewCart(db: Database, items: readonly CartItemInput[]): Promise<CartPreview> {
-  return buildPreview(db, mergeLines(items));
+export async function previewCart(
+  db: Database,
+  items: readonly CartItemInput[],
+  promoCode?: string,
+): Promise<CartPreview> {
+  return buildPreview(db, mergeLines(items), promoCode);
 }
 
 function translateCheckoutError(error: unknown): unknown {
@@ -156,6 +172,14 @@ function translateCheckoutError(error: unknown): unknown {
       code: "CART_CHANGED",
     });
   }
+  if (/PROMO_UNAVAILABLE/.test(message)) {
+    return new HttpError(409, "That promo code is no longer available. Remove it or try another code.", {
+      code: "PROMO_UNAVAILABLE",
+    });
+  }
+  if (/CHECK constraint failed/i.test(message) && /promo/i.test(message)) {
+    return new HttpError(409, "That promo code has just been fully redeemed.", { code: "PROMO_EXHAUSTED" });
+  }
   return error;
 }
 
@@ -163,6 +187,9 @@ interface WriteOrderInput {
   orderNumber: string;
   input: CheckoutInput;
   lines: readonly CartPreviewLine[];
+  subtotalCentavos: number;
+  discountCentavos: number;
+  promoCode: string | null;
   totalCentavos: number;
   userId: number | null;
 }
@@ -174,12 +201,18 @@ interface WriteOrderInput {
  */
 async function writeOrder(db: Database, payload: WriteOrderInput): Promise<void> {
   const timestamp = nowIso();
-  const { orderNumber, input, lines, totalCentavos, userId } = payload;
+  const { orderNumber, input, lines, subtotalCentavos, discountCentavos, promoCode, totalCentavos, userId } = payload;
 
+  // Stock and the sales counter move together; the WHERE clause keeps an inactive
+  // product from being sold, and the CHECK constraints keep stock and units non-negative.
   const stockUpdates = lines.map((line) =>
     db
       .update(products)
-      .set({ stock: sql`${products.stock} - ${line.quantity}`, updatedAt: timestamp })
+      .set({
+        stock: sql`${products.stock} - ${line.quantity}`,
+        unitsSold: sql`${products.unitsSold} + ${line.quantity}`,
+        updatedAt: timestamp,
+      })
       .where(and(eq(products.id, line.productId), eq(products.isActive, true))),
   );
 
@@ -195,6 +228,9 @@ async function writeOrder(db: Database, payload: WriteOrderInput): Promise<void>
     paymentMethod: input.paymentMethod,
     notes: input.notes && input.notes.length > 0 ? input.notes : null,
     status: "Pending",
+    subtotalCentavos,
+    discountCentavos,
+    promoCode,
     totalCentavos,
     createdAt: timestamp,
     updatedAt: timestamp,
@@ -211,7 +247,20 @@ async function writeOrder(db: Database, payload: WriteOrderInput): Promise<void>
     })),
   );
 
-  const statements = [...stockUpdates, orderInsert, itemInsert];
+  // The promo increment runs after the order insert (whose BEFORE INSERT trigger checks
+  // the code is still redeemable) and before the line items; the CHECK on promo_codes
+  // makes an overrun abort the whole batch, so a code's last use cannot be sold twice.
+  const promoUpdate =
+    promoCode !== null
+      ? db
+          .update(promoCodes)
+          .set({ redemptionCount: sql`${promoCodes.redemptionCount} + 1`, updatedAt: timestamp })
+          .where(and(eq(promoCodes.code, promoCode), eq(promoCodes.isActive, true)))
+      : null;
+
+  const statements = promoUpdate
+    ? [...stockUpdates, orderInsert, promoUpdate, itemInsert]
+    : [...stockUpdates, orderInsert, itemInsert];
   type Statement = (typeof statements)[number];
   const results = (await db.batch(
     statements as unknown as [Statement, ...Statement[]],
@@ -259,7 +308,23 @@ export async function createOrder(
     });
   }
 
-  const totalCentavos = sumCentavos(preview.lines.map((line) => line.lineTotalCentavos));
+  const subtotalCentavos = preview.subtotalCentavos;
+  let discountCentavos = 0;
+  let promoCode: string | null = null;
+  if (input.promoCode) {
+    const quote = await quotePromo(db, input.promoCode, subtotalCentavos);
+    if (!quote.promo) {
+      const message = quote.promoError ?? "That promo code cannot be applied to this order.";
+      throw new HttpError(422, message, {
+        code: "PROMO_INVALID",
+        details: { fields: [{ path: "promoCode", message }] },
+      });
+    }
+    discountCentavos = quote.promo.discountCentavos;
+    promoCode = quote.promo.code;
+  }
+
+  const totalCentavos = subtotalCentavos - discountCentavos;
   if (totalCentavos <= 0) {
     throw new HttpError(400, "Your order total is invalid.", { code: "INVALID_TOTAL" });
   }
@@ -267,7 +332,16 @@ export async function createOrder(
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const orderNumber = makeOrderNumber();
     try {
-      await writeOrder(db, { orderNumber, input, lines: preview.lines, totalCentavos, userId });
+      await writeOrder(db, {
+        orderNumber,
+        input,
+        lines: preview.lines,
+        subtotalCentavos,
+        discountCentavos,
+        promoCode,
+        totalCentavos,
+        userId,
+      });
       const created = await findOrderIdByNumber(db, orderNumber);
       if (!created) {
         throw new HttpError(500, "Your order was saved but could not be loaded.", { code: "ORDER_LOAD_FAILED" });
@@ -327,6 +401,9 @@ export async function getOrderDetail(db: Database, id: number): Promise<OrderDet
     paymentMethod: row.paymentMethod as PaymentMethod,
     notes: row.notes,
     status,
+    subtotalCentavos: row.subtotalCentavos ?? row.totalCentavos + row.discountCentavos,
+    discountCentavos: row.discountCentavos,
+    promoCode: row.promoCode,
     totalCentavos: row.totalCentavos,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,

@@ -1,10 +1,13 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { cartPreviewSchema, checkoutSchema, trackOrderSchema } from "../../shared/schemas";
+import { cartPreviewSchema, checkoutSchema, reviewInputSchema, trackOrderSchema } from "../../shared/schemas";
 import { parseBody, parseInput } from "../lib/http";
+import { cachedValue, purgeCatalogCache } from "../lib/micro-cache";
 import { clientKey, enforceRateLimit } from "../lib/rate-limit";
 import * as catalog from "../services/catalog";
 import * as orderService from "../services/orders";
+import * as promos from "../services/promos";
+import * as reviews from "../services/reviews";
 import type { AppContext } from "../types";
 
 const productQuerySchema = z.object({
@@ -16,13 +19,16 @@ const productQuerySchema = z.object({
 export const storeRoutes = new Hono<AppContext>();
 
 storeRoutes.get("/categories", async (c) => {
-  const categories = await catalog.listStoreCategories(c.get("db"));
+  const { value: categories, hit } = await cachedValue("store:categories", () => catalog.listStoreCategories(c.get("db")));
+  c.header("x-cache", hit ? "HIT" : "MISS");
   return c.json({ categories });
 });
 
 storeRoutes.get("/products", async (c) => {
   const query = parseInput(productQuerySchema, c.req.query());
-  const products = await catalog.listStoreProducts(c.get("db"), query);
+  const key = `store:products:${query.q ?? ""}:${query.category ?? ""}:${query.sort ?? ""}`;
+  const { value: products, hit } = await cachedValue(key, () => catalog.listStoreProducts(c.get("db"), query));
+  c.header("x-cache", hit ? "HIT" : "MISS");
   return c.json({
     products,
     total: products.length,
@@ -31,13 +37,34 @@ storeRoutes.get("/products", async (c) => {
 });
 
 storeRoutes.get("/products/:slug", async (c) => {
-  const { product, images, related } = await catalog.getStoreProduct(c.get("db"), c.req.param("slug"));
-  return c.json({ product, images, related });
+  const slug = c.req.param("slug");
+  const { value, hit } = await cachedValue(`store:product:${slug}`, () => catalog.getStoreProduct(c.get("db"), slug));
+  c.header("x-cache", hit ? "HIT" : "MISS");
+  return c.json(value);
+});
+
+storeRoutes.get("/promos", async (c) => {
+  const { value: list, hit } = await cachedValue("store:promos", () => promos.listPublicPromos(c.get("db")));
+  c.header("x-cache", hit ? "HIT" : "MISS");
+  return c.json({ promos: list });
+});
+
+/** Public review submission. Works for guests (name is typed) and signed-in customers. */
+storeRoutes.post("/products/:slug/reviews", async (c) => {
+  await enforceRateLimit(
+    c.env.ORDER_RATE_LIMITER,
+    clientKey(c, "review"),
+    "Too many reviews from this connection. Please wait a minute and try again.",
+  );
+  const input = await parseBody(c, reviewInputSchema);
+  const result = await reviews.addReview(c.get("db"), c.req.param("slug"), input, c.get("user")?.id ?? null);
+  purgeCatalogCache();
+  return c.json(result, 201);
 });
 
 storeRoutes.post("/cart/preview", async (c) => {
-  const { items } = await parseBody(c, cartPreviewSchema);
-  const preview = await orderService.previewCart(c.get("db"), items);
+  const { items, promoCode } = await parseBody(c, cartPreviewSchema);
+  const preview = await orderService.previewCart(c.get("db"), items, promoCode);
   return c.json(preview);
 });
 
@@ -60,5 +87,7 @@ storeRoutes.post("/orders", async (c) => {
   );
   const input = await parseBody(c, checkoutSchema);
   const order = await orderService.createOrder(c.get("db"), input, c.get("user")?.id ?? null);
+  // Stock and units_sold change with every order, so cached catalogue reads are now stale.
+  purgeCatalogCache();
   return c.json({ order }, 201);
 });

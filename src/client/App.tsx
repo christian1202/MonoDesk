@@ -16,6 +16,7 @@ import { ProductPage } from "./pages/store/ProductPage";
 import { ProductsPage } from "./pages/store/ProductsPage";
 import { RegisterPage } from "./pages/store/RegisterPage";
 import { ResetPasswordPage } from "./pages/store/ResetPasswordPage";
+import { TermsPage } from "./pages/store/TermsPage";
 import { TrackOrderPage } from "./pages/store/TrackOrderPage";
 
 // The whole admin area is a separate chunk: the storefront never pays for it.
@@ -27,6 +28,8 @@ const AdminOrderDetailPage = lazy(() => import("./pages/admin/AdminOrderDetailPa
 const AdminOrdersPage = lazy(() => import("./pages/admin/AdminOrdersPage"));
 const AdminOverviewPage = lazy(() => import("./pages/admin/AdminOverviewPage"));
 const AdminProductsPage = lazy(() => import("./pages/admin/AdminProductsPage"));
+const AdminPromosPage = lazy(() => import("./pages/admin/AdminPromosPage"));
+const AdminReviewsPage = lazy(() => import("./pages/admin/AdminReviewsPage"));
 
 function ScrollToTop() {
   const location = useLocation();
@@ -72,6 +75,7 @@ export function App() {
           <Route path="/track-order" element={storePage(<TrackOrderPage />)} />
           <Route path="/support/:slug" element={storePage(<InfoPage />)} />
           <Route path="/studio/:slug" element={storePage(<InfoPage />)} />
+          <Route path="/terms" element={storePage(<TermsPage />)} />
 
           <Route path="/admin/login" element={<AdminLoginPage />} />
           <Route path="/admin" element={<AdminLayout />}>
@@ -82,6 +86,8 @@ export function App() {
             <Route path="orders" element={<AdminOrdersPage />} />
             <Route path="orders/:orderId" element={<AdminOrderDetailPage />} />
             <Route path="customers" element={<AdminCustomersPage />} />
+            <Route path="promos" element={<AdminPromosPage />} />
+            <Route path="reviews" element={<AdminReviewsPage />} />
           </Route>
 
           <Route path="*" element={storePage(<NotFoundPage />)} />

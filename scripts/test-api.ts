@@ -415,6 +415,288 @@ async function main(): Promise<void> {
   const deleteCategory = await call("DELETE", `/api/admin/categories/${createdCategory.body.category.id}`, { cookie });
   check("empty category can be deleted", deleteCategory.status === 200, deleteCategory.body);
 
+  console.log("\nReviews, ratings and sold counts");
+  check(
+    "product listings carry rating, review count and sold counts",
+    all.body.products.every(
+      (product: any) =>
+        typeof product.ratingAverage === "number" &&
+        typeof product.reviewCount === "number" &&
+        typeof product.soldCount === "number",
+    ),
+    all.body.products[0],
+  );
+
+  const reviewsTarget = await call("GET", "/api/store/products/graphite-rollerball-pen");
+  check(
+    "product detail includes a review summary",
+    reviewsTarget.status === 200 &&
+      typeof reviewsTarget.body.product.reviews.summary.count === "number" &&
+      Array.isArray(reviewsTarget.body.product.reviews.summary.distribution),
+    reviewsTarget.body.product?.reviews?.summary,
+  );
+  const reviewsBefore = reviewsTarget.body.product.reviews.summary.count;
+  const reviewPayload = {
+    authorName: "API Reviewer",
+    rating: 5,
+    title: "Quiet precision",
+    body: "A temporary review written by the API acceptance suite to exercise publishing and moderation.",
+  };
+  const newReview = await call("POST", "/api/store/products/graphite-rollerball-pen/reviews", { body: reviewPayload });
+  check("a guest can publish a review", newReview.status === 201 && newReview.body?.review?.rating === 5, newReview.body);
+  check(
+    "publishing a review updates the summary count",
+    newReview.body?.reviews?.summary?.count === reviewsBefore + 1,
+    { before: reviewsBefore, after: newReview.body?.reviews?.summary?.count },
+  );
+  check(
+    "the review distribution counts the new five-star rating",
+    newReview.body?.reviews?.summary?.distribution?.[4] >= 1,
+    newReview.body?.reviews?.summary?.distribution,
+  );
+  const invalidReview = await call("POST", "/api/store/products/graphite-rollerball-pen/reviews", {
+    body: { ...reviewPayload, rating: 6, title: "x", body: "short" },
+  });
+  check("an invalid review is rejected with 400", invalidReview.status === 400, invalidReview.body);
+  const missingProductReview = await call("POST", "/api/store/products/not-a-real-product/reviews", { body: reviewPayload });
+  check("a review for an unknown product returns 404", missingProductReview.status === 404, missingProductReview.status);
+  const adminReviews = await call("GET", "/api/admin/reviews", { cookie });
+  check(
+    "admin lists reviews across products",
+    adminReviews.status === 200 && adminReviews.body.reviews.some((row: any) => row.id === newReview.body?.review?.id),
+    adminReviews.status,
+  );
+  const deleteReview = await call("DELETE", `/api/admin/reviews/${newReview.body.review.id}`, { cookie });
+  check("admin can remove a review", deleteReview.status === 200, deleteReview.body);
+  const reviewsAfterDelete = await call("GET", "/api/store/products/graphite-rollerball-pen");
+  check(
+    "deleting a review restores the count",
+    reviewsAfterDelete.body?.product?.reviews?.summary?.count === reviewsBefore,
+    { before: reviewsBefore, after: reviewsAfterDelete.body?.product?.reviews?.summary?.count },
+  );
+
+  console.log("\nPromo codes and discounts");
+  const publicPromos = await call("GET", "/api/store/promos");
+  check(
+    "public promos list WELCOME10 and STUDY15",
+    publicPromos.status === 200 &&
+      publicPromos.body.promos.some((promo: any) => promo.code === "WELCOME10") &&
+      publicPromos.body.promos.some((promo: any) => promo.code === "STUDY15"),
+    publicPromos.body,
+  );
+  check(
+    "private promo DESK250 is not advertised",
+    !publicPromos.body.promos.some((promo: any) => promo.code === "DESK250"),
+    publicPromos.body.promos.map((promo: any) => promo.code),
+  );
+
+  const priciest = await call("GET", "/api/store/products?sort=price_desc");
+  const promoProduct = priciest.body.products.find(
+    (product: any) => product.stock > 0 && product.priceCentavos >= 100_000,
+  );
+  check("a product suitable for promo tests is in stock", Boolean(promoProduct), priciest.body.total);
+
+  const welcomePreview = await call("POST", "/api/store/cart/preview", {
+    body: {
+      items: [{ productId: promoProduct.id, quantity: 1, seenPriceCentavos: promoProduct.priceCentavos }],
+      promoCode: "welcome10",
+    },
+  });
+  const expectedDiscount = Math.floor(promoProduct.priceCentavos * 0.1);
+  check(
+    "preview accepts a lower-case code and normalises it",
+    welcomePreview.status === 200 && welcomePreview.body?.promo?.code === "WELCOME10",
+    welcomePreview.body?.promo,
+  );
+  check(
+    "a 10% discount rounds down to whole centavos",
+    welcomePreview.body?.discountCentavos === expectedDiscount,
+    { expected: expectedDiscount, got: welcomePreview.body?.discountCentavos },
+  );
+  check(
+    "discounted total = subtotal - discount",
+    welcomePreview.body?.totalCentavos === promoProduct.priceCentavos - expectedDiscount,
+    welcomePreview.body,
+  );
+
+  const minPreview = await call("POST", "/api/store/cart/preview", {
+    body: {
+      items: [{ productId: pen.id, quantity: 1, seenPriceCentavos: pen.priceCentavos }],
+      promoCode: "STUDY15",
+    },
+  });
+  check(
+    "a code below its minimum spend explains the minimum",
+    minPreview.status === 200 &&
+      /at least/.test(minPreview.body?.promoError ?? "") &&
+      minPreview.body?.discountCentavos === 0,
+    minPreview.body,
+  );
+
+  const unknownPreview = await call("POST", "/api/store/cart/preview", {
+    body: {
+      items: [{ productId: pen.id, quantity: 1, seenPriceCentavos: pen.priceCentavos }],
+      promoCode: "NOPE1",
+    },
+  });
+  check(
+    "an unknown code returns a friendly error without failing the preview",
+    unknownPreview.status === 200 &&
+      /not recognised/.test(unknownPreview.body?.promoError ?? "") &&
+      unknownPreview.body?.totalCentavos === pen.priceCentavos,
+    unknownPreview.body,
+  );
+
+  const promosBefore = await call("GET", "/api/admin/promos", { cookie });
+  const welcomeBefore = promosBefore.body.promos.find((promo: any) => promo.code === "WELCOME10");
+  check("promo admin list includes usage counts", welcomeBefore?.redemptionCount >= 0, welcomeBefore);
+  const soldBeforePromo = promoProduct.soldCount;
+
+  const promoOrder = await createOrder({
+    body: {
+      customerName: "Ana Cruz",
+      customerEmail: "ana@example.com",
+      contactNumber: "+63 917 555 0100",
+      deliveryAddress: "12 Mabini Street, Makati",
+      paymentMethod: "E-Wallet",
+      promoCode: "welcome10",
+      items: [{ productId: promoProduct.id, quantity: 1, seenPriceCentavos: promoProduct.priceCentavos }],
+    },
+  });
+  check("an order with a promo code is created with 201", promoOrder.status === 201, promoOrder.body);
+  const promoOrderRow = promoOrder.body?.order;
+  check(
+    "order stores subtotal, discount and promo code",
+    promoOrderRow?.subtotalCentavos === promoProduct.priceCentavos &&
+      promoOrderRow?.discountCentavos === expectedDiscount &&
+      promoOrderRow?.totalCentavos === promoProduct.priceCentavos - expectedDiscount &&
+      promoOrderRow?.promoCode === "WELCOME10",
+    promoOrderRow,
+  );
+
+  const promoDetail = await call("GET", `/api/admin/orders/${promoOrderRow.id}`, { cookie });
+  check(
+    "order detail exposes subtotal, discount and promo code",
+    promoDetail.body?.order?.subtotalCentavos === promoProduct.priceCentavos &&
+      promoDetail.body?.order?.discountCentavos === expectedDiscount &&
+      promoDetail.body?.order?.promoCode === "WELCOME10",
+    promoDetail.body?.order,
+  );
+
+  const promosAfter = await call("GET", "/api/admin/promos", { cookie });
+  const welcomeAfter = promosAfter.body.promos.find((promo: any) => promo.code === "WELCOME10");
+  check(
+    "redeeming a code increments its redemption count",
+    welcomeAfter?.redemptionCount === welcomeBefore.redemptionCount + 1,
+    { before: welcomeBefore?.redemptionCount, after: welcomeAfter?.redemptionCount },
+  );
+  const soldAfterPromo = (await productBySlug(promoProduct.slug)).soldCount;
+  check(
+    "placing an order increments units sold",
+    soldAfterPromo === soldBeforePromo + 1,
+    { before: soldBeforePromo, after: soldAfterPromo },
+  );
+
+  const testPromoCode = ("T" + Date.now().toString(36).toUpperCase().replace(/[^A-Z0-9]/g, "")).slice(0, 12);
+  const promoPayload = {
+    code: testPromoCode,
+    description: "PHP 50 off test orders",
+    kind: "fixed",
+    value: 5000,
+    minSubtotalCentavos: 0,
+    maxRedemptions: 1,
+    isActive: true,
+    isPublic: false,
+  };
+  const createdPromo = await call("POST", "/api/admin/promos", { cookie, body: promoPayload });
+  check(
+    "admin can create a promo code",
+    createdPromo.status === 201 && createdPromo.body?.promo?.code === testPromoCode,
+    createdPromo.body,
+  );
+  const duplicatePromo = await call("POST", "/api/admin/promos", {
+    cookie,
+    body: { ...promoPayload, code: testPromoCode.toLowerCase() },
+  });
+  check(
+    "duplicate promo codes are rejected with 409",
+    duplicatePromo.status === 409 && duplicatePromo.body?.error?.code === "PROMO_CODE_TAKEN",
+    duplicatePromo.body,
+  );
+  const invalidPromo = await call("POST", "/api/admin/promos", {
+    cookie,
+    body: { code: "BAD CODE", description: "x", kind: "percent", value: 95 },
+  });
+  check("an invalid promo payload is rejected with 400", invalidPromo.status === 400, invalidPromo.body);
+  const patchPromo = await call("PATCH", `/api/admin/promos/${createdPromo.body.promo.id}`, {
+    cookie,
+    body: { isActive: false },
+  });
+  check(
+    "admin can deactivate a promo code",
+    patchPromo.status === 200 && patchPromo.body?.promo?.isActive === false,
+    patchPromo.body,
+  );
+  const inactivePreview = await call("POST", "/api/store/cart/preview", {
+    body: {
+      items: [{ productId: pen.id, quantity: 1, seenPriceCentavos: pen.priceCentavos }],
+      promoCode: testPromoCode,
+    },
+  });
+  check(
+    "an inactive code is rejected with a clear message",
+    inactivePreview.body?.promoError === "This code is not active." && inactivePreview.body?.discountCentavos === 0,
+    inactivePreview.body,
+  );
+  const deletedPromo = await call("DELETE", `/api/admin/promos/${createdPromo.body.promo.id}`, { cookie });
+  check("admin can delete a promo code", deletedPromo.status === 200, deletedPromo.body);
+
+  const exhaustPatch = await call("PATCH", `/api/admin/promos/${welcomeAfter.id}`, {
+    cookie,
+    body: { maxRedemptions: welcomeAfter.redemptionCount },
+  });
+  check("admin can cap a code at its current redemptions", exhaustPatch.status === 200, exhaustPatch.body);
+  const exhaustedPreview = await call("POST", "/api/store/cart/preview", {
+    body: {
+      items: [{ productId: promoProduct.id, quantity: 1, seenPriceCentavos: promoProduct.priceCentavos }],
+      promoCode: "WELCOME10",
+    },
+  });
+  check(
+    "a fully redeemed code is declined in preview",
+    exhaustedPreview.body?.promoError === "This code has been fully redeemed." &&
+      exhaustedPreview.body?.discountCentavos === 0,
+    exhaustedPreview.body,
+  );
+  const exhaustedOrder = await createOrder({
+    body: {
+      customerName: "Ana Cruz",
+      customerEmail: "ana@example.com",
+      contactNumber: "+63 917 555 0100",
+      deliveryAddress: "12 Mabini Street, Makati",
+      paymentMethod: "E-Wallet",
+      promoCode: "WELCOME10",
+      items: [{ productId: promoProduct.id, quantity: 1, seenPriceCentavos: promoProduct.priceCentavos }],
+    },
+  });
+  check(
+    "checkout rejects a fully redeemed code with 422",
+    exhaustedOrder.status === 422 && exhaustedOrder.body?.error?.code === "PROMO_INVALID",
+    exhaustedOrder.body,
+  );
+  const restorePatch = await call("PATCH", `/api/admin/promos/${welcomeAfter.id}`, {
+    cookie,
+    body: { maxRedemptions: null },
+  });
+  check(
+    "admin can restore an unlimited code without wiping unmentioned fields",
+    restorePatch.status === 200 &&
+      restorePatch.body?.promo?.maxRedemptions === null &&
+      restorePatch.body?.promo?.isPublic === true &&
+      restorePatch.body?.promo?.minSubtotalCentavos === 100000,
+    restorePatch.body,
+  );
+
   console.log("\nSecurity");
   const crossOrigin = await call("POST", "/api/admin/login", {
     body: { email: ADMIN_EMAIL, password: ADMIN_PASSWORD },
@@ -552,7 +834,7 @@ async function main(): Promise<void> {
   });
   check("a US number with too few digits is rejected with 400", shortUsPhone.status === 400, shortUsPhone.body);
 
-  const usCodOrder = await call("POST", "/api/store/orders", {
+  const usCodOrder = await createOrder({
     body: {
       customerName: "Dana Whitfield",
       customerEmail: usEmail,

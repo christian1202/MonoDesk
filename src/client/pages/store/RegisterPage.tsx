@@ -177,8 +177,11 @@ export function RegisterPage() {
         </form>
 
         <p className="text-xs leading-relaxed text-muted">
-          By creating an account you agree to the demo store terms. This is an assessment build, so no payment details
-          are ever collected.
+          By creating an account you agree to the{" "}
+          <Link to="/terms" className="underline underline-offset-4 hover:text-ink">
+            Terms & Conditions
+          </Link>
+          . This is an assessment build, so no payment details are ever collected.
         </p>
       </div>
     </AuthLayout>

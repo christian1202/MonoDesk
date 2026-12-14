@@ -2,6 +2,7 @@ import { z } from "zod";
 import { COUNTRIES, DEFAULT_COUNTRY } from "./countries";
 import { CART_MAX_DISTINCT_ITEMS, CART_MAX_QUANTITY_PER_LINE, ORDER_STATUSES, PAYMENT_METHODS } from "./order-rules";
 import { PASSWORD_RULES } from "./password";
+import { PROMO_CODE_PATTERN, PROMO_KINDS, PROMO_MAX_FIXED_CENTAVOS, PROMO_MAX_PERCENT } from "./promo";
 
 const trimmed = (min: number, max: number, message: string) =>
   z.string().trim().min(min, message).max(max, `Must be ${max} characters or fewer`);
@@ -21,7 +22,17 @@ export const cartSchema = z
   .min(1, "Your cart is empty")
   .max(CART_MAX_DISTINCT_ITEMS, `A cart can hold at most ${CART_MAX_DISTINCT_ITEMS} products`);
 
-export const cartPreviewSchema = z.object({ items: cartSchema });
+/** Raw typed promo code; normalised to upper-case by the service, never trusted as-is. */
+export const promoCodeInputSchema = z
+  .string()
+  .trim()
+  .max(24, "Promo code is too long")
+  .transform((value) => value.toUpperCase());
+
+export const cartPreviewSchema = z.object({
+  items: cartSchema,
+  promoCode: promoCodeInputSchema.optional(),
+});
 
 export const customerNameSchema = trimmed(1, 120, "Customer name is required");
 export const customerEmailSchema = z
@@ -59,8 +70,72 @@ export const checkoutSchema = z.object({
   deliveryAddress: deliveryAddressSchema,
   paymentMethod: z.enum(PAYMENT_METHODS, "Choose a valid payment method"),
   notes: orderNotesSchema,
+  /** Optional promo code; the Worker re-evaluates it and recomputes the discount. */
+  promoCode: promoCodeInputSchema.optional(),
   items: cartSchema,
 });
+
+export const reviewInputSchema = z.object({
+  authorName: trimmed(2, 80, "Tell us who you are (at least 2 characters)"),
+  rating: z
+    .number()
+    .int("Choose a star rating")
+    .min(1, "Choose between 1 and 5 stars")
+    .max(5, "Choose between 1 and 5 stars"),
+  title: trimmed(3, 100, "Add a short headline (at least 3 characters)"),
+  body: trimmed(10, 1500, "Tell us a little more (at least 10 characters)"),
+});
+
+const promoBaseObject = z.object({
+    code: z
+      .string()
+      .trim()
+      .transform((value) => value.toUpperCase())
+      .refine((value) => PROMO_CODE_PATTERN.test(value), "Use 3 to 24 letters, digits, dashes or underscores"),
+    description: trimmed(1, 120, "Description is required"),
+    kind: z.enum(PROMO_KINDS, "Choose percent or fixed"),
+    value: z.number().int("Discount must be a whole number").positive("Discount must be greater than zero"),
+    minSubtotalCentavos: z
+      .number()
+      .int("Minimum subtotal must be a whole number of centavos")
+      .min(0, "Minimum subtotal cannot be negative")
+      .max(100_000_000, "Minimum subtotal is too large"),
+    maxRedemptions: z
+      .number()
+      .int("Usage limit must be a whole number")
+      .positive("Usage limit must be greater than zero")
+      .max(1_000_000, "Usage limit is too large")
+      .nullable()
+      .optional(),
+    isActive: z.boolean(),
+    isPublic: z.boolean(),
+});
+
+// Creation applies the defaults; PATCH uses the base object so unmentioned fields are
+// never reset to a default (that once wiped minSubtotalCentavos and isPublic).
+const promoInputObject = z.object({
+  ...promoBaseObject.shape,
+  minSubtotalCentavos: promoBaseObject.shape.minSubtotalCentavos.default(0),
+  isActive: promoBaseObject.shape.isActive.default(true),
+  isPublic: promoBaseObject.shape.isPublic.default(false),
+});
+
+export const promoInputSchema = promoInputObject.superRefine((value, context) => {
+  if (value.kind === "percent" && value.value > PROMO_MAX_PERCENT) {
+    context.addIssue({
+      code: "custom",
+      path: ["value"],
+      message: `A percentage code can be at most ${PROMO_MAX_PERCENT}`,
+    });
+  }
+  if (value.kind === "fixed" && value.value > PROMO_MAX_FIXED_CENTAVOS) {
+    context.addIssue({ code: "custom", path: ["value"], message: "Fixed discount is too large" });
+  }
+});
+
+export const promoUpdateSchema = promoBaseObject
+  .partial()
+  .refine((value) => Object.keys(value).length > 0, "Provide at least one field to update");
 
 export const adminLoginSchema = z.object({
   email: z.string().trim().min(1, "Email is required").max(254).email("Enter a valid email address"),
@@ -181,3 +256,6 @@ export type ProductUpdateInput = z.infer<typeof productUpdateSchema>;
 export type CategoryInput = z.infer<typeof categoryInputSchema>;
 export type AdminLoginInput = z.infer<typeof adminLoginSchema>;
 export type OrderStatusInput = z.infer<typeof orderStatusSchema>;
+export type ReviewInput = z.infer<typeof reviewInputSchema>;
+export type PromoInput = z.infer<typeof promoInputSchema>;
+export type PromoUpdateInput = z.infer<typeof promoUpdateSchema>;

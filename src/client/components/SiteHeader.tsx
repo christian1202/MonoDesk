@@ -49,7 +49,7 @@ export function SiteHeader() {
       </a>
 
       <div className="bg-ink px-4 py-2 text-center text-[10px] uppercase tracking-[0.22em] text-paper/85">
-        Free Metro Manila delivery over PHP 2,000 · Ships in two working days
+        Free Metro Manila delivery over PHP 2,000 · We ship worldwide
       </div>
 
       <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between gap-4 px-4 sm:px-6">

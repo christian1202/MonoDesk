@@ -9,7 +9,8 @@ wrangler        4.173.1
 vite            7.3.8
 Local runtime   @cloudflare/vite-plugin (Workers runtime + static assets in one dev server)
 Dev server      npm run dev  ->  http://localhost:5173
-Database        local D1: 4 categories, 88 products, 264 gallery images, 1 demo customer
+Database        local D1: 4 categories, 88 products, 264 gallery images, 3 promo codes,
+                132 fictional demo reviews, 1 demo customer
 Date            14 December 2026
 
 1. Type checking
@@ -24,183 +25,190 @@ routes, services, Drizzle schema and the shared kernel. Both are strict.
 2. Production build
 -------------------
 $ npm run build
-✓ built in 867ms
+exit code 0
 
-dist/monodesk/index.js                       465.13 kB  (Worker bundle, 465,129 bytes)
-dist/client/assets/index-*.js               365.20 kB  (gzip 110.19 kB)
-dist/client/assets/index-*.css               48.25 kB  (gzip   8.88 kB)
-dist/client/assets/Admin*Page-*.js   2.69 - 11.62 kB     (one lazy chunk per admin page)
+dist/monodesk/index.js                       485.13 kB  (Worker bundle, 485,559 bytes)
+dist/client/assets/index-VADf9Qow.js         386.23 kB  (gzip 116.49 kB)
+dist/client/assets/index-KX_86szq.css         50.00 kB  (gzip   9.13 kB)
+dist/client/assets/Admin*Page-*.js    2.69 - 11.62 kB     (one lazy chunk per admin page)
 
-The separate admin chunks confirm React.lazy() code splitting: the storefront never
-downloads the console.
+AdminReviewsPage (2.94 kB) and AdminPromosPage (11.21 kB) are lazy chunks, so the
+storefront never downloads the console.
 
 3. API acceptance suite
 -----------------------
 $ npm run test:api          (full output: docs/evidence/api-test-log.txt)
+141 passed, 0 failed
 
-107 passed, 0 failed
-
-Coverage: catalogue search/filter/sort over 88 products, inactive and zero-stock
-visibility, money math in integer centavos (2 x PHP 120.00 + 1 x PHP 85.50 = PHP
-325.50), cart merge and preview guards, checkout validation, stock deduction,
-cart-changed 409 details, product galleries (1-6 images, cover first, alt text
-preserved on edit), the password policy and confirmation rules, international
-customers (US and GB registration stored as E.164, a too-short number rejected,
-cash on delivery refused outside the Philippines with 422
-PAYMENT_METHOD_UNAVAILABLE, the same order accepted as a bank transfer and stored
-with deliveryCountry "US"), admin session cookie attributes, all six overview KPIs,
-status machine transitions and one-time restock on cancellation, product/category
-CRUD guards, snapshot immutability, customer aggregation, order tracking, CSRF
-origin guard, security headers, rate limiting.
+New coverage this round:
+  - every storefront listing carries ratingAverage, reviewCount and soldCount;
+  - guest review publishing (201) moves the summary count, average and five-star
+    distribution; invalid input 400, unknown product 404, admin list + delete;
+  - public promo list omits the private code; preview evaluates percent, fixed,
+    minimum-subtotal, unknown, inactive and exhausted codes with exact messages;
+  - an order with WELCOME10 stores subtotal 475000, discount 47500, total 427500
+    and promoCode WELCOME10, exposes the same in the admin order detail, increments
+    redemption_count and the product's soldCount;
+  - admin promo CRUD guards duplicate code 409, invalid code 400, inactive preview
+    "This code is not active.", exhausted preview "This code has been fully
+    redeemed." and checkout 422 PROMO_INVALID once fully redeemed;
+  - restoring an unlimited code via PATCH leaves untouched fields intact
+    (regression test for the promoUpdateSchema defaults defect below);
+  - international checks re-run alongside: US/GB E.164 registration, US cash on
+    delivery 422 PAYMENT_METHOD_UNAVAILABLE, US Bank Transfer order 201.
 
 4. UI sweep (Playwright, real Chromium)
 ---------------------------------------
-$ npm run test:ui           (raw report: docs/evidence/ui-report.json)
+$ npm run test:ui           (report: docs/evidence/ui-report.json)
+156 audited pages at seven viewports: 360x780, 390x844, 430x932, 768x1024,
+834x1112, 1024x768, 1280x900.
+71 screenshot files at 390, 768 and 1280 px.
+console errors  0
+page errors     0
+horizontal overflow  none on any page
+clipped controls    0
+fields under 16 px on phones  0
+tap targets under 44 px on phones  0
+violations      none
 
-Viewports          360x780, 390x844, 430x932, 768x1024, 834x1112, 1024x768, 1280x900
-Pages audited      135 captures across every storefront, account and admin route
-Screenshots        62 (stored in docs/evidence/screenshots as 390-*, 768-*, 1280-*.png)
-Console errors     0
-Uncaught errors    0
-Layout issues      0
-Horizontal scroll  none on any of the 135 captures (scrollWidth - clientWidth = -15 px,
-                    which is the scrollbar gutter) - including /checkout at 360 px
-Fields < 16 px     0 on phones (below that, iOS Safari zooms the page on focus)
-Targets < 44 px    0 on phones
-h1 per page        one on every route
-
-The sweep also performs a real guest purchase (product -> cart -> checkout ->
-confirmation) and an international purchase, signs in as the seeded customer to
-verify checkout pre-fill from the saved profile, tracks the guest order on
-/track-order and signs in to the console.
-
+Routes added this round: /terms, /admin/promos, /admin/reviews (all at seven widths).
 Behavioural checks inside the sweep, all passing:
-  - /register with a mismatched confirmation shows "Passwords do not match."
-  - the strength meter moves through Weak -> Very strong as the password improves
-  - registering as US stores +14155550132 and deliveryCountry "US"
-  - registering as GB from "07700 900123" stores +447700900123 and "GB"
-  - a US checkout offers exactly ["Bank Transfer"] and the order is accepted
+  - /register with a mismatched confirmation shows "Passwords do not match."; the
+    meter reads Weak for "desk" and Very strong for "DeskIntl2026!";
+  - US registration stores +14155550132 and deliveryCountry US; GB registration
+    stores +447700900123 and GB; placeholders 415 555 0132 and 7400 123456;
+  - a US checkout offers exactly ["Bank Transfer"] and places an order;
+  - checkout with "nope1" shows "That code is not recognised. Check the spelling
+    and try again." with the total intact; WELCOME10 on the PHP 4,750.00 lamp
+    shows "- PHP 475.00" and total "PHP 4,275.00";
+  - the review form publishes a 5-star review on /products/brass-task-lamp, the
+    review is read back from the API, then removed through the admin API.
 
-5. Deploy packaging
+Auth panel height (measured in Playwright after the layout change):
+  /login    brand aside top 176, bottom 644.5, height 468.5  = form card height
+  /register brand aside top 176, bottom 936,   height 760    = form card height
+
+5. Load test (local Worker)
+---------------------------
+$ npm run test:load         (full output: docs/evidence/load-test-log.txt)
+RESULT: PASSED - concurrent reads healthy, no oversell
+
+Read burst: 1,000 requests over six public URLs, 1,000-way concurrency.
+  duration 1,753 ms = 570 requests/second
+  status   {"200": 1000}
+  latency  p50 1,296 ms, p95 1,650 ms, p99 1,667 ms, max 1,670 ms, mean 1,257 ms
+  cache    994 HIT / 6 MISS
+  errors   0
+
+Oversell race: a product with stock 3, 10 simultaneous checkouts (1 unit each).
+  outcomes {"201:ok": 3, "409:INSUFFICIENT_STOCK": 7}
+  after the race: stock 0, units_sold 3
+  after cancelling the 3 winning orders: stock 3, units_sold 0
+
+6. Deploy packaging
 -------------------
-$ wrangler deploy --dry-run
-Total Upload: 454.23 KiB / gzip: 96.48 KiB
-Read 282 files from the assets directory dist/client
-Bindings: DB (D1), LOGIN_RATE_LIMITER (5/60s), ORDER_RATE_LIMITER (10/60s),
-          AUTH_RATE_LIMITER (20/60s)
---dry-run: exiting now.
+$ npx wrangler deploy --dry-run
+Read 284 files from the assets directory dist/client
+Total Upload: 474.18 KiB / gzip: 100.56 KiB
+Bindings: DB, LOGIN_RATE_LIMITER (5/60), ORDER_RATE_LIMITER (10/60),
+          AUTH_RATE_LIMITER (20/60)
 
-The bundle, all 264 catalogue images, the D1 binding and the rate-limit bindings all
-resolve. The real deployment that followed this check is in section 8.
-
-6. Catalogue artwork
+7. Catalogue artwork
 --------------------
-$ python3 scripts/render-products.py
-264 WebP images written to public/images/products: 88 products x 3 views
-(hero, detail crop, in-use scene), 1200x900, 7-46 KB each, 3.8 MB total.
-
-The renders come from the same geometry as the product copy, so each image matches
-its title and description by construction. Regenerating is deterministic: the
-renderer is a pure function of scripts/catalog-data.ts and the draw functions.
-
-7. Demo video
--------------
-$ npm run evidence:video    # two Playwright screen recordings
-$ npm run evidence:mp4      # ffmpeg assembly
-
-docs/evidence/video/monodesk-demo.mp4
-monodesk-demo.mp4: 233.3 s (3 min 53 s), 5.6 MB (5,863,981 bytes), H.264 1280x800,
-201 kb/s - desktop pass 160.5 s at 1280 px + mobile pass 72.8 s at 390 px, assembled
-by scripts/assemble-video.mjs. Chapters cover the 88-product catalogue, the
-three-view gallery, cart, sign-in, the international checkout (cash on delivery
-withdrawn once the delivery country leaves the Philippines), the admin console, an
-order lifecycle and the responsive pass at phone and tablet widths.
+public/images/products holds 264 WebP files: 88 products x 3 views, 1200x900,
+3.8 MB total, 7-46 KB each, all generated deterministically by
+python3 scripts/render-products.py.
 
 8. Live deployment
 ------------------
-$ npx wrangler d1 create monodesk-db
-  Created DB 'monodesk-db' in region APAC, database_id 4d727b2e-80cd-4251-8d10-9b39d66c9884
-$ npm run db:migrate:remote
-  0001_init.sql, 0002_accounts.sql, 0003_product_images.sql, 0004_international.sql  all applied
-$ npm run db:seed:remote
-  Seed complete (4 categories, 88 products, 264 product_images, demo accounts and settings)
-$ wrangler secret put ADMIN_EMAIL / ADMIN_PASSWORD_HASH / SESSION_SECRET
-  3 secret_text bindings uploaded (values piped unquoted through printf '%s')
+Remote database: wrangler d1 migrations apply monodesk-db --remote --force
+                 applied 0005_reviews_promos.sql
+                 npm run db:seed:remote -> "Seed complete."
 $ npm run deploy
-  Uploaded monodesk, Total Upload 454.23 KiB / gzip 96.48 KiB
-  https://monodesk.flowcheck.workers.dev
-  Current Version ID: 6ccfb2ef-3380-4303-ab76-8f9b035463bc
+Current Version ID bf940c83-a876-4720-98f1-604d75e35981
+Live origin: https://monodesk.flowcheck.workers.dev
 
 Post-deploy checks against the live origin:
+  GET  /                                          200 text/html, CSP, X-Frame-Options DENY
+  GET  /api/health                                200 {"ok":true,"service":"monodesk"}
+  GET  /api/store/products                        200, total 87 (88 minus inactive tray);
+                                                  every row has ratingAverage, reviewCount, soldCount
+  GET  /api/store/products?q=pen&sort=price_asc    200, 26 results, cheapest first, total 87
+  GET  /api/store/products/brass-task-lamp        200, 3 images, 3 related, reviews summary
+  GET  /images/products/brass-task-lamp-2.webp    200 image/webp
+  GET  /api/store/promos                          200 [STUDY15, WELCOME10];
+                                                  WELCOME10 percent 10, minSubtotalCentavos 100000
+  POST /api/store/cart/preview (WELCOME10)        200 subtotal 475000, discount 47500, total 427500
+  POST /api/store/cart/preview (nope1)            200 promoError "That code is not recognised.
+                                                  Check the spelling and try again.", total 475000
+  POST /api/store/products/brass-task-lamp/reviews 201 review id 133, summary count 1, average 5
+  GET  /api/admin/reviews                         200 total 133 and contains the probe review
+  DELETE /api/admin/reviews/133                   200
+  POST /api/admin/login                           200, HttpOnly + Secure + Path=/api/admin cookie
+  GET  /api/admin/overview                        200 {"overview":{"totalProducts":88,...}}
+  POST /api/store/orders (WELCOME10, E-Wallet)    201 ORD-20261214-EH5U, id 6,
+                                                  subtotal 475000, discount 47500, total 427500
+  GET  /api/admin/orders/6                        200 same subtotal/discount/promoCode WELCOME10
+  PATCH /api/admin/orders/6/status -> Cancelled   200, status Cancelled
+  POST /api/store/orders (US + Cash on Delivery)  422 PAYMENT_METHOD_UNAVAILABLE
+                                                  "Cash on delivery and e-wallets are only available
+                                                  inside the Philippines."
+  GET  /api/nope                                  404 NOT_FOUND
 
-  GET  /                                         200 text/html
-      CSP default-src 'self'; img-src 'self' https:; style-src 'self' 'unsafe-inline';
-      script-src 'self'; object-src 'none'; frame-ancestors 'none'
-      X-Content-Type-Options nosniff, X-Frame-Options DENY,
-      Referrer-Policy strict-origin-when-cross-origin, HSTS max-age=31536000
-  GET  /api/health                               200 {"ok":true,"service":"monodesk"}
-  GET  /api/store/categories                     200, 4 categories
-  GET  /api/store/products                       200, total 87 active of 88 seeded
-  GET  /api/store/products?q=pen&sort=price_asc  200, total 26, first hit 12000
-  GET  /api/store/products/brass-task-lamp       200, images 3, related 3
-  GET  /images/products/brass-task-lamp-2.webp   200 image/webp
-  POST /api/admin/login (correct password)       200, HttpOnly=true Secure=true Path=/api/admin
-  GET  /api/admin/me                             200 {"admin":{"email":"admin@monodesk.demo"}}
-  GET  /api/admin/overview                       200 totalProducts 88
-  POST /api/auth/login (demo customer)           200, QA Customer
-  POST /api/store/orders, US + Cash on Delivery  422 PAYMENT_METHOD_UNAVAILABLE
-  POST /api/store/orders, US + Bank Transfer     201 ORD-20261214-W2MY, deliveryCountry "US"
-  PATCH /api/admin/orders/:id/status Cancelled   200, stock restored
-  POST /api/store/orders (cross-origin Origin)   403 CROSS_ORIGIN_BLOCKED
-  GET  /api/nope                                 404 NOT_FOUND
+Live UI captures (Playwright, 390 / 768 / 1280 px; 19 fresh files in docs/evidence/live/):
+  home, products, product page with seeded reviews, register, terms, login,
+  checkout with WELCOME10 applied, admin promos, admin reviews.
+  page errors 0, console errors 0, horizontal overflow none
+  (scrollWidth - clientWidth = -15, the scrollbar width only).
 
-UI checks against the live origin (Playwright, 390 px viewport):
-  /register with a mismatched confirmation   shows "Passwords do not match."
-  password "desk" -> "DeskCheck2026!"        strength meter goes Weak -> Very strong,
-                                             all five rules tick from unchecked to checked
-  country of calling code US / GB            placeholder becomes "415 555 0132" / "7400 123456"
-  /checkout with delivery country US         payment methods offered: ["Bank Transfer"] only
-  /login computed styles                     input radius 10 px, button radius 10 px,
-                                             card radius 20 px, control border rgb(205,198,182)
+Live-origin read burst:
+  1,000 requests at 250-way concurrency, six public URLs:
+    2,001 ms = 500 requests/second, 1,000 x 200, 0 errors,
+    p50 134 ms, p95 903 ms, p99 1,410 ms,
+    x-cache 851 HIT / 149 MISS across isolates.
+  1,000 simultaneous sockets from one laptop (recorded honestly, two attempts):
+    run 1: 876 x 200, 124 client-side ETIMEDOUT, 3,024 ms, p50 1,301 ms,
+           p95 2,059 ms, p99 2,162 ms, 708 HIT / 168 MISS
+    run 2: 745 x 200, 255 client-side ETIMEDOUT, 3,167 ms, 591 HIT / 154 MISS
+    The local 1,000-concurrency run above had 0 errors; the laptop's 1,000-socket
+    burst is the limiting connection pattern here, so no 1,000-socket pass is claimed.
 
-The probe orders were then deleted and the remote catalogue reseeded, so the live
-store starts from the seeded state with zero orders, and the seeding was re-checked
-after the redeploy (remote: 88 products, 264 images, 0 orders). Captures of the
-running site live in docs/evidence/live/: 1280-home, 1280-products,
-1280-product-gallery, 1280-checkout, 390-home, 390-products, 768-products and
-390-checkout, all with 0 console errors and no horizontal overflow
-(390-checkout and 1280-checkout were captured after the radius and grid fixes).
+Cleanup after the live checks: the probe order was deleted, the probe review
+deleted, WELCOME10 redemption_count reset to 0. Remote counts at the end:
+  products 88, product_images 264, reviews 132, promo_codes 3, orders 0, users 1.
 
-9. Defects found and fixed during this round
---------------------------------------------
-  - PBKDF2 iterations. Cloudflare's Web Crypto rejects more than 100,000, so the
-    earlier move to 150,000 made every password check fail in production with
-    "Pbkdf2 failed: iteration counts above 100000 are not supported (requested
-    150000)" and the live admin login returned 500. The Worker now pins 100,000,
-    which is both the brief's floor and the runtime's ceiling; hashes carry the
-    count, so the value can be raised later without invalidating stored hashes.
-  - The seeded demo customer kept its old hash because the seed inserted with
-    ON CONFLICT DO NOTHING, so the UI sweep could not sign in after the password
-    policy changed. The seed now updates the demo customer on re-run.
-  - The products page intro still said "Twenty-seven pieces" after the catalogue
-    grew; it now reads "Eighty-eight pieces" and the live page was re-checked.
-  - Static assets bypass the Worker, so HTML and images had no CSP or
-    X-Frame-Options; public/_headers sets the same header set for the assets layer
-    (verified above).
-  - The first secret upload piped .dev.vars values including their surrounding
-    quotes, so the admin login returned 401 on the live origin; secrets are now
-    piped unquoted through printf '%s'.
-  - The fused phone control overflowed its card on a 390 px screen: two flex
-    children carried w-full controls, and the dial select kept its intrinsic width
-    (min-width: auto) so it pushed past the border. PhoneField now owns one border
-    and one focus ring, and both segments are min-w-0.
-  - /checkout scrolled sideways by 22 px at 360 px. Two causes: a <fieldset> keeps
-    the UA's min-inline-size: min-content, and 21 grids only declared columns at a
-    breakpoint, so their implicit column stayed auto and could not shrink below the
-    longest unbreakable child. index.css now zeroes fieldset min-inline-size and
-    every such grid declares grid-cols-1 for the single-column case.
-  - The order summary rendered a second "Place order" on phones, on top of the
-    sticky bar: the button carries inline-flex, so a caller's hidden utility lost
-    the cascade. The summary button now sits in a hidden lg:block wrapper.
-  - The checkout phone error appeared before anyone had touched the field. It is
-    now held back until the field is blurred or the form is submitted.
+9. Demo video
+-------------
+docs/evidence/video/monodesk-demo.mp4
+3 min 53 s (233.3 s), 5.6 MB, H.264 1280x800, 201 kb/s
+desktop pass 160.5 s at 1280 px + mobile pass 72.8 s at 390 px.
+The cut predates the reviews, promo-code and Terms changes; those are proven by
+ui-report.json, screenshots/ and api-test-log.txt.
+
+10. Defects found and fixed during this round
+---------------------------------------------
+  - Promo PATCH wiped untouched fields. promoUpdateSchema was
+    promoInputObject.partial(), and the creation schema's .default(0)/.default(true)/
+    .default(false) re-applied on PATCH, resetting minSubtotalCentavos and isPublic
+    when only maxRedemptions was sent. Fixed by deriving the update schema from a
+    no-defaults base object; the API suite now asserts an unlimited-restore PATCH
+    keeps isPublic true and minSubtotalCentavos 100000.
+  - The dark auth aside on /login and /register was shorter than the white card.
+    AuthLayout now stretches both columns (items-stretch), the card owns h-full and
+    the "Already have an account?" footer sits outside the grid. Playwright measured
+    identical heights (468.5 px on /login, 760 px on /register at 1280 px).
+  - The load-test harness could not delete its race product: orders reference it
+    with ON DELETE RESTRICT, so DELETE returned 409. The harness now hides and
+    reuses the product, and cancels the winning orders so stock and sold count
+    return to their starting values.
+
+11. Earlier fixed defects still covered by the regression checks
+---------------------------------------------------------------
+  - PBKDF2 capped at 100,000 iterations: Cloudflare Web Crypto rejects higher
+    counts, which had made the live admin login return 500.
+  - Static assets needed their own CSP/X-Frame-Options in public/_headers.
+  - Secrets are piped unquoted via printf '%s'.
+  - The fused phone control and 21 single-column grids no longer overflow narrow
+    screens; fieldset min-inline-size is 0.
+  - The duplicate "Place order" on phones and the premature phone error are gone.
+  - The demo customer seed upserts its password hash after policy changes.

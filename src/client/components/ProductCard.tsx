@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import type { StoreProduct } from "../../shared/dto";
 import { formatCentavos } from "../lib/format";
+import { StarRating } from "./StarRating";
 import { Button } from "./ui";
 
 interface ProductCardProps {
@@ -39,6 +40,14 @@ export function ProductCard({ product, onAdd, eager = false }: ProductCardProps)
           </Link>
         </h3>
         <p className="line-clamp-2 text-sm leading-relaxed text-muted">{product.description}</p>
+        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted">
+          {product.reviewCount > 0 ? (
+            <StarRating value={product.ratingAverage} count={product.reviewCount} />
+          ) : (
+            <span>No reviews yet</span>
+          )}
+          {product.soldCount > 0 ? <span>· {product.soldCount} sold</span> : null}
+        </div>
 
         <div className="mt-2 flex items-end justify-between gap-3 border-t border-line pt-3">
           <div>

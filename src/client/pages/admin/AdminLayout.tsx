@@ -9,6 +9,8 @@ const NAV = [
   { to: "categories", label: "Categories" },
   { to: "orders", label: "Orders" },
   { to: "customers", label: "Customers" },
+  { to: "promos", label: "Promo codes" },
+  { to: "reviews", label: "Reviews" },
 ];
 
 export default function AdminLayout() {

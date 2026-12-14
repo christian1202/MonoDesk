@@ -30,6 +30,10 @@ export const products = sqliteTable(
     priceCentavos: integer("price_centavos").notNull(),
     stock: integer("stock").notNull(),
     isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
+    // Denormalised sales counter: incremented in the same checkout batch as the stock
+    // decrement (and decremented by the cancellation trigger), so listings never need
+    // to aggregate the order tables.
+    unitsSold: integer("units_sold").notNull().default(0),
     createdAt: text("created_at").notNull(),
     updatedAt: text("updated_at").notNull(),
   },
@@ -111,6 +115,9 @@ export const orders = sqliteTable(
     paymentMethod: text("payment_method").notNull(),
     notes: text("notes"),
     status: text("status").notNull().default("Pending"),
+    subtotalCentavos: integer("subtotal_centavos").notNull().default(0),
+    discountCentavos: integer("discount_centavos").notNull().default(0),
+    promoCode: text("promo_code"),
     totalCentavos: integer("total_centavos").notNull(),
     createdAt: text("created_at").notNull(),
     updatedAt: text("updated_at").notNull(),
@@ -142,7 +149,45 @@ export const orderItems = sqliteTable(
   (table) => [index("idx_order_items_order").on(table.orderId), index("idx_order_items_product").on(table.productId)],
 );
 
+export const reviews = sqliteTable(
+  "reviews",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    productId: integer("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    userId: integer("user_id").references(() => users.id, { onDelete: "set null" }),
+    authorName: text("author_name").notNull(),
+    rating: integer("rating").notNull(),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    createdAt: text("created_at").notNull(),
+  },
+  (table) => [index("idx_reviews_product").on(table.productId, table.createdAt)],
+);
+
+export const promoCodes = sqliteTable(
+  "promo_codes",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    code: text("code").notNull().unique(),
+    description: text("description").notNull(),
+    kind: text("kind").notNull(),
+    value: integer("value").notNull(),
+    minSubtotalCentavos: integer("min_subtotal_centavos").notNull().default(0),
+    maxRedemptions: integer("max_redemptions"),
+    redemptionCount: integer("redemption_count").notNull().default(0),
+    isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
+    isPublic: integer("is_public", { mode: "boolean" }).notNull().default(false),
+    createdAt: text("created_at").notNull(),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (table) => [index("idx_promo_codes_active").on(table.isActive, table.isPublic)],
+);
+
 export type CategoryRow = typeof categories.$inferSelect;
+export type ReviewRow = typeof reviews.$inferSelect;
+export type PromoCodeRow = typeof promoCodes.$inferSelect;
 export type ProductRow = typeof products.$inferSelect;
 export type ProductImageRow = typeof productImages.$inferSelect;
 export type OrderRow = typeof orders.$inferSelect;

@@ -1,12 +1,25 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
-import type { StoreProduct, StoreProductDetail, StoreProductImage } from "../../../shared/dto";
+import type { ProductReview, ProductReviews, StoreProduct, StoreProductDetail, StoreProductImage } from "../../../shared/dto";
 import { ProductCard } from "../../components/ProductCard";
 import { QuantityStepper } from "../../components/QuantityStepper";
-import { Alert, Button, EmptyState, ErrorNotice, Eyebrow, Skeleton } from "../../components/ui";
-import { api, ApiError } from "../../lib/api";
+import { StarRating } from "../../components/StarRating";
+import {
+  Alert,
+  Button,
+  EmptyState,
+  ErrorNotice,
+  Eyebrow,
+  Field,
+  Skeleton,
+  cx,
+  inputClass,
+  textareaClass,
+} from "../../components/ui";
+import { api, ApiError, fieldErrors } from "../../lib/api";
+import { useAuth } from "../../lib/auth";
 import { useCart } from "../../lib/cart";
-import { formatCentavos } from "../../lib/format";
+import { formatCentavos, formatDate, pluralise } from "../../lib/format";
 
 export function ProductPage() {
   const { slug = "" } = useParams();
@@ -22,6 +35,17 @@ export function ProductPage() {
   const [added, setAdded] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [activeImage, setActiveImage] = useState(0);
+  const { user } = useAuth();
+  const [reviewForm, setReviewForm] = useState({ authorName: "", rating: 5, title: "", body: "" });
+  const [reviewing, setReviewing] = useState(false);
+  const [reviewError, setReviewError] = useState<unknown>(null);
+  const [reviewSuccess, setReviewSuccess] = useState(false);
+
+  useEffect(() => {
+    if (user?.name) {
+      setReviewForm((current) => (current.authorName ? current : { ...current, authorName: user.name }));
+    }
+  }, [user]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -31,6 +55,8 @@ export function ProductPage() {
     setQuantity(1);
     setAdded(false);
     setActiveImage(0);
+    setReviewError(null);
+    setReviewSuccess(false);
     api<{
       product: StoreProductDetail;
       images: StoreProductImage[];
@@ -51,6 +77,49 @@ export function ProductPage() {
       });
     return () => controller.abort();
   }, [slug, attempt]);
+
+  async function submitReview(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (reviewing || !data) {
+      return;
+    }
+    setReviewing(true);
+    setReviewError(null);
+    setReviewSuccess(false);
+    try {
+      const body = await api<{ review: ProductReview; reviews: ProductReviews }>(
+        "/api/store/products/" + encodeURIComponent(slug) + "/reviews",
+        {
+          method: "POST",
+          body: {
+            authorName: reviewForm.authorName,
+            rating: reviewForm.rating,
+            title: reviewForm.title,
+            body: reviewForm.body,
+          },
+        },
+      );
+      setData((current) =>
+        current
+          ? {
+              ...current,
+              product: {
+                ...current.product,
+                reviews: body.reviews,
+                ratingAverage: body.reviews.summary.average,
+                reviewCount: body.reviews.summary.count,
+              },
+            }
+          : current,
+      );
+      setReviewForm((current) => ({ ...current, rating: 5, title: "", body: "" }));
+      setReviewSuccess(true);
+    } catch (reason: unknown) {
+      setReviewError(reason);
+    } finally {
+      setReviewing(false);
+    }
+  }
 
   const addToCart = useCallback(() => {
     if (!data) {
@@ -121,6 +190,9 @@ export function ProductPage() {
   const activeIndex = Math.min(activeImage, gallery.length - 1);
   const active = gallery[activeIndex] ?? { url: item.imageUrl, alt: item.name };
   const maxQuantity = Math.min(99, Math.max(1, item.stock));
+  const reviews = item.reviews;
+  const reviewFieldErrors = fieldErrors(reviewError);
+  const distributionMax = Math.max(1, ...reviews.summary.distribution);
 
   return (
     <div className="mx-auto max-w-[1200px] px-4 py-8 sm:px-6">
@@ -195,7 +267,7 @@ export function ProductPage() {
           ) : null}
 
           <p className="mt-3 flex items-center justify-between gap-4 text-xs text-muted">
-            <span>Studio photograph. Colour varies slightly with the grain of the material.</span>
+            <span>Product render from our studio artwork. Colour varies slightly with the material.</span>
             {gallery.length > 1 ? (
               <span className="shrink-0 tabular-nums">
                 {activeIndex + 1} / {gallery.length}
@@ -209,6 +281,17 @@ export function ProductPage() {
             <Eyebrow>{item.categoryName}</Eyebrow>
             <h1 className="text-3xl leading-tight sm:text-4xl">{item.name}</h1>
             <p className="text-xl tabular-nums">{formatCentavos(item.priceCentavos)}</p>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+              <a href="#reviews" className="inline-flex items-center gap-1.5 hover:text-ink">
+                {item.reviewCount > 0 ? (
+                  <StarRating value={item.ratingAverage} count={item.reviewCount} />
+                ) : (
+                  <span className="underline underline-offset-4">No reviews yet</span>
+                )}
+              </a>
+              <span aria-hidden="true">·</span>
+              <span>{item.soldCount > 0 ? item.soldCount + " sold" : "New arrival"}</span>
+            </div>
             <p className="text-xs uppercase tracking-[0.16em] text-muted">
               {item.inStock
                 ? item.stock <= 5
@@ -245,11 +328,15 @@ export function ProductPage() {
           <dl className="grid grid-cols-1 gap-3 border-t border-line pt-5 text-sm sm:grid-cols-2">
             <div>
               <dt className="text-[11px] uppercase tracking-[0.16em] text-muted">Delivery</dt>
-              <dd className="mt-1 text-ink-soft">Metro Manila in 2 days, provincial in 3 to 5.</dd>
+              <dd className="mt-1 text-ink-soft">
+                Philippines in 2–5 days · Worldwide in 5–10 days. We ship to 61 countries.
+              </dd>
             </div>
             <div>
               <dt className="text-[11px] uppercase tracking-[0.16em] text-muted">Payment</dt>
-              <dd className="mt-1 text-ink-soft">Cash on delivery, e-wallet, or bank transfer.</dd>
+              <dd className="mt-1 text-ink-soft">
+                Cash on delivery or e-wallet in the Philippines; bank transfer for international orders.
+              </dd>
             </div>
             <div>
               <dt className="text-[11px] uppercase tracking-[0.16em] text-muted">Returns</dt>
@@ -262,6 +349,168 @@ export function ProductPage() {
           </dl>
         </div>
       </div>
+
+      <section id="reviews" className="mt-20 border-t border-line pt-10">
+        <div className="grid grid-cols-1 gap-10 lg:grid-cols-[0.85fr_1.15fr] lg:gap-14">
+          <div>
+            <Eyebrow>Reviews</Eyebrow>
+            <h2 className="mt-2 text-2xl sm:text-3xl">What owners say</h2>
+
+            <div className="mt-5 flex items-end gap-4">
+              <p className="font-display text-5xl leading-none tabular-nums">
+                {reviews.summary.count > 0 ? reviews.summary.average.toFixed(1) : "—"}
+              </p>
+              <div className="pb-1">
+                <StarRating value={reviews.summary.average} count={reviews.summary.count} size="md" />
+                <p className="mt-1 text-xs text-muted">{pluralise(reviews.summary.count, "review")}</p>
+              </div>
+            </div>
+
+            <dl className="mt-6 space-y-2">
+              {[5, 4, 3, 2, 1].map((star) => {
+                const amount = reviews.summary.distribution[star - 1] ?? 0;
+                return (
+                  <div key={star} className="flex items-center gap-3 text-xs text-muted">
+                    <dt className="w-14 shrink-0 tabular-nums">{star} star</dt>
+                    <dd className="flex flex-1 items-center gap-3">
+                      <span className="h-1.5 flex-1 overflow-hidden rounded-pill bg-paper-deep" aria-hidden="true">
+                        <span
+                          className="block h-full rounded-pill bg-accent"
+                          style={{ width: Math.round((amount / distributionMax) * 100) + "%" }}
+                        />
+                      </span>
+                      <span className="w-8 text-right tabular-nums">{amount}</span>
+                    </dd>
+                  </div>
+                );
+              })}
+            </dl>
+
+            <p className="mt-4 text-xs leading-relaxed text-muted">
+              Seeded reviews on this demo store are fictional examples. Reviews written here are published right
+              away and can be removed by the store team.
+            </p>
+
+            <form onSubmit={submitReview} className="mt-6 space-y-4 border-t border-line pt-6" noValidate>
+              <h3 className="text-lg">Write a review</h3>
+              {reviewError ? <ErrorNotice error={reviewError} /> : null}
+              {reviewSuccess ? (
+                <Alert tone="success">Thank you. Your review is now on the page.</Alert>
+              ) : null}
+
+              <fieldset>
+                <legend className="mb-2 flex items-center gap-1 text-[13px] font-medium text-ink-soft">
+                  Your rating
+                  <span className="text-accent">*</span>
+                </legend>
+                <div className="flex flex-wrap gap-1.5">
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <label key={star} className="cursor-pointer">
+                      <input
+                        type="radio"
+                        name="reviewRating"
+                        value={star}
+                        checked={reviewForm.rating === star}
+                        onChange={() => setReviewForm((current) => ({ ...current, rating: star }))}
+                        aria-label={star + (star === 1 ? " star" : " stars")}
+                        className="peer sr-only"
+                      />
+                      <span
+                        aria-hidden="true"
+                        className={cx(
+                          "grid size-11 place-items-center rounded-control border text-lg transition-colors peer-focus-visible:ring-[3px] peer-focus-visible:ring-accent/25",
+                          reviewForm.rating === star
+                            ? "border-ink bg-ink text-paper"
+                            : "border-line-strong bg-surface text-muted hover:border-ink/40",
+                        )}
+                      >
+                        ★
+                      </span>
+                    </label>
+                  ))}
+                </div>
+                {reviewFieldErrors.rating ? (
+                  <p className="mt-1.5 text-xs text-[#7c3a34]" role="alert">
+                    {reviewFieldErrors.rating}
+                  </p>
+                ) : null}
+              </fieldset>
+
+              <Field label="Your name" htmlFor="reviewAuthor" required error={reviewFieldErrors.authorName}>
+                <input
+                  id="reviewAuthor"
+                  name="reviewAuthor"
+                  autoComplete="name"
+                  value={reviewForm.authorName}
+                  maxLength={80}
+                  onChange={(event) =>
+                    setReviewForm((current) => ({ ...current, authorName: event.target.value }))
+                  }
+                  className={inputClass}
+                  aria-invalid={Boolean(reviewFieldErrors.authorName)}
+                />
+              </Field>
+              <Field
+                label="Headline"
+                htmlFor="reviewTitle"
+                required
+                error={reviewFieldErrors.title}
+                hint="A few words that sum it up."
+              >
+                <input
+                  id="reviewTitle"
+                  name="reviewTitle"
+                  value={reviewForm.title}
+                  maxLength={100}
+                  onChange={(event) => setReviewForm((current) => ({ ...current, title: event.target.value }))}
+                  className={inputClass}
+                  aria-invalid={Boolean(reviewFieldErrors.title)}
+                />
+              </Field>
+              <Field label="Your review" htmlFor="reviewBody" required error={reviewFieldErrors.body}>
+                <textarea
+                  id="reviewBody"
+                  name="reviewBody"
+                  value={reviewForm.body}
+                  maxLength={1500}
+                  rows={4}
+                  onChange={(event) => setReviewForm((current) => ({ ...current, body: event.target.value }))}
+                  className={textareaClass}
+                  aria-invalid={Boolean(reviewFieldErrors.body)}
+                  placeholder="How does it feel in daily use? What surprised you?"
+                />
+              </Field>
+              <Button type="submit" loading={reviewing}>
+                Publish review
+              </Button>
+            </form>
+          </div>
+
+          <div>
+            {reviews.items.length === 0 ? (
+              <EmptyState
+                title="No reviews yet"
+                description="Be the first to tell other desk people what this piece is like in daily use."
+              />
+            ) : (
+              <ul className="divide-y divide-line border-y border-line">
+                {reviews.items.map((review) => (
+                  <li key={review.id} className="py-5">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <StarRating value={review.rating} size="sm" showValue={false} count={1} />
+                      <h3 className="text-base font-medium text-ink">{review.title}</h3>
+                    </div>
+                    <p className="mt-1 text-xs text-muted">
+                      {review.authorName} · {formatDate(review.createdAt)}
+                    </p>
+                    <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-ink-soft">{review.body}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      </section>
 
       {related.length > 0 ? (
         <section className="mt-20 border-t border-line pt-10">

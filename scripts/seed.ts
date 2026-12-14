@@ -14,6 +14,78 @@ function quote(value: string): string {
   return "'" + value.replace(/'/g, "''") + "'";
 }
 
+/** Demo promo codes. WELCOME10 and STUDY15 are shown publicly; DESK250 is emailed only. */
+const PROMOS = [
+  {
+    code: "WELCOME10",
+    description: "10% off your first desk order",
+    kind: "percent",
+    value: 10,
+    minSubtotalCentavos: 100_000,
+    maxRedemptions: null as number | null,
+    isPublic: true,
+  },
+  {
+    code: "DESK250",
+    description: "PHP 250 off an order over PHP 1,500",
+    kind: "fixed",
+    value: 25_000,
+    minSubtotalCentavos: 150_000,
+    maxRedemptions: 200 as number | null,
+    isPublic: false,
+  },
+  {
+    code: "STUDY15",
+    description: "15% off paper and writing orders over PHP 3,000",
+    kind: "percent",
+    value: 15,
+    minSubtotalCentavos: 300_000,
+    maxRedemptions: 100 as number | null,
+    isPublic: true,
+  },
+];
+
+/**
+ * Demo reviews are fictional sample content, disclosed as such in the README. Each
+ * product in the review sample gets three, inserted only when that reviewer has not
+ * already reviewed it, so re-seeding never duplicates them and never removes a real
+ * customer review.
+ */
+const DEMO_REVIEWERS = ["Mara S.", "Jonas R.", "Liza T.", "Paolo M.", "Ana K."];
+
+const REVIEW_LINES: Record<string, string[]> = {
+  "desk-accessories": [
+    "Sits flat, holds its shape and matches the photographs. It has earned a permanent spot on my desk.",
+    "Heavier than I expected in the best way, and the finish is even all the way round.",
+    "A small thing that makes the desk feel finished. Delivery was quick and the packaging was tidy.",
+  ],
+  "writing-tools": [
+    "Balanced in the hand and clearly made to be used every day, not just admired.",
+    "The materials feel honest and it writes exactly as the description promised.",
+    "Replaced a flimsier version I had for years. Worth the slightly higher price.",
+  ],
+  "paper-goods": [
+    "The stock is thicker than the usual and takes ink without feathering.",
+    "Better materials than I expected at this price, and it looks good on the shelf.",
+    "Exactly the size described. It has made my notes much easier to keep in order.",
+  ],
+  lighting: [
+    "Looks good even switched off, and the light is warm without being harsh.",
+    "The glow is soft enough for evening work and the build feels solid.",
+    "Changed the mood of the whole corner. Arrived well packed with no marks.",
+  ],
+};
+const REVIEW_TITLES = ["Exactly as described", "Quietly excellent", "A small upgrade I would repeat"];
+
+/** Deterministic baseline sales figure so the demo storefront has plausible numbers. */
+function soldBase(slug: string): number {
+  let hash = 7;
+  for (let i = 0; i < slug.length; i += 1) {
+    hash = (hash * 31 + slug.charCodeAt(i)) % 1009;
+  }
+  return 3 + (hash % 27);
+}
+
 function buildSql(): string {
   const statements: string[] = [];
 
@@ -30,7 +102,7 @@ function buildSql(): string {
     const productId = `(SELECT id FROM products WHERE slug = ${quote(product.slug)})`;
 
     statements.push(
-      `INSERT INTO products (category_id, name, slug, description, image_url, price_centavos, stock, is_active)
+      `INSERT INTO products (category_id, name, slug, description, image_url, price_centavos, stock, is_active, units_sold)
        VALUES (
          (SELECT id FROM categories WHERE slug = ${quote(product.category)}),
          ${quote(product.name)},
@@ -39,7 +111,8 @@ function buildSql(): string {
          ${quote(cover)},
          ${product.priceCentavos},
          ${product.stock},
-         ${product.isActive ? 1 : 0}
+         ${product.isActive ? 1 : 0},
+         ${soldBase(product.slug)}
        )
        ON CONFLICT (slug) DO UPDATE SET
          category_id = excluded.category_id,
@@ -49,6 +122,8 @@ function buildSql(): string {
          price_centavos = excluded.price_centavos,
          stock = excluded.stock,
          is_active = excluded.is_active,
+         -- Keep real sales; only a product that has never sold takes the demo baseline.
+         units_sold = CASE WHEN products.units_sold = 0 THEN excluded.units_sold ELSE products.units_sold END,
          updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now');`,
     );
 
@@ -60,6 +135,62 @@ function buildSql(): string {
          VALUES (${productId}, ${quote(view.url)}, ${quote(view.alt)}, ${index});`,
       );
     }
+  }
+
+  // Fictional sample reviews, spread across products so every category shows averages
+  // and a rating distribution. Insert-only per reviewer+product pair; admin deletions
+  // are not undone by a re-seed unless the reviewer row is missing again.
+  PRODUCTS.forEach((product, productIndex) => {
+    if (productIndex % 2 !== 0) {
+      return;
+    }
+    const lines = REVIEW_LINES[product.category] ?? ["Arrived well packed and looks even better in person."];
+    const productId = `(SELECT id FROM products WHERE slug = ${quote(product.slug)})`;
+    const plan = productIndex % 4 === 0 ? [5, 4, 5] : productIndex % 4 === 2 ? [5, 5, 4] : [4, 5, 4];
+    plan.forEach((rating, reviewIndex) => {
+      const reviewer = DEMO_REVIEWERS[(productIndex + reviewIndex) % DEMO_REVIEWERS.length]!;
+      const title = REVIEW_TITLES[(productIndex + reviewIndex) % REVIEW_TITLES.length]!;
+      const body = lines[(productIndex + reviewIndex) % lines.length]!;
+      const daysAgo = 2 + ((productIndex * 3 + reviewIndex * 7) % 60);
+      statements.push(
+        `INSERT INTO reviews (product_id, user_id, author_name, rating, title, body, created_at)
+         SELECT ${productId}, NULL, ${quote(reviewer)}, ${rating}, ${quote(title)}, ${quote(body)},
+                strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-${daysAgo} days')
+         WHERE NOT EXISTS (
+           SELECT 1 FROM reviews WHERE product_id = ${productId} AND author_name = ${quote(reviewer)}
+         );`,
+      );
+    });
+  });
+
+  // Promo codes: active from the moment the seed runs. Redemption counts are kept on
+  // conflict so re-seeding a used code never refunds its redemptions.
+  for (const promo of PROMOS) {
+    statements.push(
+      `INSERT INTO promo_codes (code, description, kind, value, min_subtotal_centavos, max_redemptions, redemption_count, is_active, is_public, created_at, updated_at)
+       VALUES (
+         ${quote(promo.code)},
+         ${quote(promo.description)},
+         ${quote(promo.kind)},
+         ${promo.value},
+         ${promo.minSubtotalCentavos},
+         ${promo.maxRedemptions === null ? "NULL" : promo.maxRedemptions},
+         0,
+         1,
+         ${promo.isPublic ? 1 : 0},
+         strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
+         strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+       )
+       ON CONFLICT (code) DO UPDATE SET
+         description = excluded.description,
+         kind = excluded.kind,
+         value = excluded.value,
+         min_subtotal_centavos = excluded.min_subtotal_centavos,
+         max_redemptions = excluded.max_redemptions,
+         is_active = excluded.is_active,
+         is_public = excluded.is_public,
+         updated_at = excluded.updated_at;`,
+    );
   }
 
   // A ready-made customer account so a reviewer can sign in without registering first.
@@ -96,8 +227,9 @@ const sqlPath = path.join(cacheDir, "seed.sql");
 writeFileSync(sqlPath, buildSql(), "utf8");
 
 const viewCount = PRODUCTS.reduce((total, product) => total + product.views.length, 0);
+const reviewProducts = PRODUCTS.filter((_, index) => index % 2 === 0).length;
 console.log(
-  `Seeding ${PRODUCTS.length} products (${viewCount} photographs) in ${CATEGORIES.length} categories plus one demo customer (${remote ? "remote" : "local"})...`,
+  `Seeding ${PRODUCTS.length} products (${viewCount} photographs) in ${CATEGORIES.length} categories, ${PROMOS.length} promo codes, ${reviewProducts * 3} demo reviews and one demo customer (${remote ? "remote" : "local"})...`,
 );
 
 const result = spawnSync(

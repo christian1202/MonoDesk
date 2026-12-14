@@ -97,10 +97,24 @@ export default function AdminOrderDetailPage() {
                 </li>
               ))}
             </ul>
-            <div className="flex items-center justify-between border-t border-line pt-3">
-              <span className="text-sm text-muted">Order total</span>
-              <span className="font-display text-xl tabular-nums">{formatCentavos(order.totalCentavos)}</span>
-            </div>
+            <dl className="space-y-2 border-t border-line pt-3 text-sm">
+              <div className="flex items-center justify-between gap-4">
+                <dt className="text-muted">Subtotal</dt>
+                <dd className="tabular-nums">{formatCentavos(order.subtotalCentavos)}</dd>
+              </div>
+              {order.discountCentavos > 0 ? (
+                <div className="flex items-center justify-between gap-4">
+                  <dt className="text-muted">
+                    Promo{order.promoCode ? " " + order.promoCode : ""}
+                  </dt>
+                  <dd className="tabular-nums text-[#3f6b52]">− {formatCentavos(order.discountCentavos)}</dd>
+                </div>
+              ) : null}
+              <div className="flex items-center justify-between gap-4 border-t border-line pt-2">
+                <dt className="text-muted">Order total</dt>
+                <dd className="font-display text-xl tabular-nums">{formatCentavos(order.totalCentavos)}</dd>
+              </div>
+            </dl>
             <p className="text-xs text-muted">
               Names and prices above are the snapshots captured at checkout, not the current catalogue values.
             </p>

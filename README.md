@@ -4,10 +4,10 @@ A single-origin e-commerce application for a fictional Manila desk-goods studio,
 
 One Cloudflare Worker serves both the React storefront and the JSON API from the same origin. There is no separate backend, no second deployment and no CORS layer: `/api/*` runs in the Worker, everything else is served from Static Assets with SPA fallback.
 
-- **Storefront:** an 88-product catalogue with SQL-backed search / category filter / price sort, product pages with a three-view photograph gallery and related items, a server-price-checked cart, guest or signed-in checkout, an order confirmation, guest order tracking, and seven storefront content pages.
+- **Storefront:** an 88-product catalogue with SQL-backed search / category filter / price sort, product pages with a three-view photograph gallery, related items, star ratings, customer reviews and a live "N sold" badge, a server-price-checked cart, guest or signed-in checkout with promo codes, an order confirmation, guest order tracking, a Terms & Conditions page and seven other storefront content pages.
 - **Customer accounts:** register with a password rule set and a live strength meter, sign in, "remember me for 30 days", forgot/reset password, a profile page with saved delivery details and a country calling code, password change, and order history. Checkout works without an account; signing in only saves details and history.
 - **International delivery:** 61 destination countries, phone numbers stored as E.164 with per-country length checks, and cash on delivery restricted to the Philippines (everything else pays by bank transfer).
-- **Admin console:** cookie-authenticated dashboard with six KPIs, product and category CRUD, an order lifecycle with a real status machine, one-time stock restoration on cancellation, and a customer list derived from orders.
+- **Admin console:** cookie-authenticated dashboard with six KPIs, product and category CRUD, promo-code management, review moderation, an order lifecycle with a real status machine, one-time stock restoration on cancellation, and a customer list derived from orders.
 
 > **Live deployment:** <https://monodesk.flowcheck.workers.dev> - the same Worker build, backed by a Cloudflare D1 database created for this assessment and seeded with the catalogue below. The admin console is at `/admin`; both demo logins are under [Demo credentials](#demo-credentials).
 
@@ -29,9 +29,10 @@ One Cloudflare Worker serves both the React storefront and the JSON API from the
 12. [API reference](#api-reference)
 13. [Testing and evidence](#testing-and-evidence)
 14. [Responsive and accessibility notes](#responsive-and-accessibility-notes)
-15. [Security notes](#security-notes)
-16. [Limitations and deliberate deviations](#limitations-and-deliberate-deviations)
-17. [AI tool disclosure](#ai-tool-disclosure)
+15. [Scalability and load](#scalability-and-load)
+16. [Security notes](#security-notes)
+17. [Limitations and deliberate deviations](#limitations-and-deliberate-deviations)
+18. [AI tool disclosure](#ai-tool-disclosure)
 
 ---
 
@@ -82,30 +83,33 @@ Layering rules the codebase actually follows:
 
 - **`src/server/routes`** are thin adapters: parse input with a Zod schema, call one service, serialise the result, map errors to status codes. No SQL, no business rules.
 - **`src/server/services`** own business logic and database access: catalog queries, cart/checkout validation, the order state machine, stock writes, KPI aggregation, accounts and password resets.
-- **`src/server/db`** holds the Drizzle schema and client. The schema - not the UI - is the final integrity guard: CHECK constraints, foreign keys with `ON DELETE RESTRICT`, unique and case-insensitive unique indexes, and two triggers.
+- **`src/server/db`** holds the Drizzle schema and client. The schema - not the UI - is the final integrity guard: CHECK constraints, foreign keys with `ON DELETE RESTRICT`, unique and case-insensitive unique indexes, and three triggers.
 - **`src/shared`** is a zero-dependency kernel imported by both worker and browser: money helpers, order rules, Zod schemas, DTO types.
 
 The admin bundle is loaded with `React.lazy` plus a single `Suspense` boundary in `src/client/App.tsx`, so the storefront never downloads admin code. `npm run build` emits a separate chunk per admin page.
 
 ## Data model
 
-Eight tables. Catalog and orders live in `migrations/0001_init.sql`, accounts in `migrations/0002_accounts.sql`, product galleries in `migrations/0003_product_images.sql` and international delivery in `migrations/0004_international.sql`. All are mirrored in `src/server/db/schema.ts`.
+Ten tables. Catalog and orders live in `migrations/0001_init.sql`, accounts in `migrations/0002_accounts.sql`, product galleries in `migrations/0003_product_images.sql`, international delivery in `migrations/0004_international.sql` and reviews, sold counts and promo codes in `migrations/0005_reviews_promos.sql`. All are mirrored in `src/server/db/schema.ts`.
 
 | Table | Key columns | Integrity |
 | --- | --- | --- |
 | `categories` | `id`, `name` (UNIQUE COLLATE NOCASE), `slug` (UNIQUE), `created_at` | Case-insensitive duplicate names impossible |
-| `products` | `id`, `category_id` FK, `name`, `slug` UNIQUE, `description`, `image_url`, `price_centavos`, `stock`, `is_active`, timestamps | `CHECK price_centavos > 0`, `CHECK stock >= 0`, `CHECK is_active IN (0,1)`, FK `ON DELETE RESTRICT`, index `(is_active, category_id, price_centavos)` |
+| `products` | `id`, `category_id` FK, `name`, `slug` UNIQUE, `description`, `image_url`, `price_centavos`, `stock`, `units_sold`, `is_active`, timestamps | `CHECK price_centavos > 0`, `CHECK stock >= 0`, `CHECK units_sold >= 0`, `CHECK is_active IN (0,1)`, FK `ON DELETE RESTRICT`, index `(is_active, category_id, price_centavos)` |
 | `product_images` | `id`, `product_id` FK CASCADE, `image_url`, `alt_text`, `position`, `created_at` | `CHECK position >= 0`, UNIQUE `(product_id, position)`, deleted with its product |
-| `orders` | `id`, `order_number` UNIQUE, customer fields, `delivery_country` (ISO-3166 alpha-2, `NOT NULL DEFAULT 'PH'`), `customer_email_normalized`, `payment_method`, `notes`, `status`, `total_centavos`, `user_id` FK SET NULL, timestamps | `CHECK payment_method IN (...)`, `CHECK status IN (...)` with `DEFAULT 'Pending'`, `CHECK total_centavos > 0`, indexes on `created_at DESC`, `status`, `customer_email_normalized`, `delivery_country`, `user_id` |
+| `orders` | `id`, `order_number` UNIQUE, customer fields, `delivery_country` (ISO-3166 alpha-2, `NOT NULL DEFAULT 'PH'`), `customer_email_normalized`, `payment_method`, `notes`, `status`, `subtotal_centavos`, `discount_centavos`, `promo_code`, `total_centavos`, `user_id` FK SET NULL, timestamps | `CHECK payment_method IN (...)`, `CHECK status IN (...)` with `DEFAULT 'Pending'`, `CHECK total_centavos > 0`, indexes on `created_at DESC`, `status`, `customer_email_normalized`, `delivery_country`, `user_id` |
 | `order_items` | `id`, `order_id` FK CASCADE, `product_id` FK RESTRICT, `product_name_snapshot`, `unit_price_centavos`, `quantity`, `line_total_centavos` | `CHECK` on every money and quantity column |
 | `users` | `id`, `name`, `email`, `email_normalized` UNIQUE, `password_hash`, `contact_number` (stored E.164), `delivery_country`, `delivery_address`, timestamps | Case-insensitive email uniqueness, PBKDF2 hash string only |
 | `user_sessions` | `id` (SHA-256 of the cookie token), `user_id` FK CASCADE, `expires_at`, `remember`, `created_at` | Delete cascade on user; index on `user_id` and `expires_at` |
 | `password_resets` | `token_hash` PK, `user_id` FK CASCADE, `expires_at`, `used_at`, `created_at` | Single-use, 30 minute lifetime |
+| `reviews` | `id`, `product_id` FK CASCADE, `user_id` FK SET NULL (nullable), `author_name`, `rating`, `title`, `body`, `created_at` | `CHECK rating BETWEEN 1 AND 5`, index `(product_id, created_at DESC)`, deleted with its product |
+| `promo_codes` | `id`, `code` UNIQUE COLLATE NOCASE, `description`, `kind` (`percent`/`fixed`), `value`, `min_subtotal_centavos`, `max_redemptions` (nullable), `redemption_count`, `is_active`, `is_public`, timestamps | `CHECK value > 0`, `CHECK redemption_count <= max_redemptions` when a cap is set, index `(is_active, is_public)` |
 
-Two triggers enforce rules that must survive direct SQL:
+Three triggers enforce rules that must survive direct SQL:
 
 1. `order_items_require_active_product` - a new order line may only reference a product that is still `is_active = 1`.
-2. `orders_cancel_restock` - when an order moves to `Cancelled` from `Pending`/`Confirmed`, stock is added back exactly once, inside the same statement that changes the status.
+2. `orders_cancel_restock` - when an order moves to `Cancelled` from `Pending`/`Confirmed`, stock is added back and `units_sold` is reduced exactly once, inside the same statement that changes the status.
+3. `orders_promo_guard` - a new order naming a promo code is aborted with `PROMO_UNAVAILABLE` unless the code is active and has redemptions left, so two simultaneous checkouts cannot both spend the last use.
 
 Writes go through Drizzle, so every value is a bound parameter. There is no string-concatenated SQL anywhere in the codebase.
 
@@ -117,9 +121,10 @@ Writes go through Drizzle, so every value is a bound parameter. There is no stri
 
 **Checkout is all-or-nothing.** `POST /api/store/orders` re-validates every line, then performs one `db.batch()`:
 
-1. one conditional update per line - `UPDATE products SET stock = stock - ? WHERE id = ? AND is_active = 1 AND stock >= ?` - each must report exactly one changed row;
-2. `INSERT INTO orders` (with `user_id` when the request carries a customer session);
-3. `INSERT INTO order_items` with `product_name_snapshot` and `unit_price_centavos` copied from the product at that instant.
+1. one conditional update per line - `UPDATE products SET stock = stock - ?, units_sold = units_sold + ? WHERE id = ? AND is_active = 1 AND stock >= ?` - each must report exactly one changed row;
+2. `INSERT INTO orders` (with `user_id` when the request carries a customer session, plus `subtotal_centavos`, `discount_centavos` and `promo_code`);
+3. when a promo code was used, `UPDATE promo_codes SET redemption_count = redemption_count + 1` - inserted after the order so the trigger checks pre-increment availability, and after the order insert so a failed increment aborts the whole batch;
+4. `INSERT INTO order_items` with `product_name_snapshot` and `unit_price_centavos` copied from the product at that instant.
 
 If anything fails the batch rolls back and the client gets a `409` with `details.changes` naming what moved. Stock can never go negative, and an order can never exist without its items.
 
@@ -145,6 +150,12 @@ Invalid or backward transitions return `409 INVALID_TRANSITION` with `details.al
 
 **International delivery is data, not a branch in the form.** `src/shared/countries.ts` lists 61 destination countries with their dial code, the minimum and maximum national-number length, and an example number. `src/shared/phone.ts` validates on digit count rather than on a per-country pattern and stores E.164 (`+14155550132`), which is what makes the number usable on a label later. Payment follows the destination: cash on delivery is Philippines-only, so a non-PH order that asks for it is rejected server-side with `422 PAYMENT_METHOD_UNAVAILABLE` and the checkout radio list only offers bank transfer.
 
+**Reviews are immediate and computed in SQL.** Any visitor, signed in or not, can publish a review from the product page: `POST /api/store/products/:slug/reviews` takes an author name (2-80 characters), an integer star rating 1-5, a title (3-100) and a body (10-1500), validated by `reviewInputSchema` in `src/shared/schemas.ts`. The review is stored and shown at once, and the product's `ratingAverage`, `reviewCount` and five-star `distribution` are aggregated by the database query rather than cached in a column. An admin can delete any review from `/admin/reviews`. The seed adds 3 fictional sample reviews to 44 products (132 in total) so the storefront shows real averages out of the box; the README and Terms page both say those seeded reviews are demo content.
+
+**Promo codes are priced by the server, enforced by the database.** `src/shared/promo.ts` holds one pure `evaluatePromo` function used by both preview and order creation: a `percent` code takes `floor(subtotal * value / 100)` (capped at 90%), a `fixed` code takes `value` centavos, both respect `min_subtotal_centavos`, and the discount can never exceed `subtotal - 1` centavo. Codes are case-insensitive and stored uppercase. `POST /api/store/cart/preview` and `POST /api/store/orders` accept `promoCode`; an unknown code previews as a `promoError` message while the cart total stays intact, and an order naming an inactive, exhausted or below-minimum code returns `422 PROMO_INVALID` (or `409 PROMO_UNAVAILABLE`/`PROMO_EXHAUSTED` when it runs out mid-checkout). `redemption_count` is incremented in the same D1 batch that inserts the order, and `orders_promo_guard` plus a table `CHECK` make over-redemption impossible. Promo codes have no start/end date window - a deliberate scope limit. Seeded codes: `WELCOME10` (10% off, minimum PHP 1,000, public), `STUDY15` (15% off, minimum PHP 3,000, 100 uses, public), `DESK250` (PHP 250 off, minimum PHP 1,500, 200 uses, private). Admins manage them at `/admin/promos`.
+
+**Reads are micro-cached per isolate, writes are never cached.** `src/server/lib/micro-cache.ts` is a small in-memory TTL cache (5 seconds, 200 entries) with in-flight request coalescing, used only for the four public reads: categories, the product list, a product detail and the public promo list. Responses carry `x-cache: HIT` or `MISS`; every admin mutation, review, order and cancellation calls `purgeCatalogCache()`, and checkout/preview always read D1 directly. On Cloudflare Workers each isolate keeps its own cache, so 1,000 concurrent browsers cost a handful of D1 reads per URL per five seconds instead of 1,000. The reasoning and the measured numbers are in the scalability section below.
+
 **Order tracking is a two-factor lookup.** `POST /api/store/orders/track` requires the exact order number and the email used at checkout; either one alone returns `404 ORDER_NOT_FOUND`. The signed-in account route (`GET /api/account/orders/:orderNumber`) is scoped by `user_id` instead.
 
 ## Project structure
@@ -152,23 +163,25 @@ Invalid or backward transitions return `409 INVALID_TRANSITION` with `details.al
 `@
 migrations/0001_init.sql        Schema, indexes and triggers
 migrations/0002_accounts.sql    users, user_sessions, password_resets, orders.user_id
-scripts/seed.ts                 Idempotent seed (catalog + demo customer), local or remote
+scripts/seed.ts                 Idempotent seed (catalog, reviews, promos, demo customer), local or remote
 scripts/reset-db.ts             Wipes local D1 state, then re-migrate and re-seed
 scripts/hash-password.ts        PBKDF2 hash generator for ADMIN_PASSWORD_HASH
 migrations/0003_product_images.sql  product_images: one row per gallery view
 migrations/0004_international.sql    orders.delivery_country, users.delivery_country, index
+migrations/0005_reviews_promos.sql    reviews, promo_codes, products.units_sold, order discount columns and triggers
 scripts/catalog-data.ts         The 88-product catalogue: names, prices, stock, alt text
 scripts/render-products.py      Renders the three gallery views per product to WebP
-scripts/test-api.ts             107-check acceptance suite against a running dev server
+scripts/test-api.ts             141-check acceptance suite against a running dev server
+scripts/load-test.ts            1,000 concurrent reads plus an oversell race against a running server
 scripts/ui-check.mjs            Playwright sweep: 7 viewports, screenshots, console errors, overflow, iOS-zoom and touch-target checks
 scripts/record-demo.mjs         Playwright screen recording of the walkthrough
 scripts/assemble-video.mjs      Concatenates the recordings into docs/evidence/video/monodesk-demo.mp4
-src/shared/                     money.ts, order-rules.ts, password.ts, phone.ts, countries.ts, schemas.ts, dto.ts (no dependencies)
+src/shared/                     money.ts, order-rules.ts, promo.ts, password.ts, phone.ts, countries.ts, schemas.ts, dto.ts (no dependencies)
 src/server/index.ts             Worker entry: middleware, route mounts, error mapping
 src/server/routes/              store.ts, admin.ts, auth.ts, account.ts - thin HTTP adapters
-src/server/services/            catalog.ts, orders.ts, metrics.ts, accounts.ts, mail.ts
+src/server/services/            catalog.ts, orders.ts, metrics.ts, accounts.ts, reviews.ts, promos.ts, mail.ts
 src/server/db/                  schema.ts, client.ts
-src/server/lib/                 errors, crypto, password, session, user-session, rate-limit, slug, time, http
+src/server/lib/                 errors, crypto, password, session, user-session, rate-limit, slug, time, http, micro-cache
 src/server/middleware/          security.ts, admin-auth.ts, session.ts, db.ts
 src/client/                     main.tsx, App.tsx, components/, lib/, pages/store/, pages/admin/
 public/images/products/         264 rendered WebP images (88 products x 3 views, 1200x900, 7-46 KB)
@@ -189,7 +202,7 @@ openssl rand -base64 32                       # paste into SESSION_SECRET
 
 # 2. database
 npm run db:migrate                            # applies migrations/ to local D1
-npm run db:seed                               # 4 categories, 88 products with galleries, 1 demo customer
+npm run db:seed                               # 4 categories, 88 products with galleries, 3 promos, 132 reviews, 1 demo customer
 
 # 3. dev server (Worker + Vite in one process, http://localhost:5173)
 npm run dev
@@ -207,7 +220,8 @@ npm run deploy           # build + wrangler deploy
 
 npm run db:migrate:remote   # apply migrations to the remote D1
 npm run db:seed:remote      # seed the remote D1
-npm run test:api            # 107 acceptance checks against the running dev server
+npm run test:api            # 141 acceptance checks against the running dev server
+npm run test:load           # 1,000 concurrent reads and an oversell race
 npm run test:ui             # screenshots plus console/overflow audit (Playwright)
 npm run evidence:video      # records the demo walkthrough (desktop + mobile)
 npm run evidence:mp4        # assembles those recordings into the demo MP4
@@ -237,7 +251,7 @@ These values are already set as Worker secrets on the live deployment. Locally t
 
 ## Seed data
 
-`npm run db:seed` is idempotent (`ON CONFLICT (slug) DO UPDATE` for catalog rows, `ON CONFLICT DO NOTHING` for the demo user) and inserts:
+`npm run db:seed` is idempotent (`ON CONFLICT (slug) DO UPDATE` for catalog rows, an upsert for the demo user, insert-only for sample reviews and promo codes) and inserts:
 
 - **4 categories:** Desk Accessories, Writing Tools, Paper Goods, Lighting.
 - **88 products** across four shelves (28 desk accessories, 22 writing tools, 21 paper goods, 17 lighting), each with three rendered gallery views, alt text, a description and a price in centavos.
@@ -246,6 +260,9 @@ These values are already set as Worker secrets on the live deployment. Locally t
 - **1 active product with zero stock:** Walnut Monitor Riser - it lists on the storefront, cannot be added to the cart, and produces an `out_of_stock` preview issue.
 - **A photo gallery per product:** the product page shows a thumbnail strip (arrow-key navigable, ARIA labelled), a "1 / 3" counter and a distinct `alt` for every view; the admin form edits the set as one URL per line, cover first.
 - **1 customer account:** `qa.customer@monodesk.demo` (see demo credentials) with saved contact details.
+- **3 promo codes:** `WELCOME10`, `STUDY15` and the private `DESK250` (details in the promo paragraph above).
+- **132 fictional sample reviews:** 3 on each of 44 products, spread across all five demo reviewers and all four shelves, so ratings, star distributions and "sold" badges are populated. They are clearly demo content, not real opinions, and any of them can be deleted in `/admin/reviews`.
+- **Sold counts:** the seed sets a starting `units_sold` on insert only; real orders add to it and a cancellation puts it back.
 
 That spread is deliberate: it gives the storefront, the cart, the account area and the admin console each something real to show.
 
@@ -265,8 +282,8 @@ The live instance runs at <https://monodesk.flowcheck.workers.dev>, Worker name 
 
 ```bash
 npx wrangler d1 create monodesk-db          # once: prints the database_id for wrangler.jsonc
-npm run db:migrate:remote                   # 0001_init, 0002_accounts, 0003_product_images
-npm run db:seed:remote                      # 4 categories, 88 products with galleries, demo customer
+npm run db:migrate:remote                   # 0001_init through 0005_reviews_promos
+npm run db:seed:remote                      # 4 categories, 88 products, 3 promos, 132 reviews, demo customer
 printf '%s' "$ADMIN_EMAIL"          | npx wrangler secret put ADMIN_EMAIL
 printf '%s' "$ADMIN_PASSWORD_HASH"  | npx wrangler secret put ADMIN_PASSWORD_HASH
 printf '%s' "$SESSION_SECRET"       | npx wrangler secret put SESSION_SECRET
@@ -283,19 +300,24 @@ Post-deploy checks against the live origin (full transcript in `docs/evidence/te
 `@
 GET  /                                         200 text/html, CSP, X-Frame-Options DENY, Referrer-Policy, HSTS
 GET  /api/health                               200 {"ok":true,"service":"monodesk"}
-GET  /api/store/products?q=pen&sort=price_asc  200, 8 results, cheapest first
-GET  /api/store/products/brass-task-lamp       200, 3 gallery views, 3 related products
+GET  /api/store/products                   200, 87 listed (88 minus the inactive tray), rating/sold fields
+GET  /api/store/products?q=pen&sort=price_asc  200, 26 results, cheapest first
+GET  /api/store/products/brass-task-lamp       200, 3 gallery views, 3 related products, reviews summary
 GET  /images/products/brass-task-lamp-1.webp   200 image/webp, 11.9 KB
+GET  /api/store/promos                         200, WELCOME10 + STUDY15 (private DESK250 omitted)
+POST /api/store/cart/preview (WELCOME10)       200, 475000 - 47500 = 427500 centavos
+POST /api/store/products/brass-task-lamp/reviews 201, summary count moves; admin DELETE 200
 POST /api/admin/login (correct password)       200, HttpOnly + Secure + Path=/api/admin cookie
 POST /api/admin/login (wrong password)         401 INVALID_CREDENTIALS
-GET  /api/admin/overview                       200, six KPIs
-POST /api/store/orders                         201 ORD-YYYYMMDD-XXXX
-PATCH /api/admin/orders/:id/status -> Cancelled 200, stock restored to its pre-order value
+GET  /api/admin/overview                       200, totalProducts 88
+POST /api/store/orders (WELCOME10)             201, subtotal 475000, discount 47500, total 427500
+POST /api/store/orders (US + Cash on Delivery) 422 PAYMENT_METHOD_UNAVAILABLE
+PATCH /api/admin/orders/:id/status -> Cancelled 200, stock and units_sold restored
 POST /api/store/orders (cross-origin Origin)   403 CROSS_ORIGIN_BLOCKED
 GET  /api/nope                                 404 NOT_FOUND
 `@
 
-The orders created by that smoke test were cancelled and then deleted, so the live store starts from the seeded catalogue with no orders. Captures of the deployed origin are in `docs/evidence/live/`.
+The orders and probe review created by those checks were cancelled/deleted, the WELCOME10 redemption count was reset, and the remote database ends with 88 products, 264 gallery images, 132 reviews, 3 promo codes and 0 orders. Captures of the deployed origin - including the equal-height auth panels, the product page with reviews, the Terms page, the admin promo and review screens and the checkout with WELCOME10 applied - are in `docs/evidence/live/`.
 
 ## Demo credentials
 
@@ -326,10 +348,12 @@ All endpoints are JSON. Errors share one shape: `{ "error": { "code", "message",
 | Method | Path | Notes |
 | --- | --- | --- |
 | GET | `/api/store/categories` | With active product counts |
-| GET | `/api/store/products` | `?q=&category=&sort=price_asc|price_desc` - active products only, all filters combine in one query |
-| GET | `/api/store/products/:slug` | Product plus up to 3 related active products from the same category |
-| POST | `/api/store/cart/preview` | Merges duplicates, re-checks stock/active/price, returns per-line issues |
-| POST | `/api/store/orders` | Creates the order atomically; `409` with `details.changes` when the cart moved. Takes `deliveryCountry` (default `PH`); a non-PH order paying cash on delivery gets `422 PAYMENT_METHOD_UNAVAILABLE` |
+| GET | `/api/store/products` | `?q=&category=&sort=price_asc|price_desc` - active products only, all filters combine in one query; each row carries `ratingAverage`, `reviewCount` and `soldCount` |
+| GET | `/api/store/promos` | Public, active promo codes with description, kind, value and minimum subtotal |
+| GET | `/api/store/products/:slug` | Product (with its reviews summary and newest 12 reviews) plus up to 3 related active products from the same category |
+| POST | `/api/store/products/:slug/reviews` | Publishes a review immediately (`authorName`, `rating` 1-5, `title`, `body`); rate limited; `404` for an unknown product |
+| POST | `/api/store/cart/preview` | Merges duplicates, re-checks stock/active/price, returns per-line issues; optional `promoCode` returns `discountCentavos`, `totalCentavos`, `promo` and a human `promoError` |
+| POST | `/api/store/orders` | Creates the order atomically; `409` with `details.changes` when the cart moved. Takes `deliveryCountry` (default `PH`; non-PH with cash on delivery gets `422 PAYMENT_METHOD_UNAVAILABLE`) and optional `promoCode` (invalid code `422 PROMO_INVALID`; a code that runs out mid-checkout `409 PROMO_UNAVAILABLE`/`PROMO_EXHAUSTED`) |
 | POST | `/api/store/orders/track` | `{orderNumber, email}`; `404` unless both match |
 | GET | `/api/health` | Liveness for the test harness |
 
@@ -364,10 +388,13 @@ All endpoints are JSON. Errors share one shape: `{ "error": { "code", "message",
 | GET | `/api/admin/orders/:id` | Items, customer, `availableStatuses` |
 | PATCH | `/api/admin/orders/:id/status` | Status machine; `409` on illegal transitions; restock on cancel |
 | GET | `/api/admin/customers` | Grouped by normalised email, latest contact details, order count, completed value |
+| GET/DELETE | `/api/admin/reviews` | Newest reviews with product name and slug; delete a review |
+| GET/POST | `/api/admin/promos` | List every promo code; create one (`409 PROMO_CODE_TAKEN` on a duplicate code) |
+| PATCH/DELETE | `/api/admin/promos/:id` | Edit or delete a promo code; merging an edit can lower a cap only to the current redemption count or above |
 
 ## Testing and evidence
 
-**API acceptance suite - `npm run test:api`, 107 checks, all passing.**
+**API acceptance suite - `npm run test:api`, 141 checks, all passing.**
 
 `@
 Store catalogue        combined q + category + sort, inactive hidden, invalid sort 400, empty result
@@ -383,19 +410,23 @@ CRUD guards            duplicate product/category 409, referenced delete 409, hi
 Immutability           editing a product does not rewrite an existing order's snapshot
 Accounts               register/login/logout, duplicate email 409, weak password 400, profile update,
                        remember-me 30 day cookie, reset flow single-use, session dead after logout
+Reviews                create 201, summary count/distribution moves, invalid 400, unknown 404, admin delete
+Promos                 public list, preview percent/fixed/minimum/unknown, order discount stored, redemption
+                       increment, exhausted/inactive/invalid 422/409, admin CRUD guards
 Tracking               matching details 200, wrong email 404, another customer 404
 Security               cross-origin POST 403, 429 with retry-after on brute force, JSON 404, CSP/XFO headers
 `@
 
-**UI sweep - `npm run test:ui`.** Drives real Chromium at seven viewports - 360x780, 390x844, 430x932, 768x1024, 834x1112, 1024x768 and 1280x900 - across every storefront, account and admin route, then asserts per page: zero console errors, zero uncaught page errors, no horizontal overflow, no controls clipped outside the viewport, one `h1`, and on phones that no text field computes below 16 px (the iOS focus-zoom threshold) and no tap target is under 44 px. It registers a customer with a mismatched confirmation, checks the strength meter, registers a US and a GB phone number and confirms both are stored as E.164, walks a real purchase (product -> cart -> checkout -> confirmation), verifies checkout pre-fill from the saved profile, places an international order and confirms only Bank Transfer is offered, tracks the guest order on `/track-order`, and signs in to the console. Last run: 135 audited pages at seven widths, 63 screenshot files at 390, 768 and 1280 px, 0 console errors, 0 page errors, no layout issues, 0 fields under 16 px on a phone.
+**UI sweep - `npm run test:ui`.** Drives real Chromium at seven viewports - 360x780, 390x844, 430x932, 768x1024, 834x1112, 1024x768 and 1280x900 - across every storefront, account and admin route, then asserts per page: zero console errors, zero uncaught page errors, no horizontal overflow, no controls clipped outside the viewport, one `h1`, and on phones that no text field computes below 16 px (the iOS focus-zoom threshold) and no tap target is under 44 px. It registers a customer with a mismatched confirmation, checks the strength meter, registers a US and a GB phone number and confirms both are stored as E.164, walks a real purchase (product -> cart -> checkout -> confirmation), verifies checkout pre-fill from the saved profile, places an international order and confirms only Bank Transfer is offered, tracks the guest order on `/track-order`, signs in to the console, applies a valid and an invalid promo code at checkout (WELCOME10 shows a PHP 475.00 discount and a PHP 4,275.00 total), and publishes a review that it then confirms is stored and removes from the admin API. Last run: 156 audited pages at seven widths, 71 screenshot files at 390, 768 and 1280 px, 0 console errors, 0 page errors, no layout issues, 0 fields under 16 px and 0 tap targets under 44 px on a phone.
 
 **Evidence folder - `docs/evidence/`:**
 
-- `api-test-log.txt` - full output of the last passing suite (107/107).
+- `api-test-log.txt` - full output of the last passing suite (141/141).
+- `load-test-log.txt` - the last load run: 1,000 concurrent reads and the oversell race.
 - `ui-report.json` and `test-log.txt` - the UI sweep summary and the verification transcript.
 - `screenshots/` - every storefront, account and admin page at desktop and mobile width, plus the order confirmation from a live checkout.
 - `video/monodesk-demo.mp4` - the recorded walkthrough (a desktop pass and a mobile pass), assembled into one 3 min 53 s MP4.
-- `live/` - four captures of the deployed origin (home, catalogue, product gallery, mobile home), 0 console errors and no horizontal overflow.
+- `live/` - captures of the deployed origin (home, catalogue, a product page with reviews, login and register equal-height panels, checkout with a promo applied, Terms, admin promos and reviews, at 390, 768 and 1280 px), 0 page errors and no horizontal overflow.
 - `README.md` - the index that maps each check in the brief to its evidence file.
 
 ## Responsive and accessibility notes
@@ -408,6 +439,17 @@ Security               cross-origin POST 403, 429 with retry-after on brute forc
 - Errors are announced with `role="alert"`; buttons expose a disabled/loading state instead of silently ignoring clicks.
 - Motion is limited to colour, opacity and a 3% image scale on hover. No `backdrop-filter`, no heavy shadows, no transitions on layout properties.
 - The account menu is a native `<details>`/`<summary>` element, so it works with the keyboard and without JavaScript-specific ARIA.
+
+## Scalability and load
+
+The system is built to hold 1,000 concurrent shoppers on Cloudflare Workers without a stateful server: Workers scale horizontally per request, D1 serialises writes, and the app keeps every hot read off the database's critical path.
+
+- **Five-second micro-cache with request coalescing.** The four public reads (categories, product list, product detail, public promos) go through `src/server/lib/micro-cache.ts` (TTL 5 s, 200 entries per isolate). Concurrent misses for the same key share one D1 query; responses carry `x-cache: HIT|MISS`. Every write, review, order and cancellation calls `purgeCatalogCache()`, and cart preview/checkout never read the cache, so stock and price are always current at the moment of purchase.
+- **Writes are cheap and serialised safely.** Checkout is one conditional stock update per line inside a single D1 batch with the order and items, and promo redemption increments in that same batch. Two shoppers racing for the last unit cannot both win: the loser gets `409 INSUFFICIENT_STOCK`. No stock and promo caps are enforced in JavaScript-only state.
+- **Measured load test (`npm run test:load`, `scripts/load-test.ts`).** 1,000 concurrent requests spread over six public URLs against the local Worker: all 1,000 returned `200`, 0 errors, 994 cache hits / 6 misses, 570 requests/second, p50 1,296 ms, p95 1,650 ms, p99 1,667 ms on a single local wrangler process. A separate race fired 10 simultaneous checkouts for a product with stock 3: exactly 3 succeeded (`201`), 7 failed with `409 INSUFFICIENT_STOCK`, final stock 0 and `units_sold` 3; after cancelling the 3 orders, stock returned to 3 and `units_sold` to 0. The log is `docs/evidence/load-test-log.txt`.
+- **Live-origin burst.** On the deployed Worker, 1,000 read requests at 250-way concurrency finished in 2.0 s: 1,000 x `200`, 0 errors, 500 req/s, p50 134 ms, p95 903 ms, p99 1,410 ms, 851 cache hits / 149 misses across isolates. A harsher attempt - 1,000 simultaneous sockets from one laptop - returned 876 x `200` with 124 client-side `ETIMEDOUT` in the first run and 745 / 255 in the second; both numbers are recorded here because that limit is the client's connection burst, not a verified 1,000-socket pass. The Workers runtime and D1 are the same code paths measured locally above.
+- **Rate limits** protect the write paths independently of scale: admin login 5/min, customer auth 20/min, order creation, review creation and tracking 10/min per IP, all via Cloudflare binding counters with `Retry-After`.
+- **Honest scope:** a single D1 database in APAC is the write bottleneck for very high order throughput; read traffic, which is the overwhelming majority of a storefront, is served from the per-isolate cache and Static Assets. Five-second cache windows mean an admin price edit can take up to 5 s to appear on an already-warm public URL; the write paths purge immediately.
 
 ## Security notes
 
@@ -423,12 +465,12 @@ Security               cross-origin POST 403, 429 with retry-after on brute forc
 ## Limitations and deliberate deviations
 
 - **Rate-limit windows are burst, not long.** The brief asked for 5 logins per 15 minutes and 10 orders per 10 minutes. Cloudflare's rate-limit binding only accepts 10 s or 60 s periods, so the app enforces 5/min and 10/min and leaves the longer windows to a WAF rule - documented here rather than faked with a counter table, which would add a write to every login.
-- **Deployed, but to a `workers.dev` subdomain.** The live instance is <https://monodesk.flowcheck.workers.dev> on Cloudflare's free plan; no custom domain was attached because the studio, the brand and the contact details are fictional. Deployment packaging reports `Total Upload: 454.23 KiB / gzip: 96.48 KiB` and 282 static asset files, and the free-plan limits (100k requests/day, 5 GB D1) are far above assessment traffic.
+- **Deployed, but to a `workers.dev` subdomain.** The live instance is <https://monodesk.flowcheck.workers.dev> on Cloudflare's free plan; no custom domain was attached because the studio, the brand and the contact details are fictional. Deployment packaging reports `Total Upload: 474.18 KiB / gzip: 100.56 KiB` and 284 static asset files, and the free-plan limits (100k requests/day, 5 GB D1) are far above assessment traffic.
 - **One admin account.** No roles, no invitations - the brief asked for a single signed-cookie admin. Customer accounts are separate and self-service.
 - **No payment gateway.** Payment methods are recorded on the order; no money is charged.
 - **Email needs a provider.** With `RESEND_API_KEY` + `MAIL_FROM` password reset emails are sent through Resend. Without them, development returns the reset link in the API response and the UI labels it as a local development link.
 - **No pagination** on admin lists - the seed and assessment volumes are small, and the queries are already ordered and indexed for when it is needed.
-- **The admin mobile nav scrolls horizontally**, which is why the UI sweep reports one intentionally overflowing control there (the nav row), with no page-level overflow.
+- **The admin mobile nav scrolls horizontally inside its own row** (seven tabs on a narrow phone), with no page-level overflow - the sweep reports no horizontal scroll on any of the 156 captures.
 - **Product photography is rendered, not licensed stock.** All 264 images (88 products x 3 views) are generated by `scripts/render-products.py` from the same geometry as the product copy, so a picture always matches its title, price and description. They are flat WebP renders at 1200x900 (7-46 KB each), served locally; the catalogue copy, prices and company details are fictional. Stock libraries were evaluated first and rejected: Shopify Burst (24,403 photos) carries no laptop stand, desk mat, monitor riser, clip light or bookmark, and the previous covers were regex-matched lifestyle photos that did not match their products. To switch to real photography, replace the files in `public/images/products/` with photographs of the same filenames and re-run `npm run db:seed`: no code changes are needed.
 
 ## AI tool disclosure

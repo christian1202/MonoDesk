@@ -1,0 +1,17 @@
+MonoDesk load probe  base=http://localhost:5173  Node v24.22.3  2026-12-14T11:14:49.792Z
+health: HTTP 200 {"ok":true,"service":"monodesk"}
+
+Read burst: 1000 requests, concurrency 1000, base http://localhost:5173
+  completed 1000 in 1753 ms  =  570 req/s
+  latency ms  p50 1296  p95 1650  p99 1667  max 1670  mean 1257
+  statuses {"200":1000}  cache HIT 994 / MISS 6  errors 0
+
+Oversell race: stock 3, 10 simultaneous checkouts
+  race product #476 load-test-tray stock 3 price 45000
+  outcomes {"201:ok":3,"409:INSUFFICIENT_STOCK":7}  created 3  rejected 7  rate-limited 0  other 0
+  after race: stock 0 unitsSold 3 (expected stock 0, unitsSold 3)
+  after cancelling 3 order(s): stock 3 unitsSold 0 (expected 3 / 0)
+  race product hidden from the storefront: HTTP 200
+
+RESULT: PASSED - concurrent reads healthy, no oversell
+EXIT:0

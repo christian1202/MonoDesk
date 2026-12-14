@@ -6,6 +6,7 @@
  * order rules.
  */
 import type { OrderStatus, PaymentMethod } from "./order-rules";
+import type { PromoKind, PromoQuote } from "./promo";
 
 export interface StoreCategory {
   id: number;
@@ -26,6 +27,63 @@ export interface StoreProduct {
   categoryId: number;
   categoryName: string;
   categorySlug: string;
+  /** Mean of all review scores, 0 when there are none. Two decimals. */
+  ratingAverage: number;
+  reviewCount: number;
+  /** Units sold, kept on the product row and maintained by the checkout and cancel paths. */
+  soldCount: number;
+}
+
+/** One published customer review. */
+export interface ProductReview {
+  id: number;
+  authorName: string;
+  rating: number;
+  title: string;
+  body: string;
+  createdAt: string;
+}
+
+export interface ReviewSummary {
+  count: number;
+  average: number;
+  /** Number of reviews for each star value, index 0 = one star. */
+  distribution: number[];
+}
+
+export interface ProductReviews {
+  summary: ReviewSummary;
+  items: ProductReview[];
+}
+
+export interface AdminReview extends ProductReview {
+  productId: number;
+  productName: string;
+  productSlug: string;
+}
+
+/** A public offer shown on the storefront. Private codes are never listed. */
+export interface PublicPromo {
+  code: string;
+  description: string;
+  kind: PromoKind;
+  value: number;
+  minSubtotalCentavos: number;
+}
+
+export interface AdminPromo {
+  id: number;
+  code: string;
+  description: string;
+  kind: PromoKind;
+  value: number;
+  minSubtotalCentavos: number;
+  maxRedemptions: number | null;
+  redemptionCount: number;
+  isActive: boolean;
+  isPublic: boolean;
+  createdAt: string;
+  updatedAt: string;
 }
 
 /** One photograph in a product gallery. The first entry is always the cover. */
@@ -34,9 +92,10 @@ export interface StoreProductImage {
   alt: string;
 }
 
-/** Product detail adds the full gallery; listings only carry the cover. */
+/** Product detail adds the full gallery and its reviews; listings carry the cover and score. */
 export interface StoreProductDetail extends StoreProduct {
   images: StoreProductImage[];
+  reviews: ProductReviews;
 }
 
 export interface AdminProduct extends StoreProduct {
@@ -71,6 +130,13 @@ export interface CartPreview {
   itemCount: number;
   subtotalCentavos: number;
   hasIssues: boolean;
+  /** Discount from the applied promo, 0 when none is applied. */
+  discountCentavos: number;
+  /** subtotalCentavos - discountCentavos. */
+  totalCentavos: number;
+  promo: PromoQuote | null;
+  /** Human-readable reason the entered code was not applied, if any. */
+  promoError: string | null;
 }
 
 export interface OrderItemDetail {
@@ -94,6 +160,10 @@ export interface OrderDetail {
   paymentMethod: PaymentMethod;
   notes: string | null;
   status: OrderStatus;
+  subtotalCentavos: number;
+  discountCentavos: number;
+  promoCode: string | null;
+  /** subtotalCentavos - discountCentavos. */
   totalCentavos: number;
   createdAt: string;
   updatedAt: string;

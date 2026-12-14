@@ -1,10 +1,19 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { ORDER_STATUSES, type OrderStatus } from "../../shared/order-rules";
-import { adminLoginSchema, categoryInputSchema, orderStatusSchema, productInputSchema, productUpdateSchema } from "../../shared/schemas";
+import {
+  adminLoginSchema,
+  categoryInputSchema,
+  orderStatusSchema,
+  productInputSchema,
+  productUpdateSchema,
+  promoInputSchema,
+  promoUpdateSchema,
+} from "../../shared/schemas";
 import { utf8, timingSafeEqual } from "../lib/crypto";
 import { HttpError } from "../lib/errors";
 import { parseBody, parseInput } from "../lib/http";
+import { purgeCatalogCache } from "../lib/micro-cache";
 import { verifyPassword } from "../lib/password";
 import { clientKey, enforceRateLimit } from "../lib/rate-limit";
 import { clearAdminCookie, createSessionToken, setAdminCookie } from "../lib/session";
@@ -12,6 +21,8 @@ import { adminAuth } from "../middleware/admin-auth";
 import * as catalog from "../services/catalog";
 import * as metrics from "../services/metrics";
 import * as orderService from "../services/orders";
+import * as promos from "../services/promos";
+import * as reviews from "../services/reviews";
 import type { AppContext } from "../types";
 
 const protectedRoutes = new Hono<AppContext>();
@@ -100,6 +111,7 @@ protectedRoutes.get("/products", async (c) => {
 protectedRoutes.post("/products", async (c) => {
   const input = await parseBody(c, productInputSchema);
   const product = await catalog.createProduct(c.get("db"), input);
+  purgeCatalogCache();
   return c.json({ product }, 201);
 });
 
@@ -111,11 +123,13 @@ protectedRoutes.get("/products/:id", async (c) => {
 protectedRoutes.patch("/products/:id", async (c) => {
   const input = await parseBody(c, productUpdateSchema);
   const product = await catalog.updateProduct(c.get("db"), positiveId(c.req.param("id")), input);
+  purgeCatalogCache();
   return c.json({ product });
 });
 
 protectedRoutes.delete("/products/:id", async (c) => {
   await catalog.deleteProduct(c.get("db"), positiveId(c.req.param("id")));
+  purgeCatalogCache();
   return c.json({ ok: true });
 });
 
@@ -127,17 +141,56 @@ protectedRoutes.get("/categories", async (c) => {
 protectedRoutes.post("/categories", async (c) => {
   const input = await parseBody(c, categoryInputSchema);
   const category = await catalog.createCategory(c.get("db"), input.name);
+  purgeCatalogCache();
   return c.json({ category }, 201);
 });
 
 protectedRoutes.patch("/categories/:id", async (c) => {
   const input = await parseBody(c, categoryInputSchema);
   const category = await catalog.updateCategory(c.get("db"), positiveId(c.req.param("id")), input.name);
+  purgeCatalogCache();
   return c.json({ category });
 });
 
 protectedRoutes.delete("/categories/:id", async (c) => {
   await catalog.deleteCategory(c.get("db"), positiveId(c.req.param("id")));
+  purgeCatalogCache();
+  return c.json({ ok: true });
+});
+
+protectedRoutes.get("/reviews", async (c) => {
+  const list = await reviews.listAdminReviews(c.get("db"));
+  return c.json({ reviews: list, total: list.length });
+});
+
+protectedRoutes.delete("/reviews/:id", async (c) => {
+  await reviews.deleteAdminReview(c.get("db"), positiveId(c.req.param("id")));
+  purgeCatalogCache();
+  return c.json({ ok: true });
+});
+
+protectedRoutes.get("/promos", async (c) => {
+  const list = await promos.listAdminPromos(c.get("db"));
+  return c.json({ promos: list, total: list.length });
+});
+
+protectedRoutes.post("/promos", async (c) => {
+  const input = await parseBody(c, promoInputSchema);
+  const promo = await promos.createPromo(c.get("db"), input);
+  purgeCatalogCache();
+  return c.json({ promo }, 201);
+});
+
+protectedRoutes.patch("/promos/:id", async (c) => {
+  const input = await parseBody(c, promoUpdateSchema);
+  const promo = await promos.updatePromo(c.get("db"), positiveId(c.req.param("id")), input);
+  purgeCatalogCache();
+  return c.json({ promo });
+});
+
+protectedRoutes.delete("/promos/:id", async (c) => {
+  await promos.deletePromo(c.get("db"), positiveId(c.req.param("id")));
+  purgeCatalogCache();
   return c.json({ ok: true });
 });
 
@@ -158,6 +211,8 @@ protectedRoutes.get("/orders/:id", async (c) => {
 protectedRoutes.patch("/orders/:id/status", async (c) => {
   const { status } = await parseBody(c, orderStatusSchema);
   const order = await orderService.updateOrderStatus(c.get("db"), positiveId(c.req.param("id")), status);
+  // Cancelling restores stock and units_sold, so cached catalogue reads are now stale.
+  purgeCatalogCache();
   return c.json({ order });
 });
 

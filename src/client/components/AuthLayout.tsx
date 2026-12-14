@@ -15,9 +15,12 @@ interface AuthLayoutProps {
  */
 export function AuthLayout({ eyebrow, title, description, children, footer }: AuthLayoutProps) {
   return (
-    <div className="mx-auto grid grid-cols-1 max-w-[1200px] gap-8 px-4 py-10 sm:px-6 md:grid-cols-[1fr_1.05fr] md:items-start lg:items-center lg:py-20">
-      {/* On a phone this dark column pushed the form below the fold; it is decoration, so it waits for lg. */}
-      <aside className="order-2 hidden rounded-panel bg-ink p-8 text-paper lg:order-1 lg:block lg:p-12">
+    <div className="mx-auto max-w-[1200px] px-4 py-10 sm:px-6 lg:py-20">
+      <div className="grid grid-cols-1 items-stretch gap-8 md:grid-cols-[1fr_1.05fr]">
+        {/* On a phone this dark column pushed the form below the fold; it is decoration, so it waits for lg.
+            The grid stretches both columns and the form card fills its column, so the dark panel and the
+            white card always end on the same line. The footer sits under the grid, outside that stretch. */}
+        <aside className="order-2 hidden rounded-panel bg-ink p-8 text-paper lg:order-1 lg:flex lg:flex-col lg:p-12">
         <p className="text-[11px] uppercase tracking-[0.22em] text-paper/60">{eyebrow}</p>
         <h1 className="mt-4 font-display text-[2rem] leading-[1.1] sm:text-4xl">{title}</h1>
         {description ? <p className="mt-4 max-w-sm text-sm leading-relaxed text-paper/70">{description}</p> : null}
@@ -35,20 +38,21 @@ export function AuthLayout({ eyebrow, title, description, children, footer }: Au
             One password, no marketing email unless you ask.
           </li>
         </ul>
-        <p className="mt-10 text-xs text-paper/50">
+        <p className="mt-auto pt-10 text-xs text-paper/50">
           <Link to="/products" className="underline underline-offset-4 hover:text-paper">
             Continue browsing the collection
           </Link>
         </p>
       </aside>
 
-      {/* min-w-0 keeps the dial-code select intrinsic width from widening the grid track past the viewport. */}
-      <section className="order-1 min-w-0 lg:order-2">
-        <div className="rounded-panel border border-line bg-surface p-5 shadow-panel sm:p-8">
-          {children}
-        </div>
-        {footer ? <div className="mt-5 text-center text-sm text-muted">{footer}</div> : null}
-      </section>
+        {/* min-w-0 keeps the dial-code select intrinsic width from widening the grid track past the viewport. */}
+        <section className="order-1 min-w-0 lg:order-2">
+          <div className="h-full rounded-panel border border-line bg-surface p-5 shadow-panel sm:p-8">
+            {children}
+          </div>
+        </section>
+      </div>
+      {footer ? <div className="mt-5 text-center text-sm text-muted">{footer}</div> : null}
     </div>
   );
 }
