@@ -48,7 +48,7 @@ The raw `.webm` recordings are intermediate and git-ignored; `npm run evidence:m
 
 ## A note on state
 
-The screenshots and video were captured against the local D1 database after a few scripted purchases, so the dashboard shows non-zero numbers (PHP 725.50 completed sales, 8 orders, 3 customers) instead of an empty console. To get back to a clean seed:
+The screenshots and video were captured against the local D1 database after scripted purchases, so the dashboard shows non-zero numbers instead of an empty console. The screenshot set was taken with 8 orders on file (PHP 725.50 completed, 3 customers); the video was recorded after its own checkout, so it shows 12 orders. Both are real reads of D1 - the counts differ only because each run places its own orders. To get back to a clean seed:
 
 `@bash
 npm run db:reset
