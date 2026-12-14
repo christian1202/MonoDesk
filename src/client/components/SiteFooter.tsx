@@ -1,8 +1,19 @@
 import { Link } from "react-router-dom";
 import { Eyebrow } from "./ui";
 
-const SUPPORT_LINKS = ["Shipping and returns", "Product care", "Contact us", "Track an order"];
-const COMPANY_LINKS = ["Our studio", "Materials", "Sustainability", "Careers"];
+const SUPPORT_LINKS = [
+  { label: "Shipping and returns", to: "/support/shipping-returns" },
+  { label: "Product care", to: "/support/product-care" },
+  { label: "Contact us", to: "/support/contact" },
+  { label: "Track an order", to: "/track-order" },
+];
+
+const STUDIO_LINKS = [
+  { label: "Our studio", to: "/studio/our-studio" },
+  { label: "Materials", to: "/studio/materials" },
+  { label: "Sustainability", to: "/studio/sustainability" },
+  { label: "Careers", to: "/studio/careers" },
+];
 
 export function SiteFooter() {
   return (
@@ -64,8 +75,12 @@ export function SiteFooter() {
         <div className="space-y-3">
           <Eyebrow>Support</Eyebrow>
           <ul className="space-y-2 text-sm text-muted">
-            {SUPPORT_LINKS.map((label) => (
-              <li key={label}>{label}</li>
+            {SUPPORT_LINKS.map((link) => (
+              <li key={link.label}>
+                <Link to={link.to} className="hover:text-ink">
+                  {link.label}
+                </Link>
+              </li>
             ))}
           </ul>
         </div>
@@ -73,12 +88,16 @@ export function SiteFooter() {
         <div className="space-y-3">
           <Eyebrow>Studio</Eyebrow>
           <ul className="space-y-2 text-sm text-muted">
-            {COMPANY_LINKS.map((label) => (
-              <li key={label}>{label}</li>
+            {STUDIO_LINKS.map((link) => (
+              <li key={link.label}>
+                <Link to={link.to} className="hover:text-ink">
+                  {link.label}
+                </Link>
+              </li>
             ))}
             <li>
-              <Link to="/admin" className="hover:text-ink">
-                Admin console
+              <Link to="/account" className="hover:text-ink">
+                Your account
               </Link>
             </li>
           </ul>
@@ -90,35 +109,17 @@ export function SiteFooter() {
           <p>© 2026 MonoDesk Studio. A fictional store built for a Cloudflare Workers assessment.</p>
           <ul className="flex items-center gap-5">
             <li>
-              <a
-                href="https://www.instagram.com/"
-                target="_blank"
-                rel="noreferrer noopener"
-                className="hover:text-ink"
-                aria-label="MonoDesk on Instagram"
-              >
+              <a href="https://www.instagram.com/" target="_blank" rel="noreferrer noopener" className="hover:text-ink" aria-label="MonoDesk on Instagram">
                 Instagram
               </a>
             </li>
             <li>
-              <a
-                href="https://www.facebook.com/"
-                target="_blank"
-                rel="noreferrer noopener"
-                className="hover:text-ink"
-                aria-label="MonoDesk on Facebook"
-              >
+              <a href="https://www.facebook.com/" target="_blank" rel="noreferrer noopener" className="hover:text-ink" aria-label="MonoDesk on Facebook">
                 Facebook
               </a>
             </li>
             <li>
-              <a
-                href="https://www.pinterest.com/"
-                target="_blank"
-                rel="noreferrer noopener"
-                className="hover:text-ink"
-                aria-label="MonoDesk on Pinterest"
-              >
+              <a href="https://www.pinterest.com/" target="_blank" rel="noreferrer noopener" className="hover:text-ink" aria-label="MonoDesk on Pinterest">
                 Pinterest
               </a>
             </li>

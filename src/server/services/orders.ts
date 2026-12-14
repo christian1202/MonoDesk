@@ -164,6 +164,7 @@ interface WriteOrderInput {
   input: CheckoutInput;
   lines: readonly CartPreviewLine[];
   totalCentavos: number;
+  userId: number | null;
 }
 
 /**
@@ -173,7 +174,7 @@ interface WriteOrderInput {
  */
 async function writeOrder(db: Database, payload: WriteOrderInput): Promise<void> {
   const timestamp = nowIso();
-  const { orderNumber, input, lines, totalCentavos } = payload;
+  const { orderNumber, input, lines, totalCentavos, userId } = payload;
 
   const stockUpdates = lines.map((line) =>
     db
@@ -184,6 +185,7 @@ async function writeOrder(db: Database, payload: WriteOrderInput): Promise<void>
 
   const orderInsert = db.insert(orders).values({
     orderNumber,
+    userId,
     customerName: input.customerName,
     customerEmail: input.customerEmail,
     customerEmailNormalized: input.customerEmail.trim().toLowerCase(),
@@ -224,7 +226,11 @@ async function writeOrder(db: Database, payload: WriteOrderInput): Promise<void>
   }
 }
 
-export async function createOrder(db: Database, input: CheckoutInput): Promise<OrderDetail> {
+export async function createOrder(
+  db: Database,
+  input: CheckoutInput,
+  userId: number | null = null,
+): Promise<OrderDetail> {
   const merged = mergeLines(input.items);
   const preview = await buildPreview(db, merged);
 
@@ -253,7 +259,7 @@ export async function createOrder(db: Database, input: CheckoutInput): Promise<O
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const orderNumber = makeOrderNumber();
     try {
-      await writeOrder(db, { orderNumber, input, lines: preview.lines, totalCentavos });
+      await writeOrder(db, { orderNumber, input, lines: preview.lines, totalCentavos, userId });
       const created = await findOrderIdByNumber(db, orderNumber);
       if (!created) {
         throw new HttpError(500, "Your order was saved but could not be loaded.", { code: "ORDER_LOAD_FAILED" });
@@ -402,4 +408,35 @@ export async function updateOrderStatus(db: Database, id: number, next: OrderSta
   }
 
   return getOrderDetail(db, id);
+}
+/** Order detail scoped to its owner: a mismatched or unknown number is a 404, never a 403. */
+export async function getAccountOrder(db: Database, userId: number, orderNumber: string): Promise<OrderDetail> {
+  const [row] = await db
+    .select({ id: orders.id })
+    .from(orders)
+    .where(and(eq(orders.orderNumber, orderNumber.trim().toUpperCase()), eq(orders.userId, userId)))
+    .limit(1);
+
+  if (!row) {
+    throw new HttpError(404, "Order not found.", { code: "ORDER_NOT_FOUND" });
+  }
+  return getOrderDetail(db, row.id);
+}
+/** Guest order tracking: the number and the email on the order must both match. */
+export async function trackOrder(db: Database, orderNumber: string, email: string): Promise<OrderDetail> {
+  const [row] = await db
+    .select({ id: orders.id })
+    .from(orders)
+    .where(
+      and(
+        eq(orders.orderNumber, orderNumber.trim().toUpperCase()),
+        eq(orders.customerEmailNormalized, email.trim().toLowerCase()),
+      ),
+    )
+    .limit(1);
+
+  if (!row) {
+    throw new HttpError(404, "No order matches those details.", { code: "ORDER_NOT_FOUND" });
+  }
+  return getOrderDetail(db, row.id);
 }

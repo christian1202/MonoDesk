@@ -98,4 +98,32 @@ Security
   PASS  X-Frame-Options is DENY
   PASS  Referrer-Policy is set
 
-76 passed, 0 failed
+Customer accounts
+  PASS  register creates an account with 201
+  PASS  register sets a session cookie
+  PASS  session cookie is HttpOnly
+  PASS  duplicate email is rejected case-insensitively with 409
+  PASS  weak password is rejected with 400
+  PASS  session resolves the signed-in customer
+  PASS  me without a session answers 200 with a null user
+  PASS  profile update persists delivery details
+  PASS  account order history is readable when signed in
+  PASS  account order history requires a session
+  PASS  logout responds ok
+  PASS  session is invalid after logout
+  PASS  wrong password returns 401
+  PASS  login succeeds with remember me
+  PASS  remember me issues a 30-day cookie
+  PASS  forgot password answers ok
+  PASS  local environment returns a reset link
+  PASS  reset password with a valid token succeeds
+  PASS  a reset token cannot be reused
+  PASS  login works with the new password
+  PASS  the old password no longer works
+
+Guest order tracking
+  PASS  tracking returns the order for matching details
+  PASS  tracking with the wrong email returns 404
+  PASS  another customer cannot open that order
+
+100 passed, 0 failed

@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { Link, NavLink } from "react-router-dom";
+import { Link, NavLink, useNavigate } from "react-router-dom";
 import type { StoreCategory } from "../../shared/dto";
 import { api } from "../lib/api";
+import { useAuth } from "../lib/auth";
 import { useCart } from "../lib/cart";
 import { cx } from "./ui";
 
@@ -9,6 +10,8 @@ const NAV_LINK = "text-[11px] font-medium uppercase tracking-[0.18em] transition
 
 export function SiteHeader() {
   const { totalQuantity } = useCart();
+  const { user, loading, signOut } = useAuth();
+  const navigate = useNavigate();
   const [categories, setCategories] = useState<StoreCategory[]>([]);
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -20,11 +23,27 @@ export function SiteHeader() {
     return () => controller.abort();
   }, []);
 
+  const initials = user
+    ? user.name
+        .split(" ")
+        .map((part) => part[0])
+        .filter(Boolean)
+        .slice(0, 2)
+        .join("")
+        .toUpperCase()
+    : "";
+
+  async function handleSignOut() {
+    await signOut();
+    setMenuOpen(false);
+    navigate("/");
+  }
+
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-paper">
+    <header className="sticky top-0 z-40 border-b border-line bg-paper/95 backdrop-blur-none">
       <a
         href="#content"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-2 focus:z-50 focus:rounded-sm focus:bg-ink focus:px-3 focus:py-2 focus:text-xs focus:text-paper"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-2 focus:z-50 focus:rounded-full focus:bg-ink focus:px-4 focus:py-2 focus:text-xs focus:text-paper"
       >
         Skip to content
       </a>
@@ -57,18 +76,54 @@ export function SiteHeader() {
         </nav>
 
         <div className="flex items-center gap-1">
+          {loading ? null : user ? (
+            <details className="group relative hidden md:block">
+              <summary className="flex h-10 cursor-pointer list-none items-center gap-2 rounded-full pl-1 pr-3 text-[11px] font-medium uppercase tracking-[0.14em] text-ink transition-colors hover:bg-paper-deep [&::-webkit-details-marker]:hidden">
+                <span className="grid size-8 place-items-center rounded-full bg-ink text-[11px] text-paper">{initials}</span>
+                <span className="max-w-24 truncate normal-case tracking-normal">{user.name.split(" ")[0]}</span>
+              </summary>
+              <div className="absolute right-0 top-12 w-56 overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_24px_60px_-32px_rgba(23,24,26,0.5)]">
+                <div className="border-b border-line px-4 py-3">
+                  <p className="truncate text-sm font-medium text-ink">{user.name}</p>
+                  <p className="truncate text-xs text-muted">{user.email}</p>
+                </div>
+                <Link to="/account" className="block px-4 py-2.5 text-sm text-ink-soft hover:bg-paper-deep">
+                  Profile and orders
+                </Link>
+                <Link to="/track-order" className="block px-4 py-2.5 text-sm text-ink-soft hover:bg-paper-deep">
+                  Track an order
+                </Link>
+                <button
+                  type="button"
+                  onClick={handleSignOut}
+                  className="block w-full px-4 py-2.5 text-left text-sm text-ink-soft hover:bg-paper-deep"
+                >
+                  Sign out
+                </button>
+              </div>
+            </details>
+          ) : (
+            <Link
+              to="/login"
+              className="hidden h-10 items-center rounded-full px-4 text-[11px] font-medium uppercase tracking-[0.16em] text-ink transition-colors hover:bg-paper-deep md:inline-flex"
+            >
+              Sign in
+            </Link>
+          )}
+
           <Link
             to="/cart"
-            className="relative inline-flex h-10 items-center gap-2 rounded-sm px-3 text-[11px] font-medium uppercase tracking-[0.16em] text-ink transition-colors hover:bg-paper-deep"
+            className="relative inline-flex h-10 items-center gap-2 rounded-full px-3 text-[11px] font-medium uppercase tracking-[0.16em] text-ink transition-colors hover:bg-paper-deep"
           >
             Cart
             <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-ink px-1.5 py-0.5 text-[10px] text-paper tabular-nums">
               {totalQuantity}
             </span>
           </Link>
+
           <button
             type="button"
-            className="inline-flex size-10 items-center justify-center rounded-sm text-ink transition-colors hover:bg-paper-deep md:hidden"
+            className="inline-flex size-10 items-center justify-center rounded-full text-ink transition-colors hover:bg-paper-deep md:hidden"
             aria-expanded={menuOpen}
             aria-controls="mobile-menu"
             aria-label={menuOpen ? "Close menu" : "Open menu"}
@@ -76,17 +131,11 @@ export function SiteHeader() {
           >
             <span className="relative block h-3 w-4">
               <span
-                className={cx(
-                  "absolute left-0 h-px w-4 bg-current transition-transform",
-                  menuOpen ? "top-1.5 rotate-45" : "top-0",
-                )}
+                className={cx("absolute left-0 h-px w-4 bg-current transition-transform", menuOpen ? "top-1.5 rotate-45" : "top-0")}
               />
               <span className={cx("absolute left-0 top-1.5 h-px w-4 bg-current transition-opacity", menuOpen && "opacity-0")} />
               <span
-                className={cx(
-                  "absolute left-0 h-px w-4 bg-current transition-transform",
-                  menuOpen ? "top-1.5 -rotate-45" : "top-3",
-                )}
+                className={cx("absolute left-0 h-px w-4 bg-current transition-transform", menuOpen ? "top-1.5 -rotate-45" : "top-3")}
               />
             </span>
           </button>
@@ -95,12 +144,7 @@ export function SiteHeader() {
 
       {menuOpen ? (
         <nav id="mobile-menu" className="border-t border-line bg-paper px-4 pb-4 pt-2 md:hidden" aria-label="Store">
-          <NavLink
-            to="/products"
-            end
-            onClick={() => setMenuOpen(false)}
-            className="block border-b border-line py-3 text-sm text-ink"
-          >
+          <NavLink to="/products" end onClick={() => setMenuOpen(false)} className="block border-b border-line py-3 text-sm text-ink">
             Shop all
           </NavLink>
           {categories.map((category) => (
@@ -114,6 +158,38 @@ export function SiteHeader() {
               <span className="text-xs text-muted tabular-nums">{category.productCount}</span>
             </NavLink>
           ))}
+
+          <div className="mt-4 rounded-2xl bg-paper-deep px-4 py-3">
+            {user ? (
+              <div className="space-y-2">
+                <p className="text-sm font-medium text-ink">{user.name}</p>
+                <p className="truncate text-xs text-muted">{user.email}</p>
+                <div className="flex flex-wrap gap-4 pt-1 text-sm">
+                  <Link to="/account" onClick={() => setMenuOpen(false)} className="underline underline-offset-4">
+                    Profile
+                  </Link>
+                  <Link to="/track-order" onClick={() => setMenuOpen(false)} className="underline underline-offset-4">
+                    Track order
+                  </Link>
+                  <button type="button" onClick={handleSignOut} className="underline underline-offset-4">
+                    Sign out
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center justify-between gap-4">
+                <span className="text-sm text-muted">Have an account?</span>
+                <span className="flex gap-4 text-sm">
+                  <Link to="/login" onClick={() => setMenuOpen(false)} className="font-medium underline underline-offset-4">
+                    Sign in
+                  </Link>
+                  <Link to="/register" onClick={() => setMenuOpen(false)} className="underline underline-offset-4">
+                    Create
+                  </Link>
+                </span>
+              </div>
+            )}
+          </div>
         </nav>
       ) : null}
     </header>

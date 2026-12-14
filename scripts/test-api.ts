@@ -92,6 +92,15 @@ function sessionCookie(result: CallResult): string {
   return "";
 }
 
+function customerCookie(result: CallResult): string {
+  for (const raw of result.setCookies) {
+    if (raw.startsWith("monodesk_session=")) {
+      return raw.split(";")[0] ?? "";
+    }
+  }
+  return "";
+}
+
 async function productBySlug(slug: string): Promise<any> {
   const result = await call("GET", `/api/store/products/${slug}`);
   return result.body?.product;
@@ -417,6 +426,93 @@ async function main(): Promise<void> {
   check("CSP header is present", (headersProbe.headers.get("content-security-policy") ?? "").includes("default-src 'self'"), headersProbe.headers.get("content-security-policy"));
   check("X-Frame-Options is DENY", headersProbe.headers.get("x-frame-options") === "DENY");
   check("Referrer-Policy is set", headersProbe.headers.get("referrer-policy") === "strict-origin-when-cross-origin");
+
+
+  console.log("\nCustomer accounts");
+  const unique = Date.now().toString(36);
+  const accountEmail = "qa." + unique + "@example.com";
+  const accountPassword = "DeskQa2026pass";
+
+  const register = await call("POST", "/api/auth/register", {
+    body: { name: "QA Customer", email: accountEmail, password: accountPassword, contactNumber: "+63 917 000 0001", remember: true },
+  });
+  check("register creates an account with 201", register.status === 201, register.body);
+  const userCookie = customerCookie(register);
+  check("register sets a session cookie", userCookie.startsWith("monodesk_session="), userCookie);
+  check("session cookie is HttpOnly", register.setCookies.some((value) => /httponly/i.test(value)), register.setCookies);
+
+  const duplicateAccount = await call("POST", "/api/auth/register", {
+    body: { name: "QA Customer", email: accountEmail.toUpperCase(), password: accountPassword },
+  });
+  check("duplicate email is rejected case-insensitively with 409", duplicateAccount.status === 409 && duplicateAccount.body?.error?.code === "EMAIL_TAKEN", duplicateAccount.body);
+
+  const weakPassword = await call("POST", "/api/auth/register", {
+    body: { name: "QA Customer", email: "weak." + unique + "@example.com", password: "short" },
+  });
+  check("weak password is rejected with 400", weakPassword.status === 400, weakPassword.status);
+
+  const accountMe = await call("GET", "/api/auth/me", { cookie: userCookie });
+  check("session resolves the signed-in customer", accountMe.status === 200 && accountMe.body?.user?.email === accountEmail, accountMe.body);
+
+  const noSession = await call("GET", "/api/auth/me");
+  check("me without a session answers 200 with a null user", noSession.status === 200 && noSession.body?.user === null, noSession.body);
+
+  const profileUpdate = await call("PATCH", "/api/auth/profile", {
+    cookie: userCookie,
+    body: { name: "QA Customer", contactNumber: "+63 917 555 9999", deliveryAddress: "9 Test Lane, Makati City" },
+  });
+  check("profile update persists delivery details", profileUpdate.status === 200 && profileUpdate.body?.user?.deliveryAddress === "9 Test Lane, Makati City", profileUpdate.body);
+
+  const accountOrders = await call("GET", "/api/account/orders", { cookie: userCookie });
+  check("account order history is readable when signed in", accountOrders.status === 200 && Array.isArray(accountOrders.body?.orders), accountOrders.body);
+
+  const guestOrders = await call("GET", "/api/account/orders");
+  check("account order history requires a session", guestOrders.status === 401, guestOrders.status);
+
+  const accountOut = await call("POST", "/api/auth/logout", { cookie: userCookie });
+  check("logout responds ok", accountOut.status === 200, accountOut.body);
+  const afterLogout = await call("GET", "/api/auth/me", { cookie: userCookie });
+  check("session is invalid after logout", afterLogout.status === 200 && afterLogout.body?.user === null, afterLogout.body);
+
+  const wrongPassword = await call("POST", "/api/auth/login", { body: { email: accountEmail, password: "not-the-password" } });
+  check("wrong password returns 401", wrongPassword.status === 401, wrongPassword.status);
+
+  const rememberLogin = await call("POST", "/api/auth/login", { body: { email: accountEmail, password: accountPassword, remember: true } });
+  check("login succeeds with remember me", rememberLogin.status === 200, rememberLogin.body);
+  const rememberCookie = rememberLogin.setCookies.find((value) => value.startsWith("monodesk_session=")) ?? "";
+  const rememberMaxAge = Number(/max-age=(\d+)/i.exec(rememberCookie)?.[1] ?? 0);
+  check("remember me issues a 30-day cookie", rememberMaxAge >= 2_592_000, rememberMaxAge);
+
+  const forgot = await call("POST", "/api/auth/forgot", { body: { email: accountEmail } });
+  check("forgot password answers ok", forgot.status === 200 && forgot.body?.ok === true, forgot.body);
+  const resetUrl: string | null = forgot.body?.resetUrl ?? null;
+  check("local environment returns a reset link", typeof resetUrl === "string" && resetUrl.includes("token="), resetUrl);
+
+  const resetToken = resetUrl ? new URL(resetUrl).searchParams.get("token") ?? "" : "";
+  const reset = await call("POST", "/api/auth/reset", { body: { token: resetToken, password: "DeskQa2027pass" } });
+  check("reset password with a valid token succeeds", reset.status === 200, reset.body);
+  const reuseReset = await call("POST", "/api/auth/reset", { body: { token: resetToken, password: "DeskQa2028pass" } });
+  check("a reset token cannot be reused", reuseReset.status === 400, reuseReset.status);
+
+  const newLogin = await call("POST", "/api/auth/login", { body: { email: accountEmail, password: "DeskQa2027pass" } });
+  check("login works with the new password", newLogin.status === 200, newLogin.body);
+  const oldLogin = await call("POST", "/api/auth/login", { body: { email: accountEmail, password: accountPassword } });
+  check("the old password no longer works", oldLogin.status === 401, oldLogin.status);
+
+  console.log("\nGuest order tracking");
+  const tracked = await call("POST", "/api/store/orders/track", {
+    body: { orderNumber: order?.orderNumber, email: "ana@example.com" },
+  });
+  check("tracking returns the order for matching details", tracked.status === 200 && tracked.body?.order?.orderNumber === order?.orderNumber, tracked.body);
+
+  const trackedWrongEmail = await call("POST", "/api/store/orders/track", {
+    body: { orderNumber: order?.orderNumber, email: "someone.else@example.com" },
+  });
+  check("tracking with the wrong email returns 404", trackedWrongEmail.status === 404, trackedWrongEmail.status);
+
+  const otherCookie = customerCookie(newLogin);
+  const accountOrderLink = await call("GET", "/api/account/orders/" + (order?.orderNumber ?? ""), { cookie: otherCookie });
+  check("another customer cannot open that order", accountOrderLink.status === 404, accountOrderLink.status);
 
   console.log(`\n${passed} passed, ${failed} failed`);
   if (failures.length > 0) {

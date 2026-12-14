@@ -1,12 +1,15 @@
 # Evidence
 
-Everything in this folder was produced by running the application in this repository. Nothing is a mock-up.
+Everything in this folder was produced by running the application in this repository against a real local D1 database. Nothing is a mock-up.
 
 | Artifact | What it proves | Reproduce with |
 | --- | --- | --- |
-| `api-test-log.txt` | 76 API acceptance checks pass against a live dev server | `npm run test:api` (with `npm run dev` running) |
-| `screenshots/` | Every storefront and admin screen at 1280 px and 375 px, no console errors, no overflow | `npm run test:ui` |
-| `video/monodesk-demo.mp4` | The end-to-end walkthrough: browse, filter, cart, checkout, admin, order lifecycle, mobile | `npm run evidence:video` then `npm run evidence:mp4` |
+| `api-test-log.txt` | 100 API acceptance checks pass against a live dev server | `npm run test:api` (with `npm run dev` running) |
+| `test-log.txt` | The full verification transcript: typecheck, production build, API suite, UI sweep, wrangler deploy dry-run | the commands in that file |
+| `ui-report.json` | Machine-readable UI sweep: per-route overflow, clipped controls, console errors, purchase flow, tracking flow | `npm run test:ui` |
+| `screenshots/` | Every storefront, account and admin screen at 1280 px and 375 px (44 PNG files) | `npm run test:ui` |
+| `image-sources.json` | Per-product photo provenance and licence | `scripts/fetch-images.mjs` |
+| `video/monodesk-demo.mp4` | The end-to-end walkthrough (desktop + mobile) | `npm run evidence:video` then `npm run evidence:mp4` |
 
 ## api-test-log.txt
 
@@ -21,37 +24,58 @@ The full stdout of `scripts/test-api.ts`, which drives the real HTTP API with `f
 - the status machine: legal chain, backward transition `409` with an allowed list, terminal states;
 - cancellation restocking exactly once - and a second cancel rejected without a second restock;
 - CRUD guards (duplicate names, referenced deletes) and product-snapshot immutability;
-- security: cross-origin POST `403`, login brute-force `429` with retry-after, JSON 404, CSP and `X-Frame-Options` headers.
+- customer accounts: register, duplicate email `409`, weak password `400`, login, profile update, order history scoping, logout invalidation, "remember me" 30-day cookie, password reset (single use, old password stops working);
+- guest order tracking: matching details `200`, wrong email `404`, another customer `404`;
+- security: cross-origin POST `403`, brute-force `429` with retry-after, JSON 404, CSP and `X-Frame-Options` headers.
 
-The last run ends with `76 passed, 0 failed`.
+The last run ends with `100 passed, 0 failed`.
 
-## screenshots
+## ui-report.json and screenshots
 
-Full-page captures from `scripts/ui-check.mjs` (Chromium, real dev server). Every page is captured at both widths:
+Full-page captures from `scripts/ui-check.mjs` (Chromium, real dev server). Every page is captured at both widths; two mid-flow states (pre-filled checkout, tracking result) are desktop-only, and the 375 px account shot was captured separately from the same signed-in session:
 
-**Storefront** - `home`, `products`, `products-q-pen-sort-price-asc` (search + category + sort at once), `products-brass-task-lamp` (product detail), `cart`, `cart-after-add`, `checkout`, `order-confirmation`.
+**Storefront** - `home`, `products`, `products-q-pen-sort-price-asc` (search + category + sort at once), `products-brass-task-lamp` (product detail), `cart`, `cart-after-add`, `checkout`, `checkout-prefilled`, `order-confirmation`, `track-order`, `track-order-result`, `support-shipping-returns`, `studio-materials`.
+
+**Accounts** - `login`, `register`, `forgot-password`, `account` (profile, password, order history).
 
 **Admin console** - `admin-login`, `admin-overview`, `admin-products`, `admin-categories`, `admin-orders`, `admin-customers`, plus individual order detail captures (`admin-orders-<id>`).
 
 Each file is prefixed with the viewport width: `1280-*.png` (desktop) and `375-*.png` (mobile). The audit behind these shots asserts, per page: zero console errors, zero uncaught page errors, no horizontal page overflow (`scrollWidth - clientWidth <= scrollbar`), no controls clipped outside the viewport, and exactly one `h1`. The only intentional exception is the admin mobile nav row, which scrolls horizontally on purpose.
 
-The confirmation screenshot is not staged: the script adds two products to the cart, fills the checkout form, clicks *Place order*, and waits for the real `/order/ORD-...` route before capturing.
+Nothing is staged: the script adds two products to the cart, signs in as the demo customer, checks the pre-filled checkout, clicks *Place order*, waits for the real `/order/ORD-...` route, then tracks that order from `/track-order`.
 
 ## video
 
 `monodesk-demo.mp4` is assembled from two Playwright screen recordings, in order:
 
-1. **Desktop, 1280 x 800** - title cards between chapters, then home page, catalogue filtering, a product page, cart preview, checkout, the confirmation page, admin login, the KPI dashboard, a product price edit reflected on the storefront, the order lifecycle, the customer list, and the closing card. The price edit is reverted at the end so the seed data is left as it was.
-2. **Mobile, 375 x 812** - the phone menu, the two-column catalogue, a product page, and the stacked admin cards.
+1. **Desktop, 1280 x 800** - chapter cards between segments: home page, catalogue filtering, a product page, the server-side cart, signing in to an account, a pre-filled checkout, the confirmation, order history plus guest tracking, admin login, the KPI dashboard, a product price edit reflected on the storefront, the order lifecycle, the customer list, and the closing card. The price edit is reverted at the end so the seed data is left as it was.
+2. **Mobile, 375 x 812** - the phone menu, the two-column catalogue, a product page, sign-in and the account page, order tracking, and the stacked admin cards.
 
-The raw `.webm` recordings are intermediate and git-ignored; `npm run evidence:mp4` rebuilds the MP4 from them, padding the mobile clip onto the desktop canvas and speeding up only if the total would exceed the 3-5 minute brief.
+The assembled cut is **3 min 23 s at 1280x800, 4.4 MB** - inside the 3-5 minute brief. The raw `.webm` recordings are intermediate and git-ignored; `npm run evidence:mp4` rebuilds the MP4 from them, padding the mobile clip onto the desktop canvas and speeding up only if the total would exceed the brief.
+
+## How the brief's checks map to evidence
+
+| # | Check in the brief | Where it is proven |
+| --- | --- | --- |
+| 1 | Search, category filter and price sort combine; empty and invalid states | `api-test-log.txt` (store catalogue), `1280-products-q-pen-sort-price-asc.png`, `1280-products.png` |
+| 2 | Cart merges duplicates, persists, and the 325.50 math is exact | `api-test-log.txt` (cart preview, money), `1280-cart.png`, `1280-cart-after-add.png` |
+| 3 | Empty checkout, invalid fields and invalid quantities are blocked | `api-test-log.txt` (checkout validation), `1280-checkout.png` |
+| 4 | Inactive and zero-stock products cannot be ordered; changes are detected | `api-test-log.txt` (409 out_of_stock / price_changed), `1280-order-confirmation.png` |
+| 5 | Success shows a confirmation, reaches admin, reduces stock, clears the cart | `api-test-log.txt` (order creation), `1280-order-confirmation.png`, `1280-admin-overview.png` |
+| 6 | Admin edits appear on the storefront; referenced records cannot be deleted | `api-test-log.txt` (CRUD guards, immutability), `video` chapter 9-10 |
+| 7 | Valid status transitions save, invalid ones fail, cancel restocks once | `api-test-log.txt` (status machine, cancellation), `1280-admin-orders-<id>.png` |
+| 8 | Completed totals and unique-email counts match | `api-test-log.txt` (overview), `1280-admin-overview.png`, `1280-admin-customers.png` |
+| 9 | Order snapshots stay immutable; data persists across restarts | `api-test-log.txt` (immutability), `1280-admin-orders-<id>.png` |
+| 10 | All screens clean at 375 px and 1280 px, no console errors | `ui-report.json` (0 console errors, 0 page errors, no layout issues), all `375-*.png` and `1280-*.png` |
+| + | Accounts: register, sign in, remember me, forgot/reset, profile, order history | `api-test-log.txt` (customer accounts), `1280-login.png`, `1280-register.png`, `1280-forgot-password.png`, `1280-account.png` |
+| + | Guest order tracking | `api-test-log.txt` (tracking), `1280-track-order.png`, `1280-track-order-result.png` |
 
 ## A note on state
 
-The screenshots and video were captured against the local D1 database after scripted purchases, so the dashboard shows non-zero numbers instead of an empty console. The screenshot set was taken with 8 orders on file (PHP 725.50 completed, 3 customers); the video was recorded after its own checkout, so it shows 12 orders. Both are real reads of D1 - the counts differ only because each run places its own orders. To get back to a clean seed:
+The screenshots and video were captured against the local D1 database after scripted purchases, so the dashboard shows non-zero numbers instead of an empty console. Both are real reads of D1; the counts differ between runs only because each run places its own orders. To get back to a clean seed:
 
 `@bash
 npm run db:reset
 `@
 
-`db:reset` deletes only `.wrangler/state/v3/d1` (it refuses to run outside the project), re-applies migrations and re-seeds.
+`db:reset` deletes only `.wrangler/state/v3/d1` (it refuses to run outside the project), re-applies both migrations and re-seeds the catalogue plus the demo customer.

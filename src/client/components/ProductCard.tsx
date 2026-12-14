@@ -16,7 +16,7 @@ export function ProductCard({ product, onAdd, eager = false }: ProductCardProps)
     <article className="group flex flex-col">
       <Link
         to={"/products/" + product.slug}
-        className="block overflow-hidden rounded-sm border border-line bg-paper-deep"
+        className="block overflow-hidden rounded-2xl border border-line bg-paper-deep"
         tabIndex={-1}
         aria-hidden="true"
       >
@@ -27,7 +27,7 @@ export function ProductCard({ product, onAdd, eager = false }: ProductCardProps)
           height={900}
           loading={eager ? "eager" : "lazy"}
           decoding="async"
-          className="aspect-[4/3] w-full object-cover transition-opacity group-hover:opacity-90"
+          className="aspect-[4/3] w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
         />
       </Link>
 

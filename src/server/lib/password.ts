@@ -49,3 +49,26 @@ export async function verifyPassword(password: string, stored: string): Promise<
 
   return timingSafeEqual(new Uint8Array(derived), parsed.hash);
 }
+
+const DEFAULT_ITERATIONS = 150_000;
+const SALT_BYTES = 16;
+
+function toBase64(bytes: Uint8Array): string {
+  let binary = "";
+  for (const byte of bytes) {
+    binary += String.fromCharCode(byte);
+  }
+  return btoa(binary);
+}
+
+/** Hashes a password with PBKDF2-SHA256 at 150k iterations and a fresh 16-byte salt. */
+export async function hashPassword(password: string, iterations = DEFAULT_ITERATIONS): Promise<string> {
+  const salt = crypto.getRandomValues(new Uint8Array(SALT_BYTES));
+  const keyMaterial = await crypto.subtle.importKey("raw", utf8(password), "PBKDF2", false, ["deriveBits"]);
+  const derived = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", hash: "SHA-256", salt: salt as unknown as BufferSource, iterations },
+    keyMaterial,
+    KEY_LENGTH_BITS,
+  );
+  return `pbkdf2-sha256$${iterations}$${toBase64(salt)}$${toBase64(new Uint8Array(derived))}`;
+}

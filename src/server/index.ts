@@ -3,7 +3,10 @@ import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { HttpError } from "./lib/errors";
 import { originGuard, securityHeaders } from "./middleware/security";
 import { withDb } from "./middleware/db";
+import { attachUser } from "./middleware/session";
+import { accountRoutes } from "./routes/account";
 import { adminRoutes } from "./routes/admin";
+import { authRoutes } from "./routes/auth";
 import { storeRoutes } from "./routes/store";
 import type { AppContext } from "./types";
 
@@ -12,9 +15,12 @@ const app = new Hono<AppContext>();
 app.use("*", withDb);
 app.use("*", securityHeaders());
 app.use("/api/*", originGuard);
+app.use("/api/*", attachUser);
 
 app.get("/api/health", (c) => c.json({ ok: true, service: "monodesk" }));
 
+app.route("/api/auth", authRoutes);
+app.route("/api/account", accountRoutes);
 app.route("/api/store", storeRoutes);
 app.route("/api/admin", adminRoutes);
 

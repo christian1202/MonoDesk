@@ -1,9 +1,10 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { PAYMENT_METHODS, type PaymentMethod } from "../../../shared/order-rules";
 import type { OrderDetail } from "../../../shared/dto";
 import { Alert, Button, ErrorNotice, Field, inputClass, SectionHeading, textareaClass } from "../../components/ui";
 import { api, ApiError, fieldErrors } from "../../lib/api";
+import { useAuth } from "../../lib/auth";
 import { useCart } from "../../lib/cart";
 import { formatCentavos, pluralise } from "../../lib/format";
 
@@ -23,11 +24,15 @@ const PAYMENT_COPY: Record<PaymentMethod, string> = {
 export function CheckoutPage() {
   const navigate = useNavigate();
   const { items, subtotalCentavos, clear } = useCart();
+  // Signed-in customers arrive with their saved details already filled in. The session
+  // resolves after the first render, so the effect below tops up any empty field once it
+  // arrives, without ever overwriting something the customer has typed.
+  const { user } = useAuth();
   const [form, setForm] = useState({
-    customerName: "",
-    customerEmail: "",
-    contactNumber: "",
-    deliveryAddress: "",
+    customerName: user?.name ?? "",
+    customerEmail: user?.email ?? "",
+    contactNumber: user?.contactNumber ?? "",
+    deliveryAddress: user?.deliveryAddress ?? "",
     paymentMethod: "Cash on Delivery" as PaymentMethod,
     notes: "",
   });
@@ -37,6 +42,17 @@ export function CheckoutPage() {
   // Once an order is placed we clear the cart; that must not bounce the
   // customer back to the empty-cart page, so the redirect is skipped after submit.
   const submittedRef = useRef(false);
+
+  useEffect(() => {
+    if (!user) return;
+    setForm((current) => ({
+      ...current,
+      customerName: current.customerName || user.name,
+      customerEmail: current.customerEmail || user.email,
+      contactNumber: current.contactNumber || (user.contactNumber ?? ""),
+      deliveryAddress: current.deliveryAddress || (user.deliveryAddress ?? ""),
+    }));
+  }, [user]);
 
   if (items.length === 0 && !submittedRef.current) {
     return <Navigate to="/cart" replace />;

@@ -7,17 +7,17 @@ export function cx(...values: (string | false | null | undefined)[]): string {
 }
 
 export const inputClass =
-  "h-10 w-full rounded-sm border border-line-strong bg-surface px-3 text-sm text-ink outline-none transition-colors placeholder:text-muted/70 focus:border-accent";
+  "h-11 w-full rounded-xl border border-line-strong bg-surface px-3.5 text-sm text-ink outline-none transition-[border-color,box-shadow] placeholder:text-muted/70 focus:border-accent focus:ring-4 focus:ring-accent/10";
 
 export const textareaClass =
-  "min-h-24 w-full rounded-sm border border-line-strong bg-surface px-3 py-2 text-sm leading-relaxed text-ink outline-none transition-colors placeholder:text-muted/70 focus:border-accent";
+  "min-h-28 w-full rounded-xl border border-line-strong bg-surface px-3.5 py-3 text-sm leading-relaxed text-ink outline-none transition-[border-color,box-shadow] placeholder:text-muted/70 focus:border-accent focus:ring-4 focus:ring-accent/10";
 
 type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 type ButtonSize = "sm" | "md" | "lg";
 
 const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
-  primary: "bg-ink text-paper hover:bg-ink-soft",
-  secondary: "border border-line-strong bg-surface text-ink hover:bg-paper-deep",
+  primary: "bg-ink text-paper shadow-[0_10px_24px_-16px_rgba(23,24,26,0.9)] hover:bg-ink-soft",
+  secondary: "border border-line-strong bg-surface text-ink hover:border-ink/40 hover:bg-paper-deep",
   ghost: "text-ink hover:bg-paper-deep",
   danger: "border border-[#d8b6b0] bg-[#f8ecea] text-[#7c3a34] hover:bg-[#f3dedb]",
 };
@@ -46,7 +46,7 @@ export function Button({
   return (
     <button
       className={cx(
-        "inline-flex items-center justify-center gap-2 rounded-sm font-medium tracking-wide transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+        "inline-flex items-center justify-center gap-2 rounded-full font-medium tracking-wide transition-[background-color,border-color,color] duration-150 disabled:cursor-not-allowed disabled:opacity-50",
         BUTTON_VARIANTS[variant],
         BUTTON_SIZES[size],
         className,
@@ -168,7 +168,7 @@ const ALERT_TONES: Record<AlertTone, string> = {
 
 export function Alert({ tone = "info", title, children }: { tone?: AlertTone; title?: string; children?: ReactNode }) {
   return (
-    <div className={cx("rounded-sm border px-4 py-3 text-sm leading-relaxed", ALERT_TONES[tone])} role={tone === "error" ? "alert" : undefined}>
+    <div className={cx("rounded-2xl border px-4 py-3 text-sm leading-relaxed", ALERT_TONES[tone])} role={tone === "error" ? "alert" : undefined}>
       {title ? <p className="mb-1 font-medium">{title}</p> : null}
       {children}
     </div>
@@ -203,7 +203,7 @@ interface EmptyStateProps {
 
 export function EmptyState({ title, description, action }: EmptyStateProps) {
   return (
-    <div className="flex flex-col items-center justify-center gap-3 rounded-sm border border-dashed border-line-strong bg-surface px-6 py-16 text-center">
+    <div className="flex flex-col items-center justify-center gap-3 rounded-3xl border border-dashed border-line-strong bg-surface px-6 py-16 text-center">
       <p className="font-display text-xl text-ink">{title}</p>
       {description ? <p className="max-w-sm text-sm leading-relaxed text-muted">{description}</p> : null}
       {action ? <div className="pt-1">{action}</div> : null}
@@ -212,5 +212,5 @@ export function EmptyState({ title, description, action }: EmptyStateProps) {
 }
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={cx("animate-pulse rounded-sm bg-paper-deep", className)} />;
+  return <div className={cx("animate-pulse rounded-xl bg-paper-deep", className)} />;
 }

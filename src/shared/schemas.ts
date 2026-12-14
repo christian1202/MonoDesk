@@ -88,6 +88,70 @@ export const orderStatusSchema = z.object({
   status: z.enum(ORDER_STATUSES, "Unknown order status"),
 });
 
+
+const passwordSchema = z
+  .string()
+  .min(8, "Use at least 8 characters")
+  .max(200, "Password is too long")
+  .regex(/[A-Za-z]/, "Include at least one letter")
+  .regex(/\d/, "Include at least one number");
+
+const optionalContact = z
+  .string()
+  .trim()
+  .max(40, "Contact number is too long")
+  .regex(/^[+()\-\s\d]*$/, "Contact number may contain digits, spaces, +, - and parentheses")
+  .optional();
+
+const optionalAddress = z.string().trim().max(500, "Address must be 500 characters or fewer").optional();
+
+export const registerSchema = z.object({
+  name: customerNameSchema,
+  email: customerEmailSchema,
+  password: passwordSchema,
+  contactNumber: optionalContact,
+  deliveryAddress: optionalAddress,
+  remember: z.boolean().optional(),
+});
+
+export const loginSchema = z.object({
+  email: customerEmailSchema,
+  password: z.string().min(1, "Password is required").max(200),
+  remember: z.boolean().optional(),
+});
+
+export const forgotPasswordSchema = z.object({ email: customerEmailSchema });
+
+export const trackOrderSchema = z.object({
+  orderNumber: z.string().trim().min(4, "Enter your order number").max(40),
+  email: customerEmailSchema,
+});
+
+export const resetPasswordSchema = z.object({
+  token: z.string().trim().min(20, "This reset link is invalid").max(200),
+  password: passwordSchema,
+});
+
+export const updateProfileSchema = z
+  .object({
+    name: customerNameSchema.optional(),
+    contactNumber: optionalContact,
+    deliveryAddress: optionalAddress,
+  })
+  .refine((value) => Object.keys(value).length > 0, "Provide at least one field to update");
+
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, "Enter your current password").max(200),
+  newPassword: passwordSchema,
+});
+
+export type RegisterInput = z.infer<typeof registerSchema>;
+export type LoginInput = z.infer<typeof loginSchema>;
+export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
+export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
+export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
+export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
+
 export type CartItemInput = z.infer<typeof cartItemSchema>;
 export type CheckoutInput = z.infer<typeof checkoutSchema>;
 export type ProductInput = z.infer<typeof productInputSchema>;

@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { cartPreviewSchema, checkoutSchema } from "../../shared/schemas";
+import { cartPreviewSchema, checkoutSchema, trackOrderSchema } from "../../shared/schemas";
 import { parseBody, parseInput } from "../lib/http";
 import { clientKey, enforceRateLimit } from "../lib/rate-limit";
 import * as catalog from "../services/catalog";
@@ -41,6 +41,17 @@ storeRoutes.post("/cart/preview", async (c) => {
   return c.json(preview);
 });
 
+storeRoutes.post("/orders/track", async (c) => {
+  await enforceRateLimit(
+    c.env.ORDER_RATE_LIMITER,
+    clientKey(c, "track"),
+    "Too many lookups from this connection. Please wait a minute and try again.",
+  );
+  const input = await parseBody(c, trackOrderSchema);
+  const order = await orderService.trackOrder(c.get("db"), input.orderNumber, input.email);
+  return c.json({ order });
+});
+
 storeRoutes.post("/orders", async (c) => {
   await enforceRateLimit(
     c.env.ORDER_RATE_LIMITER,
@@ -48,6 +59,6 @@ storeRoutes.post("/orders", async (c) => {
     "Too many orders from this connection. Please wait a few minutes and try again.",
   );
   const input = await parseBody(c, checkoutSchema);
-  const order = await orderService.createOrder(c.get("db"), input);
+  const order = await orderService.createOrder(c.get("db"), input, c.get("user")?.id ?? null);
   return c.json({ order }, 201);
 });

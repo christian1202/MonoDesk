@@ -1,7 +1,7 @@
 import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 /**
- * Drizzle mirror of migrations/0001_init.sql. The SQL migration is authoritative for
+ * Drizzle mirror of migrations/*.sql. The SQL migrations are authoritative for
  * CHECK constraints, COLLATE NOCASE uniqueness and triggers (Drizzle Kit cannot emit
  * SQLite triggers), while this file powers typed queries.
  */
@@ -36,11 +36,56 @@ export const products = sqliteTable(
   (table) => [index("idx_products_catalog").on(table.isActive, table.categoryId, table.priceCentavos)],
 );
 
+export const users = sqliteTable(
+  "users",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    name: text("name").notNull(),
+    email: text("email").notNull(),
+    emailNormalized: text("email_normalized").notNull().unique(),
+    passwordHash: text("password_hash").notNull(),
+    contactNumber: text("contact_number"),
+    deliveryAddress: text("delivery_address"),
+    createdAt: text("created_at").notNull(),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (table) => [index("idx_users_created_at").on(table.createdAt)],
+);
+
+export const userSessions = sqliteTable(
+  "user_sessions",
+  {
+    id: text("id").primaryKey(),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    expiresAt: text("expires_at").notNull(),
+    remember: integer("remember", { mode: "boolean" }).notNull().default(false),
+    createdAt: text("created_at").notNull(),
+  },
+  (table) => [index("idx_user_sessions_user").on(table.userId), index("idx_user_sessions_expires").on(table.expiresAt)],
+);
+
+export const passwordResets = sqliteTable(
+  "password_resets",
+  {
+    tokenHash: text("token_hash").primaryKey(),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    expiresAt: text("expires_at").notNull(),
+    usedAt: text("used_at"),
+    createdAt: text("created_at").notNull(),
+  },
+  (table) => [index("idx_password_resets_user").on(table.userId)],
+);
+
 export const orders = sqliteTable(
   "orders",
   {
     id: integer("id").primaryKey({ autoIncrement: true }),
     orderNumber: text("order_number").notNull().unique(),
+    userId: integer("user_id").references(() => users.id, { onDelete: "set null" }),
     customerName: text("customer_name").notNull(),
     customerEmail: text("customer_email").notNull(),
     customerEmailNormalized: text("customer_email_normalized").notNull(),
@@ -57,6 +102,7 @@ export const orders = sqliteTable(
     index("idx_orders_created_at").on(table.createdAt),
     index("idx_orders_status").on(table.status),
     index("idx_orders_customer").on(table.customerEmailNormalized),
+    index("idx_orders_user").on(table.userId),
   ],
 );
 
@@ -82,3 +128,4 @@ export type CategoryRow = typeof categories.$inferSelect;
 export type ProductRow = typeof products.$inferSelect;
 export type OrderRow = typeof orders.$inferSelect;
 export type OrderItemRow = typeof orderItems.$inferSelect;
+export type UserRow = typeof users.$inferSelect;

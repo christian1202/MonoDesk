@@ -184,6 +184,22 @@ function buildSql(): string {
     );
   }
 
+  // A ready-made customer account so a reviewer can sign in without registering first.
+  statements.push(
+    `INSERT INTO users (name, email, email_normalized, password_hash, contact_number, delivery_address, created_at, updated_at)
+     VALUES (
+       'QA Customer',
+       'qa.customer@monodesk.demo',
+       'qa.customer@monodesk.demo',
+       'pbkdf2-sha256$150000$Fs0+syGn0dsw8c3jasgCJA==$KZIJ+y3pHIZnMRe6wsN6mPiU5wBHxMISpIdQ74Ht1qk=',
+       '+63 917 555 0114',
+       'Unit 12C The Lerato Tower, 118 Dela Rosa Street, Legazpi Village, Makati City 1229',
+       strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
+       strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+     )
+     ON CONFLICT (email_normalized) DO NOTHING;`,
+  );
+
   return statements.join("\n");
 }
 
@@ -191,7 +207,9 @@ const remote = process.argv.includes("--remote");
 const root = process.cwd();
 const sql = buildSql();
 
-console.log(`Seeding ${products.length} products in ${categories.length} categories (${remote ? "remote" : "local"})...`);
+console.log(
+  `Seeding ${products.length} products in ${categories.length} categories plus one demo customer (${remote ? "remote" : "local"})...`,
+);
 
 const result = spawnSync(
   "npx",

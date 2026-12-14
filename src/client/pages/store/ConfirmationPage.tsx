@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import type { OrderDetail } from "../../../shared/dto";
-import { Alert, Button, EmptyState, Eyebrow, StatusBadge } from "../../components/ui";
+import { Alert, Button, EmptyState, Eyebrow, PageLoader, StatusBadge } from "../../components/ui";
+import { api } from "../../lib/api";
 import { formatCentavos, formatDateTime } from "../../lib/format";
 
 export function ConfirmationPage() {
@@ -9,24 +10,53 @@ export function ConfirmationPage() {
   const location = useLocation();
   const [order, setOrder] = useState<OrderDetail | null>(null);
 
+  const [loading, setLoading] = useState(true);
+
   useEffect(() => {
     const fromState = (location.state as { order?: OrderDetail } | null)?.order;
     if (fromState) {
       setOrder(fromState);
+      setLoading(false);
       return;
     }
+
     try {
       const stored = window.sessionStorage.getItem("monodesk.lastOrder");
       if (stored) {
         const parsed = JSON.parse(stored) as OrderDetail;
         if (parsed.orderNumber === orderNumber) {
           setOrder(parsed);
+          setLoading(false);
+          return;
         }
       }
     } catch {
-      setOrder(null);
+      // Ignore a corrupt session entry and fall through to the server lookup.
     }
+
+    // Signed-in customers can reopen any of their orders by number; guests cannot.
+    let active = true;
+    api<{ order: OrderDetail }>("/api/account/orders/" + orderNumber)
+      .then((body) => {
+        if (active) setOrder(body.order);
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, [location.state, orderNumber]);
+
+  if (loading) {
+    return (
+      <div className="mx-auto max-w-[1200px] px-4 py-20 sm:px-6">
+        <PageLoader label="Loading your order" />
+      </div>
+    );
+  }
 
   if (!order) {
     return (

@@ -6,6 +6,8 @@ const OUT = "docs/evidence/screenshots";
 mkdirSync(OUT, { recursive: true });
 
 const ADMIN_EMAIL = "admin@monodesk.demo";
+const CUSTOMER_EMAIL = "qa.customer@monodesk.demo";
+const CUSTOMER_PASSWORD = "DeskCustomer2026";
 const ADMIN_PASSWORD = "MonoDeskDemo2026";
 
 const routes = [
@@ -15,6 +17,12 @@ const routes = [
   ["product-detail", "/products/brass-task-lamp"],
   ["cart", "/cart"],
   ["checkout", "/checkout"],
+  ["login", "/login"],
+  ["register", "/register"],
+  ["forgot-password", "/forgot-password"],
+  ["track-order", "/track-order"],
+  ["support-shipping", "/support/shipping-returns"],
+  ["studio-materials", "/studio/materials"],
   ["admin-login", "/admin/login"],
   ["admin-overview", "/admin/overview"],
   ["admin-products", "/admin/products"],
@@ -32,6 +40,13 @@ const seed = [
   productId: p.id, slug: p.slug, name: p.name, imageUrl: p.imageUrl,
   priceCentavos: p.priceCentavos, quantity: p.quantity,
 }));
+
+// Make sure the demo customer exists before the browser walk.
+await fetch(BASE + "/api/auth/register", {
+  method: "POST",
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify({ name: "QA Customer", email: CUSTOMER_EMAIL, password: CUSTOMER_PASSWORD, contactNumber: "+63 917 555 0114", deliveryAddress: "Unit 12C The Lerato Tower, Makati" }),
+}).catch(() => undefined);
 
 const browser = await pw.chromium.launch();
 const report = { viewports: {}, consoleErrors: [], pageErrors: [], failedRequests: [], shots: [], flow: [] };
@@ -56,13 +71,25 @@ async function newPage(viewport, withCart) {
 }
 
 async function login(page) {
-  await page.goto(BASE + "/admin/login", { waitUntil: "networkidle" });
-  await page.fill('input[type="email"], input[name="email"]', ADMIN_EMAIL);
-  await page.fill('input[type="password"], input[name="password"]', ADMIN_PASSWORD);
-  await Promise.all([
-    page.waitForURL(/\/admin\/(overview)?$/, { timeout: 15000 }),
-    page.click('button[type="submit"]'),
-  ]);
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    await page.goto(BASE + "/admin/login", { waitUntil: "networkidle" });
+    await page.fill('input[type="email"], input[name="email"]', ADMIN_EMAIL);
+    await page.fill('input[type="password"], input[name="password"]', ADMIN_PASSWORD);
+    await Promise.all([
+      page.waitForURL(/\/admin\/(overview)?$/, { timeout: 12000 }).catch(() => undefined),
+      page.click('button[type="submit"]'),
+    ]);
+    if (/\/admin\//.test(page.url())) return;
+    // The login limiter is deliberately tight; back off and retry once it clears.
+    const body = await page.locator("body").innerText();
+    if (/too many|wait a minute/i.test(body)) {
+      console.log("  ....  admin login rate limited, waiting 62s");
+      await page.waitForTimeout(62000);
+      continue;
+    }
+    await page.waitForTimeout(1500);
+  }
+  throw new Error("admin login never completed: " + (await page.locator("body").innerText()).slice(0, 200));
 }
 
 async function audit(page, viewport, route) {
@@ -161,6 +188,41 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 375, height: 812 
     await page.waitForLoadState("networkidle").catch(() => {});
     report.flow.push({ url: page.url() });
     report.flow.push(await audit(page, viewport, "/order-confirmation"));
+  }
+
+  if (viewport.width === 1280) {
+    // Signed-in customer: profile, pre-filled checkout and guest-style order tracking.
+    const customer = await newPage(viewport, true);
+    await customer.page.goto(BASE + "/login", { waitUntil: "networkidle" });
+    await customer.page.fill('input[name="email"]', CUSTOMER_EMAIL);
+    await customer.page.fill('input[name="password"]', CUSTOMER_PASSWORD);
+    await Promise.all([
+      customer.page.waitForURL(/\/account$/, { timeout: 20000 }),
+      customer.page.click('button[type="submit"]'),
+    ]);
+    rows.push(await audit(customer.page, viewport, "/account"));
+
+    await customer.page.goto(BASE + "/checkout", { waitUntil: "networkidle" });
+    report.checkoutPrefill = await customer.page.evaluate(() => ({
+      name: document.querySelector('input[name="customerName"]')?.value ?? "",
+      email: document.querySelector('input[name="customerEmail"]')?.value ?? "",
+      address: document.querySelector('textarea[name="deliveryAddress"]')?.value ?? "",
+    }));
+    rows.push(await audit(customer.page, viewport, "/checkout-prefilled"));
+
+    const placed = [...report.flow].reverse().find((entry) => typeof entry.url === "string" && entry.url.includes("/order/"));
+    if (placed) {
+      const orderNumber = placed.url.split("/order/")[1] ?? "";
+      await customer.page.goto(BASE + "/track-order", { waitUntil: "networkidle" });
+      await customer.page.fill('input[id="orderNumber"]', orderNumber);
+      await customer.page.fill('input[id="email"]', "marisol.aguilar@example.com");
+      await customer.page.getByRole("button", { name: /^track$/i }).first().click();
+      await customer.page.waitForSelector("text=PAYMENT", { timeout: 8000 }).catch(() => {});
+      await customer.page.waitForTimeout(600);
+      report.tracked = { orderNumber, url: customer.page.url() };
+      rows.push(await audit(customer.page, viewport, "/track-order-result"));
+    }
+    await customer.context.close();
   }
 
   report.viewports[viewport.width] = rows;

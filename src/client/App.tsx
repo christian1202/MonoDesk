@@ -1,16 +1,22 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
-import { useEffect } from "react";
 import { SiteFooter } from "./components/SiteFooter";
 import { SiteHeader } from "./components/SiteHeader";
 import { PageLoader } from "./components/ui";
+import { AccountPage } from "./pages/store/AccountPage";
 import { CartPage } from "./pages/store/CartPage";
 import { CheckoutPage } from "./pages/store/CheckoutPage";
 import { ConfirmationPage } from "./pages/store/ConfirmationPage";
+import { ForgotPasswordPage } from "./pages/store/ForgotPasswordPage";
 import { HomePage } from "./pages/store/HomePage";
+import { InfoPage } from "./pages/store/InfoPage";
+import { LoginPage } from "./pages/store/LoginPage";
 import { NotFoundPage } from "./pages/store/NotFoundPage";
 import { ProductPage } from "./pages/store/ProductPage";
 import { ProductsPage } from "./pages/store/ProductsPage";
+import { RegisterPage } from "./pages/store/RegisterPage";
+import { ResetPasswordPage } from "./pages/store/ResetPasswordPage";
+import { TrackOrderPage } from "./pages/store/TrackOrderPage";
 
 // The whole admin area is a separate chunk: the storefront never pays for it.
 const AdminLayout = lazy(() => import("./pages/admin/AdminLayout"));
@@ -42,60 +48,31 @@ function StoreShell({ children }: { children: React.ReactNode }) {
   );
 }
 
+function storePage(element: React.ReactNode) {
+  return <StoreShell>{element}</StoreShell>;
+}
+
 export function App() {
   return (
     <>
       <ScrollToTop />
       <Suspense fallback={<PageLoader label="Loading console" />}>
         <Routes>
-          <Route
-            path="/"
-            element={
-              <StoreShell>
-                <HomePage />
-              </StoreShell>
-            }
-          />
-          <Route
-            path="/products"
-            element={
-              <StoreShell>
-                <ProductsPage />
-              </StoreShell>
-            }
-          />
-          <Route
-            path="/products/:slug"
-            element={
-              <StoreShell>
-                <ProductPage />
-              </StoreShell>
-            }
-          />
-          <Route
-            path="/cart"
-            element={
-              <StoreShell>
-                <CartPage />
-              </StoreShell>
-            }
-          />
-          <Route
-            path="/checkout"
-            element={
-              <StoreShell>
-                <CheckoutPage />
-              </StoreShell>
-            }
-          />
-          <Route
-            path="/order/:orderNumber"
-            element={
-              <StoreShell>
-                <ConfirmationPage />
-              </StoreShell>
-            }
-          />
+          <Route path="/" element={storePage(<HomePage />)} />
+          <Route path="/products" element={storePage(<ProductsPage />)} />
+          <Route path="/products/:slug" element={storePage(<ProductPage />)} />
+          <Route path="/cart" element={storePage(<CartPage />)} />
+          <Route path="/checkout" element={storePage(<CheckoutPage />)} />
+          <Route path="/order/:orderNumber" element={storePage(<ConfirmationPage />)} />
+          <Route path="/login" element={storePage(<LoginPage />)} />
+          <Route path="/register" element={storePage(<RegisterPage />)} />
+          <Route path="/forgot-password" element={storePage(<ForgotPasswordPage />)} />
+          <Route path="/reset-password" element={storePage(<ResetPasswordPage />)} />
+          <Route path="/account" element={storePage(<AccountPage />)} />
+          <Route path="/track-order" element={storePage(<TrackOrderPage />)} />
+          <Route path="/support/:slug" element={storePage(<InfoPage />)} />
+          <Route path="/studio/:slug" element={storePage(<InfoPage />)} />
+
           <Route path="/admin/login" element={<AdminLoginPage />} />
           <Route path="/admin" element={<AdminLayout />}>
             <Route index element={<Navigate to="overview" replace />} />
@@ -106,14 +83,8 @@ export function App() {
             <Route path="orders/:orderId" element={<AdminOrderDetailPage />} />
             <Route path="customers" element={<AdminCustomersPage />} />
           </Route>
-          <Route
-            path="*"
-            element={
-              <StoreShell>
-                <NotFoundPage />
-              </StoreShell>
-            }
-          />
+
+          <Route path="*" element={storePage(<NotFoundPage />)} />
         </Routes>
       </Suspense>
     </>

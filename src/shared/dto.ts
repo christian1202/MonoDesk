@@ -118,6 +118,25 @@ export interface AdminCustomer {
   lastOrderAt: string;
 }
 
+
+export interface AccountUser {
+  id: number;
+  name: string;
+  email: string;
+  contactNumber: string | null;
+  deliveryAddress: string | null;
+  createdAt: string;
+}
+
+export interface AccountOrderSummary {
+  id: number;
+  orderNumber: string;
+  status: OrderStatus;
+  totalCentavos: number;
+  itemCount: number;
+  createdAt: string;
+}
+
 /** Error envelope returned by every non-2xx API response. */
 export interface ApiErrorBody {
   error: {
