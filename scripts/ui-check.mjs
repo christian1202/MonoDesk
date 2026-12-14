@@ -75,7 +75,7 @@ const report = {
   failedRequests: [],
   shots: [],
   flow: [],
-  checks: { smallInputs: [], smallTargets: [], password: {}, registration: {}, usCheckout: {}, gbCheckout: {}, promo: {}, review: {} },
+  checks: { smallInputs: [], smallTargets: [], password: {}, registration: {}, usCheckout: {}, gbCheckout: {}, promo: {}, review: {}, adminLogin: {} },
   violations: [],
 };
 
@@ -230,6 +230,15 @@ for (const viewport of VIEWPORTS) {
     if (label === "admin-login") {
       await page.goto(BASE + path, { waitUntil: "networkidle" });
       rows.push(await audit(page, viewport, "/admin-login"));
+      // The admin sign-in screen must not leak the seeded administrator's credentials.
+      report.checks.adminLogin = await page.evaluate(() => {
+        const text = document.body.innerText;
+        const placeholders = Array.from(document.querySelectorAll("input")).map((input) => input.getAttribute("placeholder") ?? "").join(" ");
+        return {
+          checked: true,
+          demoTextShown: /MonoDeskDemo2026|admin@monodesk\.demo|Demo access/.test(text + " " + placeholders),
+        };
+      });
       await login(page);
       continue;
     }
@@ -505,6 +514,7 @@ if (report.checks.promo.errorShown !== true) report.violations.push("an unknown 
 if (report.checks.promo.discountShown !== true || report.checks.promo.totalShown !== true) report.violations.push("the promo discount was not reflected in the checkout total");
 if (report.checks.review.submitted !== true || report.checks.review.stored !== true) report.violations.push("the review form did not publish a stored review");
 if (report.checks.smallInputs.length > 0) report.violations.push("fields under 16px on a phone would trigger iOS zoom");
+if (report.checks.adminLogin.demoTextShown !== false) report.violations.push("the admin sign-in page shows the seeded admin credentials");
 
 report.consoleErrors = report.consoleErrors.slice(0, 20);
 report.pageErrors = report.pageErrors.slice(0, 20);

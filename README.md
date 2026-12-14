@@ -330,7 +330,7 @@ Password: DeskCustomer2026!
 
 Registration, "remember me", forgot password and password reset are all real flows. Without `RESEND_API_KEY` the reset flow cannot send email, so in development `POST /api/auth/forgot` returns the reset link in the response and the UI shows it as a "Local development link". With a key, the link is emailed instead and never returned to the browser.
 
-**Admin console** at `/admin` (the footer link was removed on request, the route still works):
+**Admin console** at `/admin` (the footer link was removed on request, the route still works). The sign-in page itself does not display these credentials:
 
 `@
 Email:    admin@monodesk.demo

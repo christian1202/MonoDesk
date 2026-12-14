@@ -82,7 +82,10 @@ Behavioural checks inside the sweep, all passing:
     and try again." with the total intact; WELCOME10 on the PHP 4,750.00 lamp
     shows "- PHP 475.00" and total "PHP 4,275.00";
   - the review form publishes a 5-star review on /products/brass-task-lamp, the
-    review is read back from the API, then removed through the admin API.
+    review is read back from the API, then removed through the admin API;
+  - the admin sign-in page is checked at all seven widths for the seeded email,
+    password, "Demo access" copy or placeholder (none found; report.checks.adminLogin
+    = {checked: true, demoTextShown: false}).
 
 Auth panel height (measured in Playwright after the layout change):
   /login    brand aside top 176, bottom 644.5, height 468.5  = form card height
@@ -125,7 +128,7 @@ Remote database: wrangler d1 migrations apply monodesk-db --remote --force
                  applied 0005_reviews_promos.sql
                  npm run db:seed:remote -> "Seed complete."
 $ npm run deploy
-Current Version ID bf940c83-a876-4720-98f1-604d75e35981
+Current Version ID a61d5caa-d16e-4aa1-85ae-8806a5b48646 (previous bf940c83-a876-4720-98f1-604d75e35981)
 Live origin: https://monodesk.flowcheck.workers.dev
 
 Post-deploy checks against the live origin:
@@ -154,8 +157,13 @@ Post-deploy checks against the live origin:
                                                   "Cash on delivery and e-wallets are only available
                                                   inside the Philippines."
   GET  /api/nope                                  404 NOT_FOUND
+  GET  /admin/login (rendered in Chromium)        200; no seeded email, password, "Demo access"
+                                                  copy or placeholder; placeholders you@example.com and
+                                                  a masked password; sign-in works -> /admin/overview
+  (live admin sign-in page checked at 1280 and 390 px: 0 page errors, 0 console errors,
+   no horizontal overflow; captures live-1280-admin-login.png and live-390-admin-login.png)
 
-Live UI captures (Playwright, 390 / 768 / 1280 px; 19 fresh files in docs/evidence/live/):
+Live UI captures (Playwright, 390 / 768 / 1280 px; 21 fresh files in docs/evidence/live/):
   home, products, product page with seeded reviews, register, terms, login,
   checkout with WELCOME10 applied, admin promos, admin reviews.
   page errors 0, console errors 0, horizontal overflow none
@@ -201,6 +209,11 @@ ui-report.json, screenshots/ and api-test-log.txt.
     with ON DELETE RESTRICT, so DELETE returned 409. The harness now hides and
     reuses the product, and cancels the winning orders so stock and sold count
     return to their starting values.
+  - The admin sign-in page showed the seeded administrator email and password in a
+    "Demo access" alert and used the admin email as the input placeholder. The
+    alert and placeholder are gone, the copy now reads "Sign in with your
+    administrator account.", and the UI sweep fails if the page mentions the
+    credentials again.
 
 11. Earlier fixed defects still covered by the regression checks
 ---------------------------------------------------------------

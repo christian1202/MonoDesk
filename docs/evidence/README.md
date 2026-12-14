@@ -13,7 +13,7 @@ The deployed instance is <https://monodesk.flowcheck.workers.dev>; `test-log.txt
 | `screenshots/` | Every storefront, account and admin screen at 390 px, 768 px and 1280 px | `npm run test:ui` |
 | `public/images/products/` | The catalogue art: 264 deterministic WebP renders (88 products x 3 views) | `python3 scripts/render-products.py` |
 | `video/monodesk-demo.mp4` | The end-to-end walkthrough (desktop + mobile) | `npm run evidence:video` then `npm run evidence:mp4` |
-| `live/` | 23 captures of the deployed Worker at <https://monodesk.flowcheck.workers.dev> (home, catalogue, product with reviews, login, register, checkout with promo, Terms, admin promos and reviews at 390/768/1280 px) | open the live URL; the checks are transcribed in `test-log.txt` section 8 |
+| `live/` | 25 captures of the deployed Worker at <https://monodesk.flowcheck.workers.dev> (home, catalogue, product with reviews, login, register, checkout with promo, Terms, admin promos and reviews, admin sign-in at 390/768/1280 px) | open the live URL; the checks are transcribed in `test-log.txt` section 8 |
 
 ## api-test-log.txt
 

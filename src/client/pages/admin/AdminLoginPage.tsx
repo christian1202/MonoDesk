@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Alert, Button, ErrorNotice, Field, inputClass } from "../../components/ui";
+import { Button, ErrorNotice, Field, inputClass } from "../../components/ui";
 import { api } from "../../lib/api";
 
 export default function AdminLoginPage() {
@@ -58,15 +58,8 @@ export default function AdminLoginPage() {
           <div className="space-y-2">
             <p className="text-[10px] font-medium uppercase tracking-[0.22em] text-muted">Admin</p>
             <h2 className="text-3xl">Sign in</h2>
-            <p className="text-sm text-muted">Use the demo credentials below, or your own account if configured.</p>
+            <p className="text-sm text-muted">Sign in with your administrator account.</p>
           </div>
-
-          <Alert tone="info" title="Demo access (simulated)">
-            <p className="text-xs leading-relaxed">
-              <span className="block">Email: admin@monodesk.demo</span>
-              <span className="block">Password: MonoDeskDemo2026</span>
-            </p>
-          </Alert>
 
           {error ? <ErrorNotice error={error} /> : null}
 
@@ -80,7 +73,7 @@ export default function AdminLoginPage() {
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
                 className={inputClass}
-                placeholder="admin@monodesk.demo"
+                placeholder="you@example.com"
               />
             </Field>
             <Field label="Password" htmlFor="password" required>
