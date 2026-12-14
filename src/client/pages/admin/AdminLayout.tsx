@@ -1,0 +1,146 @@
+import { useCallback, useEffect, useState } from "react";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { ErrorNotice, PageLoader, cx } from "../../components/ui";
+import { api } from "../../lib/api";
+
+const NAV = [
+  { to: "overview", label: "Overview" },
+  { to: "products", label: "Products" },
+  { to: "categories", label: "Categories" },
+  { to: "orders", label: "Orders" },
+  { to: "customers", label: "Customers" },
+];
+
+export default function AdminLayout() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [state, setState] = useState<
+    { status: "loading" } | { status: "ready"; email: string } | { status: "error"; error: unknown }
+  >({ status: "loading" });
+  const [attempt, setAttempt] = useState(0);
+  const [signingOut, setSigningOut] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    setState({ status: "loading" });
+    api<{ admin: { email: string } }>("/api/admin/me")
+      .then((body) => {
+        if (active) {
+          setState({ status: "ready", email: body.admin.email });
+        }
+      })
+      .catch((error: unknown) => {
+        if (!active) {
+          return;
+        }
+        if (error instanceof Error && "status" in error && (error as { status: number }).status === 401) {
+          navigate("/admin/login", { replace: true, state: { from: location.pathname } });
+          return;
+        }
+        setState({ status: "error", error });
+      });
+    return () => {
+      active = false;
+    };
+  }, [navigate, location.pathname, attempt]);
+
+  const signOut = useCallback(async () => {
+    setSigningOut(true);
+    try {
+      await api("/api/admin/logout", { method: "POST" });
+    } finally {
+      navigate("/admin/login", { replace: true });
+    }
+  }, [navigate]);
+
+  if (state.status === "loading") {
+    return <PageLoader label="Checking session" />;
+  }
+
+  if (state.status === "error") {
+    return (
+      <div className="mx-auto max-w-lg px-4 py-20">
+        <ErrorNotice error={state.error} onRetry={() => setAttempt((value) => value + 1)} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex min-h-dvh flex-col bg-paper md:flex-row">
+      <aside className="flex flex-col justify-between bg-ink text-paper md:w-60 md:shrink-0">
+        <div>
+          <div className="flex items-center justify-between px-5 pb-5 pt-6">
+            <Link to="/admin/overview" className="font-display text-xl">
+              MonoDesk<span className="text-accent">.</span>
+            </Link>
+            <span className="rounded-full border border-paper/25 px-2 py-0.5 text-[9px] uppercase tracking-[0.16em] text-paper/70">
+              Console
+            </span>
+          </div>
+          <nav aria-label="Admin" className="hidden px-3 md:block">
+            <ul className="space-y-0.5">
+              {NAV.map((item) => (
+                <li key={item.to}>
+                  <NavLink
+                    to={item.to}
+                    className={({ isActive }) =>
+                      cx(
+                        "flex items-center justify-between rounded-sm px-3 py-2 text-sm transition-colors",
+                        isActive ? "bg-paper/10 text-paper" : "text-paper/65 hover:bg-paper/5 hover:text-paper",
+                      )
+                    }
+                  >
+                    {item.label}
+                  </NavLink>
+                </li>
+              ))}
+            </ul>
+          </nav>
+          <nav aria-label="Admin" className="overflow-x-auto border-t border-paper/10 px-3 py-2 md:hidden">
+            <ul className="flex gap-1">
+              {NAV.map((item) => (
+                <li key={item.to}>
+                  <NavLink
+                    to={item.to}
+                    className={({ isActive }) =>
+                      cx(
+                        "whitespace-nowrap rounded-sm px-3 py-1.5 text-xs transition-colors",
+                        isActive ? "bg-paper/10 text-paper" : "text-paper/65",
+                      )
+                    }
+                  >
+                    {item.label}
+                  </NavLink>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </div>
+
+        <div className="space-y-3 px-5 py-5 text-xs">
+          <p className="text-paper/50">Signed in as</p>
+          <p className="truncate text-paper/90">{state.email}</p>
+          <div className="flex flex-wrap gap-3 pt-1">
+            <Link to="/" className="text-paper/70 underline underline-offset-4 hover:text-paper">
+              View store
+            </Link>
+            <button
+              type="button"
+              onClick={signOut}
+              disabled={signingOut}
+              className="text-paper/70 underline underline-offset-4 hover:text-paper disabled:opacity-50"
+            >
+              {signingOut ? "Signing out" : "Sign out"}
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      <div className="min-w-0 flex-1">
+        <div className="mx-auto max-w-[1100px] px-4 py-8 sm:px-8 sm:py-10">
+          <Outlet />
+        </div>
+      </div>
+    </div>
+  );
+}

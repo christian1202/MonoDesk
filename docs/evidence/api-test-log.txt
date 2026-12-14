@@ -1,0 +1,101 @@
+
+> monodesk@1.0.0 test:api
+> tsx scripts/test-api.ts
+
+MonoDesk API tests against http://localhost:5173
+
+Store catalog
+  PASS  categories return 4 seeded categories
+  PASS  product list is 200
+  PASS  only active products are listed
+  PASS  inactive product is hidden
+  PASS  combined search + category filter returns rows
+  PASS  sort=price_asc orders by price
+  PASS  category filter narrows to lighting
+  PASS  no-match search returns an empty list
+  PASS  invalid sort is rejected with 400
+  PASS  inactive product detail returns 404
+
+Cart preview and money math
+  PASS  seeded products are available
+  PASS  preview returns 200
+  PASS  2 x 120.00 + 1 x 85.50 = 325.50 (32550 centavos)
+  PASS  preview reports no issues
+  PASS  duplicate lines merge into one line of 3
+  PASS  zero-stock product is flagged out_of_stock
+  PASS  inactive product cannot be fetched for ordering
+
+Checkout guards
+  PASS  empty/invalid checkout returns 400
+  PASS  validation errors name the fields
+  PASS  zero quantity is rejected with 400
+  PASS  ordering an out-of-stock product returns 409
+  PASS  409 lists the changed item
+  PASS  stale price returns 409
+
+Successful checkout
+  PASS  order is created with 201
+  PASS  order number follows ORD-YYYYMMDD-XXXX
+  PASS  order total is 32550
+  PASS  order starts as Pending
+  PASS  order snapshots the product name
+  PASS  order items carry unit price snapshots
+  PASS  stock drops by the ordered quantity
+
+Admin authentication
+  PASS  admin route without cookie returns 401
+  PASS  wrong password returns 401
+  PASS  valid credentials return 200
+  PASS  session cookie is issued
+  PASS  cookie is HttpOnly
+  PASS  cookie is scoped to /api/admin
+  PASS  cookie is SameSite=Lax
+  PASS  admin session is accepted
+
+Admin overview and customers
+  PASS  overview returns six KPIs
+  PASS  overview counts every product
+  PASS  overview counts every order
+  PASS  overview counts distinct customers
+  PASS  customer aggregation lists the buyer
+  PASS  customer row counts orders
+
+Status machine and one-time restock
+  PASS  Pending -> Shipped is rejected with 409
+  PASS  rejection lists allowed next statuses
+  PASS  Pending -> Confirmed saves
+  PASS  availableStatuses follows the machine
+  PASS  Confirmed -> Pending is rejected
+  PASS  second order is created
+  PASS  second order decrements stock
+  PASS  Pending -> Cancelled saves
+  PASS  cancelling restores stock exactly once
+  PASS  re-cancelling is rejected with 409
+  PASS  a repeated cancel does not restock twice
+  PASS  trio stock is untouched by the other order
+
+Product and category administration
+  PASS  admin can create a product
+  PASS  duplicate product name returns 409
+  PASS  admin can update a product
+  PASS  unsafe image URLs are rejected
+  PASS  order snapshots survive product edits
+  PASS  product referenced by an order cannot be deleted
+  PASS  product can be marked inactive
+  PASS  inactive product disappears from the storefront
+  PASS  unreferenced product can be deleted
+  PASS  admin can create a category
+  PASS  duplicate category name is case-insensitively rejected
+  PASS  category with products cannot be deleted
+  PASS  empty category can be deleted
+
+Security
+  PASS  cross-origin state change is blocked with 403
+  PASS  repeated failed logins are rate limited with 429
+  PASS  429 responses advertise retry-after
+  PASS  unknown API route returns JSON 404
+  PASS  CSP header is present
+  PASS  X-Frame-Options is DENY
+  PASS  Referrer-Policy is set
+
+76 passed, 0 failed

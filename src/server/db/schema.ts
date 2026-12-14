@@ -1,0 +1,84 @@
+import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+
+/**
+ * Drizzle mirror of migrations/0001_init.sql. The SQL migration is authoritative for
+ * CHECK constraints, COLLATE NOCASE uniqueness and triggers (Drizzle Kit cannot emit
+ * SQLite triggers), while this file powers typed queries.
+ */
+
+export const categories = sqliteTable(
+  "categories",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    name: text("name").notNull(),
+    slug: text("slug").notNull().unique(),
+    createdAt: text("created_at").notNull(),
+  },
+);
+
+export const products = sqliteTable(
+  "products",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    categoryId: integer("category_id")
+      .notNull()
+      .references(() => categories.id, { onDelete: "restrict" }),
+    name: text("name").notNull(),
+    slug: text("slug").notNull().unique(),
+    description: text("description").notNull(),
+    imageUrl: text("image_url").notNull(),
+    priceCentavos: integer("price_centavos").notNull(),
+    stock: integer("stock").notNull(),
+    isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
+    createdAt: text("created_at").notNull(),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (table) => [index("idx_products_catalog").on(table.isActive, table.categoryId, table.priceCentavos)],
+);
+
+export const orders = sqliteTable(
+  "orders",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    orderNumber: text("order_number").notNull().unique(),
+    customerName: text("customer_name").notNull(),
+    customerEmail: text("customer_email").notNull(),
+    customerEmailNormalized: text("customer_email_normalized").notNull(),
+    contactNumber: text("contact_number").notNull(),
+    deliveryAddress: text("delivery_address").notNull(),
+    paymentMethod: text("payment_method").notNull(),
+    notes: text("notes"),
+    status: text("status").notNull().default("Pending"),
+    totalCentavos: integer("total_centavos").notNull(),
+    createdAt: text("created_at").notNull(),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (table) => [
+    index("idx_orders_created_at").on(table.createdAt),
+    index("idx_orders_status").on(table.status),
+    index("idx_orders_customer").on(table.customerEmailNormalized),
+  ],
+);
+
+export const orderItems = sqliteTable(
+  "order_items",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    orderId: integer("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    productId: integer("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "restrict" }),
+    productNameSnapshot: text("product_name_snapshot").notNull(),
+    unitPriceCentavos: integer("unit_price_centavos").notNull(),
+    quantity: integer("quantity").notNull(),
+    lineTotalCentavos: integer("line_total_centavos").notNull(),
+  },
+  (table) => [index("idx_order_items_order").on(table.orderId), index("idx_order_items_product").on(table.productId)],
+);
+
+export type CategoryRow = typeof categories.$inferSelect;
+export type ProductRow = typeof products.$inferSelect;
+export type OrderRow = typeof orders.$inferSelect;
+export type OrderItemRow = typeof orderItems.$inferSelect;

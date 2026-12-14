@@ -1,0 +1,137 @@
+/**
+ * Response contracts shared by the Worker and the SPA.
+ *
+ * These are the exact shapes the API returns, so the client can type its fetches without
+ * importing any server code. Type-only module: no runtime dependencies beyond the shared
+ * order rules.
+ */
+import type { OrderStatus, PaymentMethod } from "./order-rules";
+
+export interface StoreCategory {
+  id: number;
+  name: string;
+  slug: string;
+  productCount: number;
+}
+
+export interface StoreProduct {
+  id: number;
+  name: string;
+  slug: string;
+  description: string;
+  imageUrl: string;
+  priceCentavos: number;
+  stock: number;
+  inStock: boolean;
+  categoryId: number;
+  categoryName: string;
+  categorySlug: string;
+}
+
+export interface AdminProduct extends StoreProduct {
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminCategory extends StoreCategory {
+  createdAt: string;
+}
+
+export type CartLineIssue = "missing" | "inactive" | "out_of_stock" | "insufficient_stock" | "price_changed";
+
+export interface CartPreviewLine {
+  productId: number;
+  name: string;
+  slug: string;
+  imageUrl: string;
+  unitPriceCentavos: number;
+  quantity: number;
+  lineTotalCentavos: number;
+  stock: number;
+  issue: CartLineIssue | null;
+  message: string | null;
+}
+
+export interface CartPreview {
+  lines: CartPreviewLine[];
+  itemCount: number;
+  subtotalCentavos: number;
+  hasIssues: boolean;
+}
+
+export interface OrderItemDetail {
+  id: number;
+  productId: number;
+  productName: string;
+  unitPriceCentavos: number;
+  quantity: number;
+  lineTotalCentavos: number;
+}
+
+export interface OrderDetail {
+  id: number;
+  orderNumber: string;
+  customerName: string;
+  customerEmail: string;
+  contactNumber: string;
+  deliveryAddress: string;
+  paymentMethod: PaymentMethod;
+  notes: string | null;
+  status: OrderStatus;
+  totalCentavos: number;
+  createdAt: string;
+  updatedAt: string;
+  items: OrderItemDetail[];
+  availableStatuses: OrderStatus[];
+}
+
+export interface AdminOrderSummary {
+  id: number;
+  orderNumber: string;
+  customerName: string;
+  customerEmail: string;
+  status: OrderStatus;
+  totalCentavos: number;
+  itemCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminOverview {
+  totalProducts: number;
+  totalOrders: number;
+  pendingOrders: number;
+  completedOrders: number;
+  uniqueCustomers: number;
+  completedSalesCentavos: number;
+}
+
+export interface AdminCustomer {
+  email: string;
+  name: string;
+  contactNumber: string;
+  deliveryAddress: string;
+  orderCount: number;
+  completedOrders: number;
+  completedCentavos: number;
+  lastOrderAt: string;
+}
+
+/** Error envelope returned by every non-2xx API response. */
+export interface ApiErrorBody {
+  error: {
+    code: string;
+    message: string;
+    details:
+      | null
+      | {
+          fields?: { path: string; message: string }[];
+          changes?: { productId: number; name?: string; issue: CartLineIssue; message: string }[];
+          from?: OrderStatus;
+          to?: OrderStatus;
+          allowed?: OrderStatus[];
+          [key: string]: unknown;
+        };
+  };
+}

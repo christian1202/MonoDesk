@@ -1,0 +1,405 @@
+import { and, asc, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
+import { sumCentavos } from "../../shared/money";
+import {
+  CART_MAX_QUANTITY_PER_LINE,
+  canTransition,
+  nextStatuses,
+  type OrderStatus,
+  type PaymentMethod,
+} from "../../shared/order-rules";
+import type { CartItemInput, CheckoutInput } from "../../shared/schemas";
+import type { Database } from "../db/client";
+import { orderItems, orders, products } from "../db/schema";
+import { errorChainMessages, HttpError, isUniqueViolation } from "../lib/errors";
+import { makeOrderNumber } from "../lib/order-number";
+import { nowIso } from "../lib/time";
+
+import type {
+  AdminOrderSummary,
+  CartLineIssue,
+  CartPreview,
+  CartPreviewLine,
+  OrderDetail,
+  OrderItemDetail,
+} from "../../shared/dto";
+
+export type { AdminOrderSummary, CartLineIssue, CartPreview, CartPreviewLine, OrderDetail, OrderItemDetail };
+
+interface MergedLine {
+  productId: number;
+  quantity: number;
+  seenPriceCentavos: number;
+}
+
+const ISSUE_MESSAGES: Record<CartLineIssue, string> = {
+  missing: "This product is no longer available.",
+  inactive: "This product is no longer for sale.",
+  out_of_stock: "This product is out of stock.",
+  insufficient_stock: "Only a smaller quantity is available.",
+  price_changed: "The price changed since you added this item.",
+};
+
+/** Collapses duplicate product lines and enforces the per-line quantity ceiling. */
+function mergeLines(items: readonly CartItemInput[]): MergedLine[] {
+  const merged = new Map<number, MergedLine>();
+  for (const item of items) {
+    const existing = merged.get(item.productId);
+    if (existing) {
+      existing.quantity += item.quantity;
+    } else {
+      merged.set(item.productId, { ...item });
+    }
+  }
+
+  for (const line of merged.values()) {
+    if (line.quantity > CART_MAX_QUANTITY_PER_LINE) {
+      throw new HttpError(400, "That quantity is too large for a single product.", {
+        code: "INVALID_QUANTITY",
+        details: { productId: line.productId, max: CART_MAX_QUANTITY_PER_LINE },
+      });
+    }
+  }
+
+  return [...merged.values()];
+}
+
+async function buildPreview(db: Database, merged: readonly MergedLine[]): Promise<CartPreview> {
+  const ids = merged.map((line) => line.productId);
+  const rows = ids.length
+    ? await db
+        .select({
+          id: products.id,
+          name: products.name,
+          slug: products.slug,
+          imageUrl: products.imageUrl,
+          priceCentavos: products.priceCentavos,
+          stock: products.stock,
+          isActive: products.isActive,
+        })
+        .from(products)
+        .where(inArray(products.id, ids))
+    : [];
+
+  const byId = new Map(rows.map((row) => [row.id, row]));
+
+  const lines = merged.map((line): CartPreviewLine => {
+    const product = byId.get(line.productId);
+    if (!product) {
+      return {
+        productId: line.productId,
+        name: "Unavailable product",
+        slug: "",
+        imageUrl: "",
+        unitPriceCentavos: 0,
+        quantity: line.quantity,
+        lineTotalCentavos: 0,
+        stock: 0,
+        issue: "missing",
+        message: ISSUE_MESSAGES.missing,
+      };
+    }
+
+    const unitPriceCentavos = product.priceCentavos;
+    const lineTotalCentavos = unitPriceCentavos * line.quantity;
+
+    let issue: CartLineIssue | null = null;
+    if (!product.isActive) issue = "inactive";
+    else if (product.stock <= 0) issue = "out_of_stock";
+    else if (product.stock < line.quantity) issue = "insufficient_stock";
+    else if (product.priceCentavos !== line.seenPriceCentavos) issue = "price_changed";
+
+    return {
+      productId: product.id,
+      name: product.name,
+      slug: product.slug,
+      imageUrl: product.imageUrl,
+      unitPriceCentavos,
+      quantity: line.quantity,
+      lineTotalCentavos,
+      stock: product.stock,
+      issue,
+      message: issue ? ISSUE_MESSAGES[issue] : null,
+    };
+  });
+
+  return {
+    lines,
+    itemCount: lines.reduce((total, line) => total + line.quantity, 0),
+    subtotalCentavos: sumCentavos(lines.map((line) => line.lineTotalCentavos)),
+    hasIssues: lines.some((line) => line.issue !== null),
+  };
+}
+
+/** Server-authoritative cart preview: prices, stock and availability come from the database. */
+export async function previewCart(db: Database, items: readonly CartItemInput[]): Promise<CartPreview> {
+  return buildPreview(db, mergeLines(items));
+}
+
+function translateCheckoutError(error: unknown): unknown {
+  if (error instanceof HttpError) {
+    return error;
+  }
+  const message = errorChainMessages(error);
+
+  if (/PRODUCT_UNAVAILABLE/.test(message)) {
+    return new HttpError(409, "Some items are no longer available. Review your cart and try again.", {
+      code: "CART_CHANGED",
+    });
+  }
+  if (/CHECK constraint failed/i.test(message) && /stock/i.test(message)) {
+    return new HttpError(409, "Some items no longer have enough stock. Adjust the quantity and try again.", {
+      code: "INSUFFICIENT_STOCK",
+    });
+  }
+  if (/FOREIGN KEY constraint failed/i.test(message)) {
+    return new HttpError(409, "Some items are no longer available. Review your cart and try again.", {
+      code: "CART_CHANGED",
+    });
+  }
+  return error;
+}
+
+interface WriteOrderInput {
+  orderNumber: string;
+  input: CheckoutInput;
+  lines: readonly CartPreviewLine[];
+  totalCentavos: number;
+}
+
+/**
+ * Single atomic D1 batch: conditional stock decrements, the order insert, then the
+ * snapshot line items. Any failure rolls the whole batch back, so stock can never be
+ * decremented without an order or an item written without stock being reserved.
+ */
+async function writeOrder(db: Database, payload: WriteOrderInput): Promise<void> {
+  const timestamp = nowIso();
+  const { orderNumber, input, lines, totalCentavos } = payload;
+
+  const stockUpdates = lines.map((line) =>
+    db
+      .update(products)
+      .set({ stock: sql`${products.stock} - ${line.quantity}`, updatedAt: timestamp })
+      .where(and(eq(products.id, line.productId), eq(products.isActive, true))),
+  );
+
+  const orderInsert = db.insert(orders).values({
+    orderNumber,
+    customerName: input.customerName,
+    customerEmail: input.customerEmail,
+    customerEmailNormalized: input.customerEmail.trim().toLowerCase(),
+    contactNumber: input.contactNumber,
+    deliveryAddress: input.deliveryAddress,
+    paymentMethod: input.paymentMethod,
+    notes: input.notes && input.notes.length > 0 ? input.notes : null,
+    status: "Pending",
+    totalCentavos,
+    createdAt: timestamp,
+    updatedAt: timestamp,
+  });
+
+  const itemInsert = db.insert(orderItems).values(
+    lines.map((line) => ({
+      orderId: sql`(SELECT id FROM orders WHERE order_number = ${orderNumber})`,
+      productId: line.productId,
+      productNameSnapshot: line.name,
+      unitPriceCentavos: line.unitPriceCentavos,
+      quantity: line.quantity,
+      lineTotalCentavos: line.lineTotalCentavos,
+    })),
+  );
+
+  const statements = [...stockUpdates, orderInsert, itemInsert];
+  type Statement = (typeof statements)[number];
+  const results = (await db.batch(
+    statements as unknown as [Statement, ...Statement[]],
+  )) as unknown as Array<{ meta?: { changes?: number } }>;
+
+  for (let index = 0; index < lines.length; index += 1) {
+    const changed = results[index]?.meta?.changes ?? 0;
+    if (changed !== 1) {
+      throw new HttpError(409, "Some items are no longer available. Review your cart and try again.", {
+        code: "CART_CHANGED",
+      });
+    }
+  }
+}
+
+export async function createOrder(db: Database, input: CheckoutInput): Promise<OrderDetail> {
+  const merged = mergeLines(input.items);
+  const preview = await buildPreview(db, merged);
+
+  const changes = preview.lines.filter((line) => line.issue !== null);
+  if (changes.length > 0) {
+    throw new HttpError(409, "Some items in your cart changed. Review them and try again.", {
+      code: "CART_CHANGED",
+      details: {
+        changes: changes.map((line) => ({
+          productId: line.productId,
+          name: line.name,
+          issue: line.issue,
+          message: line.message,
+          stock: line.stock,
+          unitPriceCentavos: line.unitPriceCentavos,
+        })),
+      },
+    });
+  }
+
+  const totalCentavos = sumCentavos(preview.lines.map((line) => line.lineTotalCentavos));
+  if (totalCentavos <= 0) {
+    throw new HttpError(400, "Your order total is invalid.", { code: "INVALID_TOTAL" });
+  }
+
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const orderNumber = makeOrderNumber();
+    try {
+      await writeOrder(db, { orderNumber, input, lines: preview.lines, totalCentavos });
+      const created = await findOrderIdByNumber(db, orderNumber);
+      if (!created) {
+        throw new HttpError(500, "Your order was saved but could not be loaded.", { code: "ORDER_LOAD_FAILED" });
+      }
+      return getOrderDetail(db, created);
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        continue;
+      }
+      throw translateCheckoutError(error);
+    }
+  }
+
+  throw new HttpError(409, "Could not reserve an order number. Please try again.", {
+    code: "ORDER_NUMBER_CONFLICT",
+  });
+}
+
+async function findOrderIdByNumber(db: Database, orderNumber: string): Promise<number | null> {
+  const [row] = await db
+    .select({ id: orders.id })
+    .from(orders)
+    .where(eq(orders.orderNumber, orderNumber))
+    .limit(1);
+  return row?.id ?? null;
+}
+
+export async function getOrderDetail(db: Database, id: number): Promise<OrderDetail> {
+  const [row] = await db.select().from(orders).where(eq(orders.id, id)).limit(1);
+  if (!row) {
+    throw new HttpError(404, "Order not found.", { code: "ORDER_NOT_FOUND" });
+  }
+
+  const items = await db
+    .select({
+      id: orderItems.id,
+      productId: orderItems.productId,
+      productName: orderItems.productNameSnapshot,
+      unitPriceCentavos: orderItems.unitPriceCentavos,
+      quantity: orderItems.quantity,
+      lineTotalCentavos: orderItems.lineTotalCentavos,
+    })
+    .from(orderItems)
+    .where(eq(orderItems.orderId, id))
+    .orderBy(asc(orderItems.id));
+
+  const status = row.status as OrderStatus;
+
+  return {
+    id: row.id,
+    orderNumber: row.orderNumber,
+    customerName: row.customerName,
+    customerEmail: row.customerEmail,
+    contactNumber: row.contactNumber,
+    deliveryAddress: row.deliveryAddress,
+    paymentMethod: row.paymentMethod as PaymentMethod,
+    notes: row.notes,
+    status,
+    totalCentavos: row.totalCentavos,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+    items,
+    availableStatuses: [...nextStatuses(status)],
+  };
+}
+
+export async function listAdminOrders(
+  db: Database,
+  query: { status?: OrderStatus; q?: string } = {},
+): Promise<AdminOrderSummary[]> {
+  const conditions: SQL[] = [];
+  if (query.status) {
+    conditions.push(eq(orders.status, query.status));
+  }
+  const term = query.q?.trim().toLowerCase();
+  if (term) {
+    conditions.push(
+      sql`(${sql`instr(lower(${orders.orderNumber}), ${term}) > 0`}
+        OR ${sql`instr(lower(${orders.customerName}), ${term}) > 0`}
+        OR ${sql`instr(lower(${orders.customerEmail}), ${term}) > 0`})`,
+    );
+  }
+
+  const rows = await db
+    .select({
+      id: orders.id,
+      orderNumber: orders.orderNumber,
+      customerName: orders.customerName,
+      customerEmail: orders.customerEmail,
+      status: orders.status,
+      totalCentavos: orders.totalCentavos,
+      createdAt: orders.createdAt,
+      updatedAt: orders.updatedAt,
+      itemCount: sql<number>`(SELECT COALESCE(SUM(quantity), 0) FROM order_items WHERE order_id = ${orders.id})`,
+    })
+    .from(orders)
+    .where(conditions.length > 0 ? and(...conditions) : undefined)
+    .orderBy(desc(orders.createdAt), desc(orders.id));
+
+  return rows.map((row) => ({ ...row, status: row.status as OrderStatus }));
+}
+
+/**
+ * Status changes are guarded twice: the shared state machine rejects impossible moves
+ * up front, and the UPDATE's WHERE clause targets the previously-read status so two
+ * concurrent admins cannot both advance the same order. Restocking is a trigger, so a
+ * cancellation restores stock exactly once even if the request is replayed.
+ */
+export async function updateOrderStatus(db: Database, id: number, next: OrderStatus): Promise<OrderDetail> {
+  const [existing] = await db
+    .select({ id: orders.id, status: orders.status })
+    .from(orders)
+    .where(eq(orders.id, id))
+    .limit(1);
+
+  if (!existing) {
+    throw new HttpError(404, "Order not found.", { code: "ORDER_NOT_FOUND" });
+  }
+
+  const current = existing.status as OrderStatus;
+  if (current === next) {
+    throw new HttpError(409, `This order is already ${current}.`, {
+      code: "INVALID_TRANSITION",
+      details: { from: current, to: next, allowed: [...nextStatuses(current)] },
+    });
+  }
+  if (!canTransition(current, next)) {
+    throw new HttpError(409, `An order cannot move from ${current} to ${next}.`, {
+      code: "INVALID_TRANSITION",
+      details: { from: current, to: next, allowed: [...nextStatuses(current)] },
+    });
+  }
+
+  // RETURNING is the reliable "did my conditional update match" signal: the cancellation
+  // trigger restocks products, which inflates meta.changes beyond one row.
+  const updated = await db
+    .update(orders)
+    .set({ status: next, updatedAt: nowIso() })
+    .where(and(eq(orders.id, id), eq(orders.status, current)))
+    .returning({ id: orders.id });
+
+  if (updated.length !== 1) {
+    throw new HttpError(409, "This order changed while you were updating it. Reload and try again.", {
+      code: "ORDER_CONFLICT",
+    });
+  }
+
+  return getOrderDetail(db, id);
+}
