@@ -7,10 +7,17 @@ import { phoneError, splitE164, toE164 } from "../../../shared/phone";
 import { PasswordStrength } from "../../components/PasswordStrength";
 import { PhoneField } from "../../components/PhoneField";
 import { MapsLink } from "../../components/MapsLink";
-import { Alert, Button, Field, PageLoader, SectionHeading, StatusBadge, inputClass, selectClass, textareaClass } from "../../components/ui";
+import { Alert, Button, Field, PageLoader, SectionHeading, Skeleton, StatusBadge, inputClass, selectClass, textareaClass } from "../../components/ui";
 import { api, ApiError, fieldErrors } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { formatCentavos, formatDate } from "../../lib/format";
+
+const HELP_LINKS = [
+  { label: "Track an order", to: "/track-order" },
+  { label: "Shipping and returns", to: "/support/shipping-returns" },
+  { label: "Contact support", to: "/support/contact" },
+  { label: "Terms & Conditions", to: "/terms" },
+];
 
 export function AccountPage() {
   const { user, loading, setUser, signOut } = useAuth();
@@ -138,24 +145,25 @@ export function AccountPage() {
     .toUpperCase();
 
   return (
-    <div className="mx-auto max-w-[1100px] px-4 py-10 sm:px-6 sm:py-12 lg:py-16">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-4">
-          <span className="grid size-14 place-items-center rounded-pill bg-ink text-base font-medium text-paper">{initials}</span>
-          <div>
+    <div className="mx-auto max-w-[1100px] px-4 py-8 sm:px-6 sm:py-12">
+      <header className="flex flex-col gap-5 border-b border-line pb-8 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 items-center gap-4">
+          <span aria-hidden="true" className="grid size-14 shrink-0 place-items-center rounded-pill bg-ink text-base font-medium text-paper">
+            {initials}
+          </span>
+          <div className="min-w-0">
             <p className="text-[11px] uppercase tracking-[0.2em] text-muted">Your account</p>
-            <h1 className="font-display text-2xl sm:text-3xl">{user.name}</h1>
-            <p className="text-sm text-muted">
-              {user.email} · member since {formatDate(user.createdAt)}
-            </p>
+            <h1 className="break-words font-display text-2xl sm:text-3xl">{user.name}</h1>
+            <p className="mt-1 break-words text-sm text-muted">{user.email}</p>
+            <p className="text-xs text-muted">Member since {formatDate(user.createdAt)}</p>
           </div>
         </div>
-        <Button variant="secondary" onClick={handleSignOut}>
+        <Button variant="secondary" onClick={handleSignOut} className="w-full sm:w-auto">
           Sign out
         </Button>
-      </div>
+      </header>
 
-      <div className="mt-10 grid grid-cols-1 gap-6 lg:grid-cols-[1.15fr_1fr] lg:gap-8">
+      <div className="mt-8 grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-8">
         <section className="space-y-5 rounded-panel border border-line bg-surface p-5 sm:p-8">
           <SectionHeading title="Delivery details" description="Saved here and pre-filled at checkout." />
           {profileState ? <Alert tone={profileState.tone}>{profileState.message}</Alert> : null}
@@ -193,7 +201,11 @@ export function AccountPage() {
                 ))}
               </select>
             </Field>
-            <Field label="Delivery address" htmlFor="acc-address">
+            <Field
+              label="Delivery address"
+              htmlFor="acc-address"
+              hint="Street address, city, state or province, postal code."
+            >
               <textarea
                 id="acc-address"
                 className={textareaClass}
@@ -202,14 +214,29 @@ export function AccountPage() {
                 placeholder="Street address, city, state or province, postal code"
               />
             </Field>
-            <MapsLink address={profile.deliveryAddress} country={countryName(profile.deliveryCountry)} label="Find on Google Maps" />
-            <Button type="submit" loading={savingProfile}>
-              Save changes
-            </Button>
+            {profile.deliveryAddress.trim() ? (
+              <div className="flex flex-col gap-3 rounded-surface border border-line bg-paper px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-xs leading-relaxed text-muted">
+                  Check the address opens where you expect before you save.
+                </p>
+                <MapsLink
+                  address={profile.deliveryAddress}
+                  country={countryName(profile.deliveryCountry)}
+                  label="Find on Google Maps"
+                  className="self-start sm:self-auto"
+                />
+              </div>
+            ) : null}
+            <div className="border-t border-line pt-5">
+              <Button type="submit" loading={savingProfile} className="w-full sm:w-auto">
+                Save changes
+              </Button>
+            </div>
           </form>
         </section>
 
-        <section className="space-y-5 rounded-panel border border-line bg-surface p-5 sm:p-8">
+        <div className="space-y-6">
+          <section className="space-y-5 rounded-panel border border-line bg-surface p-5 sm:p-8">
           <SectionHeading title="Password" description="Changing it signs out every other device." />
           {passwordState ? <Alert tone={passwordState.tone}>{passwordState.message}</Alert> : null}
           <form className="space-y-4" onSubmit={savePassword}>
@@ -261,46 +288,86 @@ export function AccountPage() {
                 required
               />
             </Field>
-            <Button type="submit" variant="secondary" loading={savingPassword}>
-              Update password
-            </Button>
+            <div className="border-t border-line pt-5">
+              <Button type="submit" variant="secondary" loading={savingPassword} className="w-full sm:w-auto">
+                Update password
+              </Button>
+            </div>
           </form>
-        </section>
+          </section>
+
+          <section className="rounded-panel border border-line bg-surface p-5 sm:p-6">
+            <h2 className="text-lg">Need a hand?</h2>
+            <p className="mt-1 text-sm leading-relaxed text-muted">Delivery questions, returns and store policies.</p>
+            <ul className="mt-4 divide-y divide-line border-y border-line text-sm">
+              {HELP_LINKS.map((link) => (
+                <li key={link.to}>
+                  <Link
+                    to={link.to}
+                    className="flex min-h-11 items-center justify-between gap-3 py-2 text-ink-soft transition-colors hover:text-ink"
+                  >
+                    {link.label}
+                    <span aria-hidden="true" className="text-muted">
+                      →
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
       </div>
 
-      <section className="mt-6 space-y-5 rounded-panel border border-line bg-surface p-5 sm:mt-8 sm:p-8">
+      <section className="mt-6 rounded-panel border border-line bg-surface p-5 sm:mt-8 sm:p-8">
         <SectionHeading
           title="Order history"
           description="Orders placed while signed in appear here with their current status."
           action={
-            <Link to="/track-order" className="text-xs uppercase tracking-[0.16em] text-muted underline underline-offset-4 hover:text-ink">
+            <Link
+              to="/track-order"
+              className="inline-flex min-h-11 items-center text-xs uppercase tracking-[0.16em] text-muted underline underline-offset-4 hover:text-ink sm:min-h-0"
+            >
               Track a guest order
             </Link>
           }
         />
         {ordersLoading ? (
-          <p className="text-sm text-muted">Loading orders…</p>
+          <div className="mt-5 space-y-3" role="status" aria-label="Loading orders">
+            <Skeleton className="h-4 w-2/3" />
+            <Skeleton className="h-4 w-1/2" />
+            <Skeleton className="h-4 w-3/5" />
+          </div>
         ) : orders.length === 0 ? (
-          <p className="text-sm text-muted">
-            No orders yet.{" "}
-            <Link to="/products" className="text-ink underline underline-offset-4">
+          <div className="mt-5 flex flex-col items-center gap-3 rounded-surface border border-dashed border-line-strong bg-paper px-5 py-8 text-center">
+            <div className="space-y-1">
+              <p className="text-sm font-medium text-ink">No orders yet</p>
+              <p className="mx-auto max-w-sm text-sm leading-relaxed text-muted">
+                Orders you place while signed in appear here with their current status.
+              </p>
+            </div>
+            <Link
+              to="/products"
+              className="inline-flex min-h-11 items-center justify-center rounded-control border border-line-strong bg-surface px-4 text-sm font-medium text-ink transition-colors hover:border-ink/40 hover:bg-paper-deep sm:min-h-10"
+            >
               Browse the collection
             </Link>
-            .
-          </p>
+          </div>
         ) : (
-          <ul className="divide-y divide-line">
+          <ul className="mt-2 divide-y divide-line">
             {orders.map((order) => (
-              <li key={order.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
-                <div>
-                  <Link to={"/order/" + order.orderNumber} className="font-medium underline underline-offset-4">
+              <li key={order.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <Link
+                    to={"/order/" + order.orderNumber}
+                    className="inline-flex min-h-11 items-center font-medium underline underline-offset-4 sm:min-h-0"
+                  >
                     {order.orderNumber}
                   </Link>
                   <p className="text-xs text-muted">
                     {formatDate(order.createdAt)} · {order.itemCount} {order.itemCount === 1 ? "item" : "items"}
                   </p>
                 </div>
-                <div className="flex items-center gap-4">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                   <StatusBadge status={order.status} />
                   <span className="text-sm tabular-nums">{formatCentavos(order.totalCentavos)}</span>
                 </div>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { AdminPageSkeleton } from "../../components/admin";
 import { ErrorNotice, Skeleton, cx } from "../../components/ui";
@@ -22,6 +22,17 @@ export default function AdminLayout() {
   >({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [signingOut, setSigningOut] = useState(false);
+  // Keep the path in a ref so the session check below can redirect after a 401
+  // without depending on the route. The old dependency on location.pathname made
+  // every admin click tear the page down, re-check /api/admin/me and remount the
+  // section, which doubled requests and added a full skeleton flash each time.
+  const pathnameRef = useRef(location.pathname);
+  pathnameRef.current = location.pathname;
+  // useNavigate returns a new function when the location changes in this router,
+  // so keeping it out of the effect deps stops a route change from re-running the
+  // session check. The ref always holds the current navigator.
+  const navigateRef = useRef(navigate);
+  navigateRef.current = navigate;
 
   useEffect(() => {
     let active = true;
@@ -37,7 +48,7 @@ export default function AdminLayout() {
           return;
         }
         if (error instanceof Error && "status" in error && (error as { status: number }).status === 401) {
-          navigate("/admin/login", { replace: true, state: { from: location.pathname } });
+          navigateRef.current("/admin/login", { replace: true, state: { from: pathnameRef.current } });
           return;
         }
         setState({ status: "error", error });
@@ -45,7 +56,25 @@ export default function AdminLayout() {
     return () => {
       active = false;
     };
-  }, [navigate, location.pathname, attempt]);
+  }, [attempt]);
+
+  // Warm the lazy admin page chunks once the console is open. Clicking a section
+  // then renders from the local cache instead of waiting for a chunk download.
+  useEffect(() => {
+    if (state.status !== "ready") return;
+    // Start warming as soon as the console is open. The sections are a few kB each
+    // and the browser caches the modules, so a click never waits on a download.
+    void Promise.all([
+      import("./AdminOverviewPage"),
+      import("./AdminProductsPage"),
+      import("./AdminCategoriesPage"),
+      import("./AdminOrdersPage"),
+      import("./AdminOrderDetailPage"),
+      import("./AdminCustomersPage"),
+      import("./AdminPromosPage"),
+      import("./AdminReviewsPage"),
+    ]).catch(() => undefined);
+  }, [state.status]);
 
   const signOut = useCallback(async () => {
     setSigningOut(true);
@@ -158,7 +187,12 @@ export default function AdminLayout() {
 
       <div className="min-w-0 flex-1">
         <div className="mx-auto max-w-[1100px] px-4 py-8 sm:px-8 sm:py-10">
-          <Outlet />
+          {/* The route-level Suspense boundary in App.tsx is outside this layout.
+              Without a boundary here, a lazy section chunk suspends the whole tree,
+              unmounts the console shell and re-runs the session check on click. */}
+          <Suspense fallback={<AdminPageSkeleton rows={5} label="Loading section" />}>
+            <Outlet />
+          </Suspense>
         </div>
       </div>
     </div>

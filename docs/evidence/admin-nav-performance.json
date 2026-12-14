@@ -1,0 +1,153 @@
+{
+  "measuredAt": "2026-12-15",
+  "origin": "https://monodesk.flowcheck.workers.dev",
+  "method": "Chromium 1280x900 via Playwright. Admin login, then click each aside navigation item. headingMs is the time until the new section heading is rendered; totalMs includes the API response and list render; meRequests counts /api/admin/me requests made during that click.",
+  "before": {
+    "loginMs": 6725,
+    "results": [
+      {
+        "nav": "Products",
+        "headingMs": 1040,
+        "totalMs": 1141,
+        "meRequests": 2,
+        "apiRequests": [
+          "/api/admin/overview",
+          "/api/admin/orders",
+          "/api/admin/products"
+        ]
+      },
+      {
+        "nav": "Orders",
+        "headingMs": 483,
+        "totalMs": 583,
+        "meRequests": 1,
+        "apiRequests": [
+          "/api/admin/products",
+          "/api/admin/orders"
+        ]
+      },
+      {
+        "nav": "Categories",
+        "headingMs": 595,
+        "totalMs": 696,
+        "meRequests": 1,
+        "apiRequests": [
+          "/api/admin/orders",
+          "/api/admin/categories",
+          "/api/admin/categories"
+        ]
+      },
+      {
+        "nav": "Customers",
+        "headingMs": 417,
+        "totalMs": 519,
+        "meRequests": 1,
+        "apiRequests": [
+          "/api/admin/customers",
+          "/api/admin/customers"
+        ]
+      },
+      {
+        "nav": "Promo codes",
+        "headingMs": 379,
+        "totalMs": 479,
+        "meRequests": 1,
+        "apiRequests": [
+          "/api/admin/promos"
+        ]
+      },
+      {
+        "nav": "Reviews",
+        "headingMs": 600,
+        "totalMs": 701,
+        "meRequests": 1,
+        "apiRequests": [
+          "/api/admin/promos",
+          "/api/admin/reviews",
+          "/api/admin/reviews"
+        ]
+      },
+      {
+        "nav": "Overview",
+        "headingMs": 585,
+        "totalMs": 687,
+        "meRequests": 1,
+        "apiRequests": [
+          "/api/admin/overview",
+          "/api/admin/orders",
+          "/api/admin/overview",
+          "/api/admin/orders"
+        ]
+      }
+    ]
+  },
+  "after": {
+    "loginMs": 1994,
+    "results": [
+      {
+        "nav": "Products",
+        "headingMs": 73,
+        "totalMs": 174,
+        "meRequests": 0,
+        "apiRequests": [
+          "/api/admin/products"
+        ]
+      },
+      {
+        "nav": "Orders",
+        "headingMs": 65,
+        "totalMs": 166,
+        "meRequests": 0,
+        "apiRequests": [
+          "/api/admin/orders"
+        ]
+      },
+      {
+        "nav": "Categories",
+        "headingMs": 66,
+        "totalMs": 166,
+        "meRequests": 0,
+        "apiRequests": [
+          "/api/admin/categories"
+        ]
+      },
+      {
+        "nav": "Customers",
+        "headingMs": 66,
+        "totalMs": 167,
+        "meRequests": 0,
+        "apiRequests": [
+          "/api/admin/customers"
+        ]
+      },
+      {
+        "nav": "Promo codes",
+        "headingMs": 66,
+        "totalMs": 167,
+        "meRequests": 0,
+        "apiRequests": [
+          "/api/admin/promos"
+        ]
+      },
+      {
+        "nav": "Reviews",
+        "headingMs": 65,
+        "totalMs": 166,
+        "meRequests": 0,
+        "apiRequests": [
+          "/api/admin/reviews"
+        ]
+      },
+      {
+        "nav": "Overview",
+        "headingMs": 134,
+        "totalMs": 235,
+        "meRequests": 0,
+        "apiRequests": [
+          "/api/admin/overview",
+          "/api/admin/orders"
+        ]
+      }
+    ]
+  }
+}

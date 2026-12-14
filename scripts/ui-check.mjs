@@ -117,7 +117,8 @@ async function login(page) {
       page.waitForURL(/\/admin\/(overview)?$/, { timeout: 12000 }).catch(() => undefined),
       page.click('button[type="submit"]'),
     ]);
-    if (/\/admin\//.test(page.url())) return;
+    const path = new URL(page.url()).pathname;
+    if (path.startsWith("/admin/") && path !== "/admin/login") return;
     // The login limiter is deliberately tight; back off and retry once it clears.
     const body = await page.locator("body").innerText();
     if (/too many|wait a minute/i.test(body)) {
