@@ -66,7 +66,7 @@ export function CartPage() {
       <div className="mx-auto max-w-[1200px] px-4 py-16 sm:px-6">
         <EmptyState
           title="Your cart is empty"
-          description="Nothing on the desk yet. The collection is twelve objects deep, so there is a starting point for any budget."
+          description="Nothing on the desk yet. The collection is twenty-seven objects deep, so there is a starting point for any budget."
           action={
             <Link to="/products">
               <Button>Browse the collection</Button>

@@ -103,7 +103,7 @@ export function ProductsPage() {
         as="h1"
         eyebrow="Collection"
         title={activeCategory ? activeCategory.name : "Every object we make"}
-        description="Twelve pieces, made in small batches. Filter by shelf, search by name, or sort by price."
+        description="Twenty-seven pieces, made in small batches. Filter by shelf, search by name, or sort by price."
       />
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[220px_1fr]">

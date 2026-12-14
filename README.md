@@ -8,6 +8,8 @@ One Cloudflare Worker serves both the React storefront and the JSON API from the
 - **Customer accounts:** register, sign in, "remember me for 30 days", forgot/reset password, a profile page with saved delivery details, password change, and order history. Checkout works without an account; signing in only saves details and history.
 - **Admin console:** cookie-authenticated dashboard with six KPIs, product and category CRUD, an order lifecycle with a real status machine, one-time stock restoration on cancellation, and a customer list derived from orders.
 
+> **Live deployment:** <https://monodesk.flowcheck.workers.dev> - the same Worker build, backed by a Cloudflare D1 database created for this assessment and seeded with the catalogue below. The admin console is at `/admin`; both demo logins are under [Demo credentials](#demo-credentials).
+
 ---
 
 ## Contents
@@ -21,13 +23,14 @@ One Cloudflare Worker serves both the React storefront and the JSON API from the
 7. [Environment variables](#environment-variables)
 8. [Seed data](#seed-data)
 9. [Resetting the database](#resetting-the-database)
-10. [Demo credentials](#demo-credentials)
-11. [API reference](#api-reference)
-12. [Testing and evidence](#testing-and-evidence)
-13. [Responsive and accessibility notes](#responsive-and-accessibility-notes)
-14. [Security notes](#security-notes)
-15. [Limitations and deliberate deviations](#limitations-and-deliberate-deviations)
-16. [AI tool disclosure](#ai-tool-disclosure)
+10. [Deployment](#deployment)
+11. [Demo credentials](#demo-credentials)
+12. [API reference](#api-reference)
+13. [Testing and evidence](#testing-and-evidence)
+14. [Responsive and accessibility notes](#responsive-and-accessibility-notes)
+15. [Security notes](#security-notes)
+16. [Limitations and deliberate deviations](#limitations-and-deliberate-deviations)
+17. [AI tool disclosure](#ai-tool-disclosure)
 
 ---
 
@@ -220,7 +223,7 @@ Secrets live in `.dev.vars` locally (git-ignored) and in `wrangler secret put` i
 
 Rate limiting uses Cloudflare's rate-limit bindings declared in `wrangler.jsonc` (`LOGIN_RATE_LIMITER`, `AUTH_RATE_LIMITER`, `ORDER_RATE_LIMITER`) - no extra secret required. D1 is bound as `DB` in the same file.
 
-For a real deployment: create the D1 database, put its id in `wrangler.jsonc`, run `npm run db:migrate:remote`, seed if wanted, then `wrangler secret put` each variable and `npm run deploy`.
+These values are already set as Worker secrets on the live deployment. Locally they come from `.dev.vars`.
 
 ## Seed data
 
@@ -244,6 +247,44 @@ npm run db:reset     # deletes .wrangler/state/v3/d1, re-applies migrations, re-
 The script refuses to run unless it is deleting inside this project's `.wrangler` directory.
 
 For a deployed database, delete the rows with `wrangler d1 execute monodesk-db --remote` and seed again.
+
+## Deployment
+
+The live instance runs at <https://monodesk.flowcheck.workers.dev>, Worker name `monodesk`, on the account that owns the D1 database (region APAC). It is built from this repository with `npm run deploy`; no code differs between the local and deployed builds.
+
+```bash
+npx wrangler d1 create monodesk-db          # once: prints the database_id for wrangler.jsonc
+npm run db:migrate:remote                   # 0001_init, 0002_accounts, 0003_product_images
+npm run db:seed:remote                      # 4 categories, 27 products with galleries, demo customer
+printf '%s' "$ADMIN_EMAIL"          | npx wrangler secret put ADMIN_EMAIL
+printf '%s' "$ADMIN_PASSWORD_HASH"  | npx wrangler secret put ADMIN_PASSWORD_HASH
+printf '%s' "$SESSION_SECRET"       | npx wrangler secret put SESSION_SECRET
+npm run deploy                              # vite build + wrangler deploy
+```
+
+Two details worth knowing:
+
+- Static assets are served by the assets layer rather than by the Worker, so the security headers for HTML, CSS, JS and images come from `public/_headers`; `/api/*` responses get the same headers from `src/server/middleware/security.ts`. Both were verified on the live origin.
+- `wrangler secret put` stores stdin verbatim, so the values are piped through `printf '%s'` - a trailing newline, or the quotes used in `.dev.vars`, would silently break the password comparison.
+
+Post-deploy checks against the live origin (full transcript in `docs/evidence/test-log.txt`):
+
+`@
+GET  /                                         200 text/html, CSP, X-Frame-Options DENY, Referrer-Policy, HSTS
+GET  /api/health                               200 {"ok":true,"service":"monodesk"}
+GET  /api/store/products?q=pen&sort=price_asc  200, 8 results, cheapest first
+GET  /api/store/products/brass-task-lamp       200, 3 gallery views, 3 related products
+GET  /images/products/brass-task-lamp-1.webp   200 image/webp, 11.9 KB
+POST /api/admin/login (correct password)       200, HttpOnly + Secure + Path=/api/admin cookie
+POST /api/admin/login (wrong password)         401 INVALID_CREDENTIALS
+GET  /api/admin/overview                       200, six KPIs
+POST /api/store/orders                         201 ORD-YYYYMMDD-XXXX
+PATCH /api/admin/orders/:id/status -> Cancelled 200, stock restored to its pre-order value
+POST /api/store/orders (cross-origin Origin)   403 CROSS_ORIGIN_BLOCKED
+GET  /api/nope                                 404 NOT_FOUND
+`@
+
+The orders created by that smoke test were cancelled and then deleted, so the live store starts from the seeded catalogue with no orders. Captures of the deployed origin are in `docs/evidence/live/`.
 
 ## Demo credentials
 
@@ -343,6 +384,7 @@ Security               cross-origin POST 403, 429 with retry-after on brute forc
 - `ui-report.json` and `test-log.txt` - the UI sweep summary and the verification transcript.
 - `screenshots/` - every storefront, account and admin page at desktop and mobile width, plus the order confirmation from a live checkout.
 - `video/monodesk-demo.mp4` - the recorded walkthrough (a desktop pass and a mobile pass), assembled into one 3 min 38 s MP4.
+- `live/` - four captures of the deployed origin (home, catalogue, product gallery, mobile home), 0 console errors and no horizontal overflow.
 - `README.md` - the index that maps each check in the brief to its evidence file.
 
 ## Responsive and accessibility notes
@@ -368,7 +410,7 @@ Security               cross-origin POST 403, 429 with retry-after on brute forc
 ## Limitations and deliberate deviations
 
 - **Rate-limit windows are burst, not long.** The brief asked for 5 logins per 15 minutes and 10 orders per 10 minutes. Cloudflare's rate-limit binding only accepts 10 s or 60 s periods, so the app enforces 5/min and 10/min and leaves the longer windows to a WAF rule - documented here rather than faked with a counter table, which would add a write to every login.
-- **Verified locally, deployment needs credentials.** Everything here is tested against local D1. `wrangler deploy` requires a Cloudflare login or API token, which this environment does not have. The packaging itself is verified: `wrangler deploy --dry-run` resolves the D1 binding and all three rate-limit bindings and reports `Total Upload: 442.62 KiB / gzip: 93.86 KiB` plus 29 static asset files (see `docs/evidence/test-log.txt`); the steps above are the complete deployment path and nothing in the code changes.
+- **Deployed, but to a `workers.dev` subdomain.** The live instance is <https://monodesk.flowcheck.workers.dev> on Cloudflare's free plan; no custom domain was attached because the studio, the brand and the contact details are fictional. Deployment packaging reports `Total Upload: 446.05 KiB / gzip: 94.63 KiB` and 94 static asset files, and the free-plan limits (100k requests/day, 5 GB D1) are far above assessment traffic.
 - **One admin account.** No roles, no invitations - the brief asked for a single signed-cookie admin. Customer accounts are separate and self-service.
 - **No payment gateway.** Payment methods are recorded on the order; no money is charged.
 - **Email needs a provider.** With `RESEND_API_KEY` + `MAIL_FROM` password reset emails are sent through Resend. Without them, development returns the reset link in the API response and the UI labels it as a local development link.

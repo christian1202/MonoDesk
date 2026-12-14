@@ -1,6 +1,8 @@
 # Evidence
 
-Everything in this folder was produced by running the application in this repository against a real local D1 database. Nothing is a mock-up.
+Everything in this folder was produced by running the application in this repository against a real D1 database, locally and on Cloudflare. Nothing is a mock-up.
+
+The deployed instance is <https://monodesk.flowcheck.workers.dev>; `test-log.txt` section 8 records the deploy and the post-deploy checks against that origin, and `live/` holds the captures taken from it.
 
 | Artifact | What it proves | Reproduce with |
 | --- | --- | --- |
@@ -10,6 +12,7 @@ Everything in this folder was produced by running the application in this reposi
 | `screenshots/` | Every storefront, account and admin screen at 1280 px and 375 px (43 PNG files) | `npm run test:ui` |
 | `public/images/products/` | The catalogue art: 81 deterministic WebP renders (27 products x 3 views) | `python3 scripts/render-products.py` |
 | `video/monodesk-demo.mp4` | The end-to-end walkthrough (desktop + mobile) | `npm run evidence:video` then `npm run evidence:mp4` |
+| `live/` | Four captures of the deployed Worker at <https://monodesk.flowcheck.workers.dev> (home, catalogue, product gallery, 375 px home) | open the live URL, or re-run the capture script described in `test-log.txt` section 8 |
 
 ## api-test-log.txt
 

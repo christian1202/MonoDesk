@@ -81,8 +81,7 @@ Bindings: DB (D1), LOGIN_RATE_LIMITER (5/60s), ORDER_RATE_LIMITER (10/60s),
 --dry-run: exiting now.
 
 The bundle, all 81 catalogue images, the D1 binding and the rate-limit bindings all
-resolve. A real deployment needs Cloudflare credentials (wrangler login) and a D1
-database id, so it is documented in README.md rather than performed here.
+resolve. The real deployment that followed this check is in section 8.
 
 6. Catalogue artwork
 --------------------
@@ -102,3 +101,51 @@ $ npm run evidence:mp4      # ffmpeg assembly
 docs/evidence/video/monodesk-demo.mp4
 monodesk-demo.mp4: 218.3 s (3 min 38 s), 4.6 MB (4,806,224 bytes), H.264 1280x800
   desktop pass 158.5 s at 1280 px + mobile pass 59.8 s at 374 px, assembled by scripts/assemble-video.mjs
+
+8. Live deployment
+------------------
+$ npx wrangler d1 create monodesk-db
+  Created DB 'monodesk-db' in region APAC, database_id 4d727b2e-80cd-4251-8d10-9b39d66c9884
+$ npm run db:migrate:remote
+  0001_init.sql, 0002_accounts.sql, 0003_product_images.sql  all applied
+$ npm run db:seed:remote
+  Seed complete (113 rows written: 4 categories, 27 products, 81 product_images,
+  9 demo users/customers/settings rows)
+$ wrangler secret put ADMIN_EMAIL / ADMIN_PASSWORD_HASH / SESSION_SECRET
+  3 secret_text bindings uploaded
+$ npm run deploy
+  Uploaded 94 of 94 assets, Total Upload: 446.05 KiB / gzip: 94.63 KiB
+  Worker Startup Time: 15 ms
+  https://monodesk.flowcheck.workers.dev
+
+Post-deploy checks against the live origin:
+
+  GET  /                                         200 text/html
+      CSP default-src 'self'; img-src 'self' https:; style-src 'self' 'unsafe-inline';
+      script-src 'self'; object-src 'none'; frame-ancestors 'none'
+      X-Content-Type-Options nosniff, X-Frame-Options DENY,
+      Referrer-Policy strict-origin-when-cross-origin, HSTS max-age=31536000
+  GET  /api/health                               200 {"ok":true,"service":"monodesk"}
+  GET  /api/store/categories                     200, 4 categories
+  GET  /api/store/products?q=pen&sort=price_asc  200, total 8, first hit 12000
+  GET  /api/store/products/brass-task-lamp       200, images 3, related 3
+  GET  /images/products/brass-task-lamp-1.webp   200 image/webp 11954 bytes
+  POST /api/admin/login (wrong password)         401 INVALID_CREDENTIALS
+  POST /api/admin/login (correct password)       200, HttpOnly=true Secure=true Path=/api/admin
+  GET  /api/admin/overview                       200 {"totalProducts":27,...}
+  POST /api/store/orders                         201 ORD-20261214-DQ8C total 24000
+  PATCH /api/admin/orders/:id/status Cancelled   200, stock restored to its pre-order value
+  POST /api/store/orders (cross-origin Origin)   403 CROSS_ORIGIN_BLOCKED
+  GET  /api/nope                                 404 NOT_FOUND
+
+Two defects were caught by that smoke test and fixed before the final cut:
+  - the first secret upload piped .dev.vars values including their surrounding quotes,
+    so the admin login returned 401 on the live origin; secrets are now piped unquoted
+    through printf '%s'.
+  - static assets bypass the Worker, so HTML and images had no CSP or X-Frame-Options;
+    public/_headers now sets the same header set for the assets layer (verified above).
+
+The smoke-test orders were cancelled and then deleted, so the live store starts from
+the seeded catalogue with zero orders. Captures of the running site: docs/evidence/live/
+(1280-home, 1280-products, 1280-product-gallery, 375-home; 0 console errors, no
+horizontal overflow).

@@ -1,7 +1,7 @@
 import pw from "playwright";
 import { mkdirSync } from "node:fs";
 
-const BASE = "http://localhost:5173";
+const BASE = process.env.BASE_URL ?? "http://localhost:5173";
 const OUT = "docs/evidence/screenshots";
 mkdirSync(OUT, { recursive: true });
 

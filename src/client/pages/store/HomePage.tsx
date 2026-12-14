@@ -65,7 +65,7 @@ export function HomePage() {
               A quieter desk, assembled from better parts.
             </h1>
             <p className="max-w-md text-base leading-relaxed text-ink-soft">
-              MonoDesk makes the twelve objects that do the most work on a desk: stands, trays, notebooks and light.
+              MonoDesk makes the twenty-seven objects that do the most work on a desk: stands, trays, notebooks and light.
               No seasonal drops, no plastic filler. Buy one, keep it.
             </p>
             <div className="flex flex-wrap items-center gap-3">
@@ -138,7 +138,7 @@ export function HomePage() {
           <div className="space-y-5">
             <SectionHeading
               eyebrow="Browse"
-              title="Four shelves, twelve objects"
+              title="Four shelves, twenty-seven objects"
               description="Start with the corner of the desk you look at most."
               action={
                 <Link to="/products" className="text-xs uppercase tracking-[0.18em] text-muted underline underline-offset-4 hover:text-ink">

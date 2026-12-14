@@ -102,7 +102,7 @@ export const INFO_ARTICLES: Record<string, InfoArticle> = {
     eyebrow: "Studio",
     title: "Our studio",
     intro:
-      "MonoDesk began in 2019 as two people building one laptop stand in a Pasig workshop. The collection is still twelve objects, on purpose.",
+      "MonoDesk began in 2019 as two people building one laptop stand in a Pasig workshop. The collection is still twenty-seven objects, on purpose.",
     sections: [
       {
         heading: "How we work",
@@ -112,9 +112,9 @@ export const INFO_ARTICLES: Record<string, InfoArticle> = {
         ],
       },
       {
-        heading: "Why twelve",
+        heading: "Why twenty-seven",
         paragraphs: [
-          "A desk needs support, light, a writing surface, and something to write on. We would rather keep twelve objects that last than forty that rotate every season.",
+          "A desk needs support, light, a writing surface, and something to write on. We would rather keep twenty-seven objects that last than a hundred that rotate every season.",
         ],
       },
     ],
