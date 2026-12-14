@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
-import { cx } from "./ui";
+import type { ReactNode, RefObject } from "react";
+import { Skeleton, cx } from "./ui";
 
 export function AdminPageHeader({
   eyebrow,
@@ -146,5 +146,143 @@ export function ConfirmButton({
         Cancel
       </button>
     </span>
+  );
+}
+
+/**
+ * Loading placeholder for an admin list page. Mirrors the header, filter row and
+ * table/card rhythm so the real content does not jump when it arrives.
+ */
+export function AdminPageSkeleton({
+  rows = 6,
+  variant = "table",
+  label = "Loading admin content",
+}: {
+  rows?: number;
+  variant?: "table" | "cards";
+  label?: string;
+}) {
+  return (
+    <div className="space-y-8" role="status" aria-busy="true" aria-label={label}>
+      <div className="space-y-2 border-b border-line pb-6">
+        <Skeleton className="h-2.5 w-20" />
+        <Skeleton className="h-8 w-48" />
+        <Skeleton className="h-4 w-full max-w-xl" />
+      </div>
+      <div className="flex flex-wrap gap-3">
+        <Skeleton className="h-11 w-64 rounded-control" />
+        <Skeleton className="h-11 w-36 rounded-control" />
+      </div>
+      {variant === "cards" ? (
+        <div className="space-y-4">
+          {Array.from({ length: rows }).map((_, index) => (
+            <div key={index} className="space-y-3 rounded-surface border border-line bg-surface p-4 sm:p-5">
+              <div className="flex items-center justify-between gap-3">
+                <Skeleton className="h-4 w-44" />
+                <Skeleton className="h-4 w-16" />
+              </div>
+              <Skeleton className="h-3 w-40" />
+              <Skeleton className="h-3 w-full" />
+              <Skeleton className="h-3 w-5/6" />
+            </div>
+          ))}
+        </div>
+      ) : (
+        <>
+          <div className="hidden overflow-hidden rounded-surface border border-line bg-surface md:block">
+            <div className="flex gap-4 border-b border-line bg-paper-deep px-4 py-3">
+              {Array.from({ length: 5 }).map((_, index) => (
+                <Skeleton key={index} className="h-3 flex-1" />
+              ))}
+            </div>
+            {Array.from({ length: rows }).map((_, index) => (
+              <div key={index} className="flex items-center gap-4 border-b border-line px-4 py-4 last:border-b-0">
+                <Skeleton className="size-10 shrink-0 rounded-control" />
+                <Skeleton className="h-3 flex-1" />
+                <Skeleton className="h-3 w-20" />
+                <Skeleton className="h-3 w-16" />
+              </div>
+            ))}
+          </div>
+          <div className="space-y-3 md:hidden">
+            {Array.from({ length: rows }).map((_, index) => (
+              <div key={index} className="space-y-3 rounded-surface border border-line bg-surface p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <Skeleton className="h-4 w-36" />
+                  <Skeleton className="h-5 w-16 rounded-pill" />
+                </div>
+                <Skeleton className="h-3 w-full" />
+                <Skeleton className="h-3 w-2/3" />
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+      <span className="sr-only">{label}</span>
+    </div>
+  );
+}
+
+/** Loading placeholder for an admin detail page: header plus stacked cards. */
+export function AdminDetailSkeleton({ label = "Loading admin detail" }: { label?: string }) {
+  return (
+    <div className="space-y-8" role="status" aria-busy="true" aria-label={label}>
+      <div className="space-y-2 border-b border-line pb-6">
+        <Skeleton className="h-2.5 w-28" />
+        <Skeleton className="h-8 w-56" />
+        <Skeleton className="h-3 w-40" />
+      </div>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1.2fr_1fr]">
+        <div className="space-y-4 rounded-surface border border-line bg-surface p-5">
+          <Skeleton className="h-5 w-32" />
+          {Array.from({ length: 5 }).map((_, index) => (
+            <Skeleton key={index} className="h-4 w-full" />
+          ))}
+        </div>
+        <div className="space-y-4 rounded-surface border border-line bg-surface p-5">
+          <Skeleton className="h-5 w-28" />
+          {Array.from({ length: 4 }).map((_, index) => (
+            <Skeleton key={index} className="h-4 w-full" />
+          ))}
+        </div>
+      </div>
+      <span className="sr-only">{label}</span>
+    </div>
+  );
+}
+
+/** "Showing 12 of 40" footer with an always-available Show more fallback. */
+export function LazyListFooter({
+  shown,
+  total,
+  hasMore,
+  onShowMore,
+  sentinelRef,
+}: {
+  shown: number;
+  total: number;
+  hasMore: boolean;
+  onShowMore: () => void;
+  sentinelRef: RefObject<HTMLDivElement | null>;
+}) {
+  if (!hasMore) {
+    return null;
+  }
+  return (
+    <div className="space-y-3">
+      <p className="text-center text-xs text-muted tabular-nums" aria-live="polite">
+        Showing {shown} of {total}
+      </p>
+      <div ref={sentinelRef} aria-hidden="true" className="h-px w-full" />
+      <div className="flex justify-center">
+        <button
+          type="button"
+          onClick={onShowMore}
+          className="inline-flex min-h-11 items-center rounded-control border border-line-strong bg-surface px-4 text-xs font-medium uppercase tracking-[0.14em] text-ink transition-colors hover:bg-paper-deep sm:min-h-9"
+        >
+          Show more
+        </button>
+      </div>
+    </div>
   );
 }

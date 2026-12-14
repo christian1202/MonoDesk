@@ -4,10 +4,12 @@ import type { OrderDetail } from "../../../shared/dto";
 import type { OrderStatus } from "../../../shared/order-rules";
 import { countryName } from "../../../shared/countries";
 import { formatPhoneDisplay } from "../../../shared/phone";
-import { AdminPageHeader, Card } from "../../components/admin";
-import { Alert, Button, ErrorNotice, PageLoader, StatusBadge } from "../../components/ui";
+import { AdminDetailSkeleton, AdminPageHeader, Card } from "../../components/admin";
+import { MapsLink } from "../../components/MapsLink";
+import { Alert, Button, ErrorNotice, StatusBadge } from "../../components/ui";
 import { api } from "../../lib/api";
 import { formatCentavos, formatDateTime } from "../../lib/format";
+import { statusActionLabel } from "../../lib/order-actions";
 
 export default function AdminOrderDetailPage() {
   const { orderId = "" } = useParams();
@@ -59,14 +61,14 @@ export default function AdminOrderDetailPage() {
   }
 
   if (!order) {
-    return <PageLoader label="Loading order" />;
+    return <AdminDetailSkeleton label="Loading order" />;
   }
 
   return (
     <div className="space-y-8">
       <Link
         to="/admin/orders"
-        className="inline-flex min-h-11 items-centertext-xs uppercase tracking-[0.16em] text-muted underline underline-offset-4 hover:text-ink sm:min-h-0"
+        className="inline-flex min-h-11 items-center text-xs uppercase tracking-[0.16em] text-muted underline underline-offset-4 hover:text-ink sm:min-h-0"
       >
         ← All orders
       </Link>
@@ -129,6 +131,11 @@ export default function AdminOrderDetailPage() {
               Ships to {countryName(order.deliveryCountry)}
             </p>
             <p className="whitespace-pre-line text-sm text-ink-soft">{order.deliveryAddress}</p>
+            <MapsLink
+              address={order.deliveryAddress}
+              country={countryName(order.deliveryCountry)}
+              label="Open in Google Maps"
+            />
             {order.notes ? (
               <p className="border-t border-line pt-3 text-xs text-muted">Courier notes: {order.notes}</p>
             ) : null}
@@ -156,7 +163,7 @@ export default function AdminOrderDetailPage() {
                   loading={updating === next}
                   disabled={updating !== null}
                 >
-                  {next === "Cancelled" ? "Cancel order" : "Move to " + next}
+                  {statusActionLabel(next)}
                 </Button>
               ))}
             </div>

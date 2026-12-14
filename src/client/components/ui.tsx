@@ -234,3 +234,20 @@ export function EmptyState({ title, description, action }: EmptyStateProps) {
 export function Skeleton({ className }: { className?: string }) {
   return <div className={cx("animate-pulse rounded-surface bg-paper-deep", className)} />;
 }
+
+/** Route-level skeleton for lazy-loaded chunks: a header line and a content card. */
+export function PageSkeleton({ label = "Loading" }: { label?: string }) {
+  return (
+    <div className="mx-auto max-w-[1200px] space-y-6 px-4 py-10 sm:px-6" role="status" aria-busy="true" aria-label={label}>
+      <Skeleton className="h-3 w-24" />
+      <Skeleton className="h-9 w-64" />
+      <Skeleton className="h-4 w-full max-w-xl" />
+      <div className="space-y-3 rounded-surface border border-line bg-surface p-5">
+        {Array.from({ length: 5 }).map((_, index) => (
+          <Skeleton key={index} className="h-4 w-full" />
+        ))}
+      </div>
+      <span className="sr-only">{label}</span>
+    </div>
+  );
+}

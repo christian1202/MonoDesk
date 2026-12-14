@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { SiteFooter } from "./components/SiteFooter";
 import { SiteHeader } from "./components/SiteHeader";
-import { PageLoader } from "./components/ui";
+import { PageSkeleton } from "./components/ui";
 import { AccountPage } from "./pages/store/AccountPage";
 import { CartPage } from "./pages/store/CartPage";
 import { CheckoutPage } from "./pages/store/CheckoutPage";
@@ -59,7 +59,7 @@ export function App() {
   return (
     <>
       <ScrollToTop />
-      <Suspense fallback={<PageLoader label="Loading console" />}>
+      <Suspense fallback={<PageSkeleton label="Loading console" />}>
         <Routes>
           <Route path="/" element={storePage(<HomePage />)} />
           <Route path="/products" element={storePage(<ProductsPage />)} />

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type { AdminPromo } from "../../../shared/dto";
 import { PROMO_KINDS, promoValueLabel, type PromoKind } from "../../../shared/promo";
-import { AdminPageHeader, Card, ConfirmButton, TableShell, Td, Th } from "../../components/admin";
-import { Alert, Button, EmptyState, ErrorNotice, Field, PageLoader, inputClass, selectClass } from "../../components/ui";
+import { AdminPageHeader, AdminPageSkeleton, Card, ConfirmButton, LazyListFooter, TableShell, Td, Th } from "../../components/admin";
+import { Alert, Button, EmptyState, ErrorNotice, Field, inputClass, selectClass } from "../../components/ui";
 import { api, ApiError } from "../../lib/api";
 import { formatCentavos, formatDate } from "../../lib/format";
+import { useLazyList } from "../../lib/use-lazy-list";
 
 interface FormState {
   code: string;
@@ -71,6 +72,7 @@ export default function AdminPromosPage() {
   const [deletingId, setDeletingId] = useState<number | null>(null);
 
   const refresh = useCallback(() => setAttempt((value) => value + 1), []);
+  const lazy = useLazyList(promos ?? [], 12, String(attempt));
 
   useEffect(() => {
     const controller = new AbortController();
@@ -356,7 +358,7 @@ export default function AdminPromosPage() {
       {error ? (
         <ErrorNotice error={error} onRetry={refresh} />
       ) : promos === null ? (
-        <PageLoader label="Loading promo codes" />
+        <AdminPageSkeleton label="Loading promo codes" />
       ) : promos.length === 0 ? (
         <EmptyState title="No promo codes yet" description="Create the first discount above." />
       ) : (
@@ -374,7 +376,7 @@ export default function AdminPromosPage() {
                 </tr>
               </thead>
               <tbody>
-                {promos.map((promo) => (
+                {lazy.visible.map((promo) => (
                   <tr key={promo.id} className="transition-colors hover:bg-paper-deep/50">
                     <Td>
                       <span className="block font-mono text-xs font-medium text-ink">{promo.code}</span>
@@ -426,7 +428,7 @@ export default function AdminPromosPage() {
           </div>
 
           <ul className="space-y-3 md:hidden">
-            {promos.map((promo) => (
+            {lazy.visible.map((promo) => (
               <li key={promo.id} className="space-y-3 rounded-surface border border-line bg-surface p-4">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
@@ -481,6 +483,14 @@ export default function AdminPromosPage() {
               </li>
             ))}
           </ul>
+
+          <LazyListFooter
+            shown={lazy.visible.length}
+            total={lazy.total}
+            hasMore={lazy.hasMore}
+            onShowMore={lazy.showMore}
+            sentinelRef={lazy.sentinelRef}
+          />
         </>
       )}
     </div>

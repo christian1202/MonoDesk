@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { ErrorNotice, PageLoader, cx } from "../../components/ui";
+import { AdminPageSkeleton } from "../../components/admin";
+import { ErrorNotice, Skeleton, cx } from "../../components/ui";
 import { api } from "../../lib/api";
 
 const NAV = [
@@ -56,7 +57,24 @@ export default function AdminLayout() {
   }, [navigate]);
 
   if (state.status === "loading") {
-    return <PageLoader label="Checking session" />;
+    return (
+      <div className="flex min-h-dvh flex-col bg-paper md:flex-row" role="status" aria-busy="true" aria-label="Checking admin session">
+        <aside className="space-y-4 bg-ink px-5 py-6 md:w-60 md:shrink-0">
+          <Skeleton className="h-6 w-28" />
+          <Skeleton className="h-3 w-20" />
+          <Skeleton className="h-9 w-full rounded-control" />
+          <Skeleton className="h-9 w-full rounded-control" />
+          <Skeleton className="h-9 w-full rounded-control" />
+          <Skeleton className="h-9 w-full rounded-control" />
+          <Skeleton className="h-9 w-full rounded-control" />
+        </aside>
+        <div className="min-w-0 flex-1">
+          <div className="mx-auto max-w-[1100px] px-4 py-8 sm:px-8 sm:py-10">
+            <AdminPageSkeleton rows={5} label="Checking admin session" />
+          </div>
+        </div>
+      </div>
+    );
   }
 
   if (state.status === "error") {

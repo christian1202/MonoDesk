@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type { AdminCategory } from "../../../shared/dto";
-import { AdminPageHeader, Card, ConfirmButton, TableShell, Td, Th } from "../../components/admin";
-import { Alert, Button, EmptyState, ErrorNotice, PageLoader } from "../../components/ui";
+import { AdminPageHeader, AdminPageSkeleton, Card, ConfirmButton, LazyListFooter, TableShell, Td, Th } from "../../components/admin";
+import { Alert, Button, EmptyState, ErrorNotice } from "../../components/ui";
 import { api, ApiError } from "../../lib/api";
 import { formatDate } from "../../lib/format";
+import { useLazyList } from "../../lib/use-lazy-list";
 
 export default function AdminCategoriesPage() {
   const [categories, setCategories] = useState<AdminCategory[] | null>(null);
@@ -20,6 +21,7 @@ export default function AdminCategoriesPage() {
   const [deletingId, setDeletingId] = useState<number | null>(null);
 
   const refresh = useCallback(() => setAttempt((value) => value + 1), []);
+  const lazy = useLazyList(categories ?? [], 12, String(attempt));
 
   useEffect(() => {
     const controller = new AbortController();
@@ -138,7 +140,7 @@ export default function AdminCategoriesPage() {
       {error ? (
         <ErrorNotice error={error} onRetry={refresh} />
       ) : categories === null ? (
-        <PageLoader label="Loading categories" />
+        <AdminPageSkeleton label="Loading categories" />
       ) : categories.length === 0 ? (
         <EmptyState title="No categories yet" description="Create the first shelf above." />
       ) : (
@@ -155,7 +157,7 @@ export default function AdminCategoriesPage() {
                 </tr>
               </thead>
               <tbody>
-                {categories.map((category) => (
+                {lazy.visible.map((category) => (
                   <tr key={category.id} className="transition-colors hover:bg-paper-deep/50">
                     <Td>
                       {editingId === category.id ? (
@@ -224,7 +226,7 @@ export default function AdminCategoriesPage() {
           </div>
 
           <ul className="space-y-3 md:hidden">
-            {categories.map((category) => (
+            {lazy.visible.map((category) => (
               <li key={category.id} className="space-y-3 rounded-surface border border-line bg-surface p-4">
                 {editingId === category.id ? (
                   <input
@@ -285,6 +287,14 @@ export default function AdminCategoriesPage() {
               </li>
             ))}
           </ul>
+
+          <LazyListFooter
+            shown={lazy.visible.length}
+            total={lazy.total}
+            hasMore={lazy.hasMore}
+            onShowMore={lazy.showMore}
+            sentinelRef={lazy.sentinelRef}
+          />
         </>
       )}
     </div>

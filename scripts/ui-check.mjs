@@ -75,7 +75,7 @@ const report = {
   failedRequests: [],
   shots: [],
   flow: [],
-  checks: { smallInputs: [], smallTargets: [], password: {}, registration: {}, usCheckout: {}, gbCheckout: {}, promo: {}, review: {}, adminLogin: {} },
+  checks: { smallInputs: [], smallTargets: [], password: {}, registration: {}, usCheckout: {}, gbCheckout: {}, promo: {}, review: {}, adminLogin: {}, adminOrders: {}, maps: {}, headerIcons: {} },
   violations: [],
 };
 
@@ -250,11 +250,32 @@ for (const viewport of VIEWPORTS) {
       if (first) {
         await page.goto(BASE + "/admin/orders/" + first.id, { waitUntil: "networkidle" });
         rows.push(await audit(page, viewport, "/admin/orders/" + first.id));
+        if (viewport.width === 1280) {
+          report.checks.maps.adminOrder = await page.locator('a[href^="https://www.google.com/maps/search/"]').count();
+        }
       }
       continue;
     }
     await page.goto(BASE + path, { waitUntil: "networkidle" });
     rows.push(await audit(page, viewport, path));
+    if (label === "home") {
+      report.checks.headerIcons[viewport.width] = await page.evaluate(() => {
+        const visible = (element) => Boolean(element && element.getBoundingClientRect().width > 0);
+        const header = document.querySelector("header");
+        const links = header ? Array.from(header.querySelectorAll("a")) : [];
+        const cart = links.find((link) => link.getAttribute("href") === "/cart");
+        const profile = links.find(
+          (link) => ["/account", "/login"].includes(link.getAttribute("href") ?? "") && visible(link),
+        );
+        return {
+          cartIcon: Boolean(cart && cart.querySelector("svg") && visible(cart)),
+          profileIcon: Boolean(profile && profile.querySelector("svg")),
+          cartLabel: cart?.getAttribute("aria-label") ?? "",
+          profileLabel: profile?.getAttribute("aria-label") ?? "",
+          profileHref: profile?.getAttribute("href") ?? "",
+        };
+      });
+    }
   }
 
   if (viewport.width === 1280) {
@@ -273,14 +294,27 @@ for (const viewport of VIEWPORTS) {
     }
     await page.fill('input[name="customerName"]', "Marisol Aguilar");
     await page.fill('input[name="customerEmail"]', "marisol.aguilar@example.com");
-    await page.fill('input[name="contactNumber"]', "+63 917 555 0114");
+    await page.fill('input[name="contactNumber"]', "917 555 0114");
     await page.fill('textarea[name="deliveryAddress"]', "Unit 12C The Lerato Tower, 118 Dela Rosa Street, Legazpi Village, Makati City 1229");
+    report.checks.maps.checkout = await page.evaluate(() => {
+      const links = Array.from(document.querySelectorAll('a[href^="https://www.google.com/maps/search/"]'));
+      const element = links.find((link) => link.getBoundingClientRect().width > 0) ?? links[0];
+      return {
+        count: links.length,
+        href: element?.getAttribute("href") ?? null,
+        target: element?.getAttribute("target") ?? null,
+        rel: element?.getAttribute("rel") ?? null,
+        icon: Boolean(element?.querySelector("svg")),
+        label: element?.getAttribute("aria-label") ?? "",
+      };
+    });
     await page.fill('textarea[name="notes"]', "Leave with the front desk if I am not home.");
     await page.getByRole("button", { name: /place order/i }).first().click();
     await page.waitForURL(/\/order\//, { timeout: 20000 }).catch(() => {});
     await page.waitForLoadState("networkidle").catch(() => {});
     report.flow.push({ url: page.url() });
     report.flow.push(await audit(page, viewport, "/order-confirmation"));
+    report.checks.maps.confirmation = await page.locator('a[href^="https://www.google.com/maps/search/"]').count();
   }
 
   if (viewport.width === 1280) {
@@ -294,6 +328,7 @@ for (const viewport of VIEWPORTS) {
       customer.page.click('button[type="submit"]'),
     ]);
     rows.push(await audit(customer.page, viewport, "/account"));
+    report.checks.maps.account = await customer.page.locator('a[href^="https://www.google.com/maps/search/"]').count();
 
     await customer.page.goto(BASE + "/checkout", { waitUntil: "networkidle" });
     report.checkoutPrefill = await customer.page.evaluate(() => ({
@@ -316,6 +351,47 @@ for (const viewport of VIEWPORTS) {
       rows.push(await audit(customer.page, viewport, "/track-order-result"));
     }
     await customer.context.close();
+  }
+
+  if (viewport.width === 1280) {
+    // Admin order processing: the list must accept an order inline, not only on the detail page.
+    const placed = [...report.flow].reverse().find((entry) => typeof entry.url === "string" && entry.url.includes("/order/"));
+    const orderNumber = placed ? placed.url.split("/order/")[1] ?? "" : "";
+    if (orderNumber) {
+      report.checks.adminOrders.orderNumber = orderNumber;
+      await page.goto(BASE + "/admin/orders", { waitUntil: "networkidle" });
+      report.checks.adminOrders.orderCount = await page.evaluate(async () => {
+        const data = await (await fetch("/api/admin/orders")).json();
+        return (data.orders ?? []).length;
+      });
+      report.checks.adminOrders.acceptButton = await page.locator(`button[aria-label="Accept order ${orderNumber}"]`).count();
+      report.checks.adminOrders.showMore = await page.getByRole("button", { name: /show more/i }).count();
+
+      // Delay the order fetch so the loading skeleton is observable.
+      const delayOrders = async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 900));
+        await route.continue();
+      };
+      await page.route("**/api/admin/orders*", delayOrders);
+      await page.goto(BASE + "/admin/orders", { waitUntil: "domcontentloaded" });
+      report.checks.adminOrders.skeletonShown = await page
+        .waitForSelector('[role="status"][aria-busy="true"]', { timeout: 1500 })
+        .then(() => true)
+        .catch(() => false);
+      await page.unroute("**/api/admin/orders*", delayOrders);
+      await page.waitForLoadState("networkidle");
+
+      const accept = page.locator(`button[aria-label="Accept order ${orderNumber}"]`);
+      if (await accept.count()) {
+        await accept.first().click();
+        await page.waitForTimeout(900);
+      }
+      report.checks.adminOrders.statusAfterAccept = await page.evaluate(async (number) => {
+        const data = await (await fetch("/api/admin/orders?q=" + encodeURIComponent(number))).json();
+        const found = (data.orders ?? []).find((order) => order.orderNumber === number);
+        return found?.status ?? null;
+      }, orderNumber);
+    }
   }
 
   report.viewports[viewport.width] = rows;
@@ -516,6 +592,29 @@ if (report.checks.review.submitted !== true || report.checks.review.stored !== t
 if (report.checks.smallInputs.length > 0) report.violations.push("fields under 16px on a phone would trigger iOS zoom");
 if (report.checks.adminLogin.demoTextShown !== false) report.violations.push("the admin sign-in page shows the seeded admin credentials");
 
+for (const [width, icons] of Object.entries(report.checks.headerIcons)) {
+  if (!icons.cartIcon) report.violations.push("the header cart icon is missing at " + width + "px");
+  if (!icons.profileIcon) report.violations.push("the header profile icon is missing at " + width + "px");
+}
+const maps = report.checks.maps;
+const expectedQuery = encodeURIComponent(
+  "Unit 12C The Lerato Tower, 118 Dela Rosa Street, Legazpi Village, Makati City 1229, Philippines",
+);
+if (maps.checkout?.count < 1 || !maps.checkout?.href?.startsWith("https://www.google.com/maps/search/")) {
+  report.violations.push("the checkout address has no Google Maps link");
+} else {
+  if (!maps.checkout.href.includes(expectedQuery)) report.violations.push("the Google Maps link does not carry the typed address");
+  if (maps.checkout.target !== "_blank" || !/noopener/.test(maps.checkout.rel ?? "")) report.violations.push("the Google Maps link is not safely opened in a new tab");
+  if (!maps.checkout.icon) report.violations.push("the Google Maps link has no map icon");
+}
+if (!(maps.confirmation >= 1)) report.violations.push("the confirmation page address has no Google Maps link");
+if (!(maps.adminOrder >= 1)) report.violations.push("the admin order address has no Google Maps link");
+const adminOrders = report.checks.adminOrders;
+if (!(adminOrders.acceptButton >= 1)) report.violations.push("the admin order list has no inline accept action");
+if (!adminOrders.skeletonShown) report.violations.push("an admin page never showed its loading skeleton");
+if (adminOrders.statusAfterAccept !== "Confirmed") report.violations.push("the inline accept action did not confirm the order");
+if (adminOrders.orderCount > 12 && !adminOrders.showMore) report.violations.push("long admin lists have no lazy-load control");
+
 report.consoleErrors = report.consoleErrors.slice(0, 20);
 report.pageErrors = report.pageErrors.slice(0, 20);
 report.failedRequests = report.failedRequests.slice(0, 20);
@@ -526,6 +625,9 @@ console.log("registration:", JSON.stringify(report.checks.registration));
 console.log("us checkout:", JSON.stringify({ payments: report.checks.usCheckout.payments, url: report.checks.usCheckout.url }));
 console.log("promo:", JSON.stringify(report.checks.promo));
 console.log("review:", JSON.stringify({ submitted: report.checks.review.submitted, stored: report.checks.review.stored, titleShown: report.checks.review.titleShown }));
+console.log("header icons:", JSON.stringify(report.checks.headerIcons));
+console.log("maps:", JSON.stringify(report.checks.maps));
+console.log("admin orders:", JSON.stringify(report.checks.adminOrders));
 console.log("small inputs:", report.checks.smallInputs.length, "pages; small targets:", report.checks.smallTargets.length, "pages");
 console.log("auth noise (expected 429/401 during login retries):", report.authNoise.length);
 console.log("violations:", report.violations.length ? report.violations : "none");

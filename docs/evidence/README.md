@@ -9,11 +9,11 @@ The deployed instance is <https://monodesk.flowcheck.workers.dev>; `test-log.txt
 | `api-test-log.txt` | 141 API acceptance checks pass against a live dev server | `npm run test:api` (with `npm run dev` running) |
 | `load-test-log.txt` | 1,000 concurrent reads and an oversell race | `npm run test:load` (with `npm run dev` running) |
 | `test-log.txt` | The full verification transcript: typecheck, production build, API suite, UI sweep, load probe, wrangler deploy dry-run, live checks | the commands in that file |
-| `ui-report.json` | Machine-readable UI sweep: per-route overflow, clipped controls, undersized taps, console errors, password/registration/international checkout checks | `npm run test:ui` |
+| `ui-report.json` | Machine-readable UI sweep: per-route overflow, clipped controls, undersized taps, console errors, password/registration/international checkout checks, header icon, Google Maps, admin skeleton and inline order-processing checks | `npm run test:ui` |
 | `screenshots/` | Every storefront, account and admin screen at 390 px, 768 px and 1280 px | `npm run test:ui` |
 | `public/images/products/` | The catalogue art: 264 deterministic WebP renders (88 products x 3 views) | `python3 scripts/render-products.py` |
 | `video/monodesk-demo.mp4` | The end-to-end walkthrough (desktop + mobile) | `npm run evidence:video` then `npm run evidence:mp4` |
-| `live/` | 25 captures of the deployed Worker at <https://monodesk.flowcheck.workers.dev> (home, catalogue, product with reviews, login, register, checkout with promo, Terms, admin promos and reviews, admin sign-in at 390/768/1280 px) | open the live URL; the checks are transcribed in `test-log.txt` section 8 |
+| `live/` | 30 captures of the deployed Worker at <https://monodesk.flowcheck.workers.dev> (home, catalogue, product with reviews, login, register, checkout with promo or a Google Maps link, order confirmation, Terms, admin promos and reviews, admin sign-in, the admin orders list with inline Accept order actions and the admin order detail with its map link, at 390/768/1280 px) | open the live URL; the checks are transcribed in `test-log.txt` section 8 |
 
 ## api-test-log.txt
 
@@ -50,7 +50,7 @@ Full-page captures from `scripts/ui-check.mjs` (Chromium, real dev server). The 
 
 Each file is prefixed with the viewport width: `390-*.png` (phone), `768-*.png` (tablet) and `1280-*.png` (desktop). The audit behind these shots asserts, per page: zero console errors, zero uncaught page errors, no horizontal page overflow (`scrollWidth - clientWidth <= scrollbar`), no controls clipped outside the viewport, and exactly one `h1`. On widths below 768 px it additionally asserts that no text field computes below 16 px - the threshold at which iOS Safari zooms on focus - and that no tap target is under 44 px. The admin mobile nav scrolls horizontally inside its own row, which causes no page-level overflow.
 
-Nothing is staged: the script registers a customer (first with a mismatched confirmation, then for real), reads the strength meter, registers a US and a GB phone number, adds products to the cart, signs in as the demo customer, checks the pre-filled checkout, clicks *Place order*, waits for the real `/order/ORD-...` route, then places an international order to confirm only Bank Transfer is offered, and finally tracks the guest order from `/track-order`. At desktop width it also applies an unknown promo code (message shown, total intact) and then WELCOME10 (PHP 475.00 off a PHP 4,750.00 lamp, total PHP 4,275.00); on a phone it publishes a real review on the lamp page, confirms it appears on the product, then removes that QA review through the admin API so the seed data stays clean.
+Nothing is staged: the script registers a customer (first with a mismatched confirmation, then for real), reads the strength meter, registers a US and a GB phone number, adds products to the cart, signs in as the demo customer, checks the pre-filled checkout, clicks *Place order*, waits for the real `/order/ORD-...` route, then places an international order to confirm only Bank Transfer is offered, and finally tracks the guest order from `/track-order`. At desktop width it also applies an unknown promo code (message shown, total intact) and then WELCOME10 (PHP 475.00 off a PHP 4,750.00 lamp, total PHP 4,275.00); on a phone it publishes a real review on the lamp page, confirms it appears on the product, then removes that QA review through the admin API so the seed data stays clean. Every width checks that the header has a visible cart icon and a visible profile icon. The checkout and confirmation pages must render a Google Maps link carrying the typed address, opening in a new tab with the map icon; the admin order detail must render one too. At desktop width the admin orders list is put under a delayed API response to observe its loading skeleton, must show the lazy-list Show more control when there are more than 12 orders, and the freshly placed order is accepted with the row-level *Accept order* button; the status is then read back from the API as Confirmed.
 
 ## video
 
@@ -59,7 +59,7 @@ Nothing is staged: the script registers a customer (first with a mismatched conf
 1. **Desktop, 1280 x 800** - chapter cards between segments: home page, catalogue filtering across 88 products, a product page with its three-view gallery, the server-side cart, signing in to an account, a pre-filled checkout, the confirmation, order history plus guest tracking, admin login, the KPI dashboard, a product price edit reflected on the storefront, the order lifecycle, the customer list, and the closing card. The price edit is reverted at the end so the seed data is left as it was.
 2. **Mobile, 390 x 844** - the phone menu, the two-column catalogue, a product page, sign-in and the account page, order tracking, and the stacked admin cards.
 
-The assembled cut is **3 min 53 s at 1280x800, 5.6 MB** - inside the 3-5 minute brief. It predates the reviews, promo-code and Terms changes, so those screens are proven by `ui-report.json`, `screenshots/` and `api-test-log.txt` instead. The raw `.webm` recordings are intermediate and git-ignored; `npm run evidence:mp4` rebuilds the MP4 from them, padding the mobile clip onto the desktop canvas and speeding up only if the total would exceed the brief.
+The assembled cut is **3 min 53 s at 1280x800, 5.6 MB** - inside the 3-5 minute brief. It predates the reviews, promo-code and Terms changes and this round's admin UX work (header icons, Google Maps links, skeletons and inline order actions), so those screens are proven by `ui-report.json`, `screenshots/`, `api-test-log.txt` and the live captures instead. The raw `.webm` recordings are intermediate and git-ignored; `npm run evidence:mp4` rebuilds the MP4 from them, padding the mobile clip onto the desktop canvas and speeding up only if the total would exceed the brief.
 
 ## How the brief's checks map to evidence
 
@@ -84,6 +84,10 @@ The assembled cut is **3 min 53 s at 1280x800, 5.6 MB** - inside the 3-5 minute 
 | + | Terms & Conditions page | `390-terms.png`, `1280-terms.png`, `768-terms.png` |
 | + | Holds 1,000 concurrent shoppers; no oversell under a race | `load-test-log.txt` |
 | + | Guest order tracking | `api-test-log.txt` (tracking), `1280-track-order.png`, `1280-track-order-result.png` |
+| + | Admin can accept and process a new order from the list | `ui-report.json` (`checks.adminOrders`: inline Accept order -> Confirmed), `1280-admin-orders.png` |
+| + | Admin pages lazy-load their data with skeletons and progressive lists | `ui-report.json` (`checks.adminOrders.skeletonShown`, `showMore`), `admin.tsx` (`AdminPageSkeleton`, `LazyListFooter`) |
+| + | Addresses open in Google Maps from storefront and admin | `ui-report.json` (`checks.maps`: checkout, confirmation, admin order), `1280-checkout.png`, `1280-admin-orders-<id>.png` |
+| + | Profile and cart are icons in the header, with labelled mobile links | `ui-report.json` (`checks.headerIcons` at all seven widths), `390-home.png`, `1280-home.png` |
 
 ## A note on state
 

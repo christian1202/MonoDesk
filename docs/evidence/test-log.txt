@@ -11,7 +11,7 @@ Local runtime   @cloudflare/vite-plugin (Workers runtime + static assets in one 
 Dev server      npm run dev  ->  http://localhost:5173
 Database        local D1: 4 categories, 88 products, 264 gallery images, 3 promo codes,
                 132 fictional demo reviews, 1 demo customer
-Date            14 December 2026
+Date            15 December 2026
 
 1. Type checking
 ----------------
@@ -19,209 +19,216 @@ $ npm run typecheck
 > tsc -p tsconfig.worker.json --noEmit && tsc -p tsconfig.app.json --noEmit
 exit code 0  (no diagnostics)
 
-tsconfig.app.json covers the React client, tsconfig.worker.json the Worker, Hono
-routes, services, Drizzle schema and the shared kernel. Both are strict.
+tsconfig.app.json covers the React client (including the new icons, MapsLink,
+useLazyList and admin order actions), tsconfig.worker.json the Worker, Hono
+routes, services, Drizzle schema and the shared kernel.
 
 2. Production build
 -------------------
 $ npm run build
 exit code 0
 
-dist/monodesk/index.js                       485.13 kB  (Worker bundle, 485,559 bytes)
-dist/client/assets/index-VADf9Qow.js         386.23 kB  (gzip 116.49 kB)
-dist/client/assets/index-KX_86szq.css         50.00 kB  (gzip   9.13 kB)
-dist/client/assets/Admin*Page-*.js    2.69 - 11.62 kB     (one lazy chunk per admin page)
+dist/monodesk/index.js                       485.56 kB  (Worker bundle, 485,559 bytes)
+dist/client/assets/index-iqYHqF8G.js         389.46 kB  (gzip 117.42 kB)
+dist/client/assets/index-BPWaAaBc.css         50.81 kB  (gzip   9.26 kB)
+dist/client/assets/Admin*Page-*.js    2.94 - 11.84 kB     (one lazy chunk per admin page)
+dist/client/assets/order-actions-*.js         0.25 kB
+dist/client/assets/use-lazy-list-*.js         0.59 kB
 
-AdminReviewsPage (2.94 kB) and AdminPromosPage (11.21 kB) are lazy chunks, so the
-storefront never downloads the console.
+AdminReviewsPage, AdminPromosPage, AdminOrdersPage and the other admin pages are
+lazy chunks; the storefront never downloads the console. The shared admin skeleton
+and LazyListFooter live in the admin chunk, and the two small helpers are split out
+so both the storefront and the console can share them.
 
 3. API acceptance suite
 -----------------------
 $ npm run test:api          (full output: docs/evidence/api-test-log.txt)
 141 passed, 0 failed
 
-New coverage this round:
-  - every storefront listing carries ratingAverage, reviewCount and soldCount;
-  - guest review publishing (201) moves the summary count, average and five-star
-    distribution; invalid input 400, unknown product 404, admin list + delete;
-  - public promo list omits the private code; preview evaluates percent, fixed,
-    minimum-subtotal, unknown, inactive and exhausted codes with exact messages;
-  - an order with WELCOME10 stores subtotal 475000, discount 47500, total 427500
-    and promoCode WELCOME10, exposes the same in the admin order detail, increments
-    redemption_count and the product's soldCount;
-  - admin promo CRUD guards duplicate code 409, invalid code 400, inactive preview
-    "This code is not active.", exhausted preview "This code has been fully
-    redeemed." and checkout 422 PROMO_INVALID once fully redeemed;
-  - restoring an unlimited code via PATCH leaves untouched fields intact
-    (regression test for the promoUpdateSchema defaults defect below);
-  - international checks re-run alongside: US/GB E.164 registration, US cash on
-    delivery 422 PAYMENT_METHOD_UNAVAILABLE, US Bank Transfer order 201.
+No server code changed in this round; the suite was rerun against the built Worker
+and local D1 to prove the admin/UI changes did not disturb the API. It still covers
+the catalogue, money, cart, checkout, accounts, international customers, reviews,
+promos, order tracking, status transitions and security headers. The first run of
+the round failed one promo check because the local Brass Task Lamp had been left at
+stock 0 by earlier tests; after the 5 s micro-cache expired the rerun passed
+141/141. No product rule was changed.
 
 4. UI sweep (Playwright, real Chromium)
 ---------------------------------------
-$ npm run test:ui           (report: docs/evidence/ui-report.json)
-156 audited pages at seven viewports: 360x780, 390x844, 430x932, 768x1024,
-834x1112, 1024x768, 1280x900.
-71 screenshot files at 390, 768 and 1280 px.
-console errors  0
-page errors     0
-horizontal overflow  none on any page
-clipped controls    0
-fields under 16 px on phones  0
-tap targets under 44 px on phones  0
-violations      none
+$ npm run test:ui          (report: docs/evidence/ui-report.json)
+exit code 0
+157 audited pages at seven viewports (360x780, 390x844, 430x932, 768x1024,
+834x1112, 1024x768, 1280x900), 72 screenshot files at 390, 768 and 1280 px.
+consoleErrors 0, pageErrors 0, horizontal overflow [], mobilePagesWithSmallInputs 0,
+mobilePagesWithSmallTargets 0, authNoise 0, violations [].
 
-Routes added this round: /terms, /admin/promos, /admin/reviews (all at seven widths).
-Behavioural checks inside the sweep, all passing:
-  - /register with a mismatched confirmation shows "Passwords do not match."; the
-    meter reads Weak for "desk" and Very strong for "DeskIntl2026!";
-  - US registration stores +14155550132 and deliveryCountry US; GB registration
-    stores +447700900123 and GB; placeholders 415 555 0132 and 7400 123456;
-  - a US checkout offers exactly ["Bank Transfer"] and places an order;
-  - checkout with "nope1" shows "That code is not recognised. Check the spelling
-    and try again." with the total intact; WELCOME10 on the PHP 4,750.00 lamp
-    shows "- PHP 475.00" and total "PHP 4,275.00";
-  - the review form publishes a 5-star review on /products/brass-task-lamp, the
-    review is read back from the API, then removed through the admin API;
-  - the admin sign-in page is checked at all seven widths for the seeded email,
-    password, "Demo access" copy or placeholder (none found; report.checks.adminLogin
-    = {checked: true, demoTextShown: false}).
-
-Auth panel height (measured in Playwright after the layout change):
-  /login    brand aside top 176, bottom 644.5, height 468.5  = form card height
-  /register brand aside top 176, bottom 936,   height 760    = form card height
+New assertions in this round:
+  - headerIcons: a visible cart icon and a visible profile icon at all seven widths;
+    the phone profile link is icon-only with aria-label "Sign in" (or "Your
+    account" when signed in) and the cart link keeps "Cart, N item(s)";
+  - maps: checkout (390 and 1280), order confirmation, account page and admin order
+    detail each render a Google Maps anchor with the map icon, target _blank and
+    rel noopener noreferrer. The desktop checkout href encodes
+    "Unit 12C The Lerato Tower, 118 Dela Rosa Street, Legazpi Village, Makati City
+    1229, Philippines"; the admin order link encoded its own order address;
+  - adminOrders: after a real purchase the /admin/orders view was placed under a
+    900 ms delayed API response and showed [role="status"][aria-busy="true"]; the
+    list rendered 2 Accept order controls in the DOM (desktop table + mobile card),
+    the Show more control appeared for 47 orders, and clicking the row-level
+    "Accept order" button for the fresh order changed the API status to Confirmed
+    and showed the notice "<order> is now Confirmed.";
+  - password/registration/promo/review checks from the previous round still pass:
+    mismatch message, Weak -> Very strong meter, US +14155550132 and GB
+    +447700900123 stored as E.164, US checkout offers only Bank Transfer, unknown
+    promo explained with the cart intact, WELCOME10 shows a PHP 475.00 discount and
+    a PHP 4,275.00 total, and a published review is stored and then deleted through
+    the admin API.
+  - first-run fixes: the 1280 guest checkout had been filling "+63 917 555 0114"
+    into the national part of the fused phone control, so that flow never reached
+    confirmation; it now fills "917 555 0114". The header icon probe was moved after
+    navigation so it reads the rendered header. Adding the desktop Sign in icon first
+    made the 768 px header overflow by 20 px; the nav gap is now gap-4 with
+    lg:gap-7 and the sweep reports -15 (scrollbar only) at 768.
 
 5. Load test (local Worker)
----------------------------
-$ npm run test:load         (full output: docs/evidence/load-test-log.txt)
-RESULT: PASSED - concurrent reads healthy, no oversell
-
-Read burst: 1,000 requests over six public URLs, 1,000-way concurrency.
-  duration 1,753 ms = 570 requests/second
-  status   {"200": 1000}
-  latency  p50 1,296 ms, p95 1,650 ms, p99 1,667 ms, max 1,670 ms, mean 1,257 ms
-  cache    994 HIT / 6 MISS
-  errors   0
-
-Oversell race: a product with stock 3, 10 simultaneous checkouts (1 unit each).
-  outcomes {"201:ok": 3, "409:INSUFFICIENT_STOCK": 7}
-  after the race: stock 0, units_sold 3
-  after cancelling the 3 winning orders: stock 3, units_sold 0
+--------------------------
+Not rerun in this round (no server, caching or order code changed); latest full log
+is docs/evidence/load-test-log.txt, 14 December 2026:
+  - 1,000 concurrent reads over six public URLs: 1,000 x 200 in 1,753 ms =
+    570 req/s, p50 1,296 ms, p95 1,650 ms, p99 1,667 ms, 994 cache HIT / 6 MISS,
+    0 errors;
+  - oversell race: stock 3, 10 simultaneous checkouts -> 3 x 201 and
+    7 x 409 INSUFFICIENT_STOCK; stock 0 / unitsSold 3 afterwards; cancelling the
+    three winners restored stock 3 / unitsSold 0;
+  - RESULT: PASSED - concurrent reads healthy, no oversell.
 
 6. Deploy packaging
 -------------------
-$ npx wrangler deploy --dry-run
-Read 284 files from the assets directory dist/client
+$ npm run deploy -- --dry-run
+Read 286 files from the assets directory dist/client
 Total Upload: 474.18 KiB / gzip: 100.56 KiB
 Bindings: DB, LOGIN_RATE_LIMITER (5/60), ORDER_RATE_LIMITER (10/60),
-          AUTH_RATE_LIMITER (20/60)
+AUTH_RATE_LIMITER (20/60).
 
 7. Catalogue artwork
 --------------------
-public/images/products holds 264 WebP files: 88 products x 3 views, 1200x900,
-3.8 MB total, 7-46 KB each, all generated deterministically by
-python3 scripts/render-products.py.
+public/images/products/ holds 264 deterministic WebP renders (88 products x 3
+views) at 1200x900, 3.8 MB total, 7-46 KB each, produced by
+python3 scripts/render-products.py. Unchanged in this round.
 
 8. Live deployment
 ------------------
-Remote database: wrangler d1 migrations apply monodesk-db --remote --force
-                 applied 0005_reviews_promos.sql
-                 npm run db:seed:remote -> "Seed complete."
+Remote database: all five migrations applied; seed contains 88 products,
+264 product_images, 132 fictional reviews, 3 promo codes and 2 users.
 $ npm run deploy
-Current Version ID a61d5caa-d16e-4aa1-85ae-8806a5b48646 (previous bf940c83-a876-4720-98f1-604d75e35981)
+Uploaded 16 files (265 already uploaded), Total Upload 474.18 KiB / gzip 100.56 KiB,
+Worker startup 33 ms
+Current Version ID 850bf350-69d9-4ed6-93bd-9980c0459c9f
+(previous a61d5caa-d16e-4aa1-85ae-8806a5b48646)
 Live origin: https://monodesk.flowcheck.workers.dev
 
-Post-deploy checks against the live origin:
-  GET  /                                          200 text/html, CSP, X-Frame-Options DENY
-  GET  /api/health                                200 {"ok":true,"service":"monodesk"}
-  GET  /api/store/products                        200, total 87 (88 minus inactive tray);
-                                                  every row has ratingAverage, reviewCount, soldCount
-  GET  /api/store/products?q=pen&sort=price_asc    200, 26 results, cheapest first, total 87
-  GET  /api/store/products/brass-task-lamp        200, 3 images, 3 related, reviews summary
-  GET  /images/products/brass-task-lamp-2.webp    200 image/webp
-  GET  /api/store/promos                          200 [STUDY15, WELCOME10];
-                                                  WELCOME10 percent 10, minSubtotalCentavos 100000
-  POST /api/store/cart/preview (WELCOME10)        200 subtotal 475000, discount 47500, total 427500
-  POST /api/store/cart/preview (nope1)            200 promoError "That code is not recognised.
-                                                  Check the spelling and try again.", total 475000
-  POST /api/store/products/brass-task-lamp/reviews 201 review id 133, summary count 1, average 5
-  GET  /api/admin/reviews                         200 total 133 and contains the probe review
-  DELETE /api/admin/reviews/133                   200
-  POST /api/admin/login                           200, HttpOnly + Secure + Path=/api/admin cookie
-  GET  /api/admin/overview                        200 {"overview":{"totalProducts":88,...}}
-  POST /api/store/orders (WELCOME10, E-Wallet)    201 ORD-20261214-EH5U, id 6,
-                                                  subtotal 475000, discount 47500, total 427500
-  GET  /api/admin/orders/6                        200 same subtotal/discount/promoCode WELCOME10
-  PATCH /api/admin/orders/6/status -> Cancelled   200, status Cancelled
-  POST /api/store/orders (US + Cash on Delivery)  422 PAYMENT_METHOD_UNAVAILABLE
-                                                  "Cash on delivery and e-wallets are only available
-                                                  inside the Philippines."
-  GET  /api/nope                                  404 NOT_FOUND
-  GET  /admin/login (rendered in Chromium)        200; no seeded email, password, "Demo access"
-                                                  copy or placeholder; placeholders you@example.com and
-                                                  a masked password; sign-in works -> /admin/overview
-  (live admin sign-in page checked at 1280 and 390 px: 0 page errors, 0 console errors,
-   no horizontal overflow; captures live-1280-admin-login.png and live-390-admin-login.png)
+Post-deploy API and page checks:
+  GET  /                                      200 text/html; CSP and X-Frame-Options DENY
+  GET  /api/health                            200 {"ok":true,"service":"monodesk"}
+  GET  /api/store/products                    200, total 87 (88 minus inactive oak-pen-tray);
+                                              brass-task-lamp stock 4, soldCount 21,
+                                              ratingAverage 0, reviewCount 0
+  GET  /api/store/products/brass-task-lamp    200, images 3, reviews count 0, related 3
+  POST /api/admin/login (correct password)    200, HttpOnly + Secure + Path=/api/admin cookie
+  GET  /api/admin/overview                    200, totalProducts 88
+  GET  /admin/orders (Chromium 1280)          order ORD-20261214-ABS9 shown Pending with
+                                              "Accept order"; 2 Accept controls in DOM
+                                              (desktop + mobile), 0 page errors, overflow -15
+  Probe order ORD-20261214-GJWW               201, then row-level Accept order clicked in
+                                              Chromium -> notice "is now Confirmed.",
+                                              API status Confirmed, availableStatuses
+                                              ["Preparing","Cancelled"]
+  GET  /admin/orders/7 (user's pending order) h1 ORD-20261214-ABS9, actions "Accept order"
+                                              and "Cancel order", Google Maps link query
+                                              "test cebu city, Philippines", target _blank,
+                                              rel noopener noreferrer, icon present
+  Guest checkout in Chromium at 1280          product -> cart -> checkout -> place order,
+                                              order ORD-20261214-ZFK5, confirmation h1
+                                              "Thank you, Live.", Google Maps link encoding
+                                              "12 Mabini Street, Makati City 1229,
+                                              Philippines", order kept in the tab's
+                                              sessionStorage, 0 page/console errors,
+                                              overflow -15
+  /checkout at 390 (Chromium)                 Google Maps link for the typed address present;
+                                              header cart and profile icons visible, overflow -15
+  /admin/orders at 390 (Chromium)             Accept order controls present, overflow -15
 
-Live UI captures (Playwright, 390 / 768 / 1280 px; 21 fresh files in docs/evidence/live/):
-  home, products, product page with seeded reviews, register, terms, login,
-  checkout with WELCOME10 applied, admin promos, admin reviews.
-  page errors 0, console errors 0, horizontal overflow none
-  (scrollWidth - clientWidth = -15, the scrollbar width only).
+Live UI captures (Playwright, 390/768/1280 px): 30 files in docs/evidence/live/,
+7 fresh in this round:
+  live-1280-home.png, live-390-home.png,
+  live-1280-admin-orders.png, live-390-admin-orders.png,
+  live-1280-admin-order.png, live-390-checkout-map.png,
+  live-1280-order-confirmation.png.
+The first confirmation capture came back as the tab-empty state because the script
+read the page before React had rendered the route; waiting for the h1 produced the
+valid capture above. That was a probe timing bug, not an application bug. All
+captures have 0 page errors and overflow -15 (scrollbar width only).
 
-Live-origin read burst:
-  1,000 requests at 250-way concurrency, six public URLs:
-    2,001 ms = 500 requests/second, 1,000 x 200, 0 errors,
-    p50 134 ms, p95 903 ms, p99 1,410 ms,
-    x-cache 851 HIT / 149 MISS across isolates.
-  1,000 simultaneous sockets from one laptop (recorded honestly, two attempts):
-    run 1: 876 x 200, 124 client-side ETIMEDOUT, 3,024 ms, p50 1,301 ms,
-           p95 2,059 ms, p99 2,162 ms, 708 HIT / 168 MISS
-    run 2: 745 x 200, 255 client-side ETIMEDOUT, 3,167 ms, 591 HIT / 154 MISS
-    The local 1,000-concurrency run above had 0 errors; the laptop's 1,000-socket
-    burst is the limiting connection pattern here, so no 1,000-socket pass is claimed.
-
-Cleanup after the live checks: the probe order was deleted, the probe review
-deleted, WELCOME10 redemption_count reset to 0. Remote counts at the end:
-  products 88, product_images 264, reviews 132, promo_codes 3, orders 0, users 1.
+Cleanup and final remote state:
+  - the old probe order ORD-20261214-VNPL (Preparing, product id 92) was deleted and
+    product 92 restored from stock 21/units_sold 8 to 22/7;
+  - probe orders ORD-20261214-GJWW, ORD-20261214-FPMR and ORD-20261214-ZFK5 were
+    cancelled through the admin API (restoring stock) and then deleted with their
+    order_items; the lamp ended at stock 4/units_sold 21;
+  - one genuine pending order, ORD-20261214-ABS9, was left untouched for the shop
+    owner to process through the new Accept order button;
+  - final remote counts: products 88, product_images 264, reviews 132, promo_codes 3,
+    orders 1, order_items 1, users 2, all promo redemption_count 0.
 
 9. Demo video
 -------------
 docs/evidence/video/monodesk-demo.mp4
 3 min 53 s (233.3 s), 5.6 MB, H.264 1280x800, 201 kb/s
 desktop pass 160.5 s at 1280 px + mobile pass 72.8 s at 390 px.
-The cut predates the reviews, promo-code and Terms changes; those are proven by
-ui-report.json, screenshots/ and api-test-log.txt.
+The cut predates the reviews, promo-code and Terms changes and this round's admin UX
+work (icons, map links, skeletons, inline order actions); those are proven by
+ui-report.json, screenshots/, load-test-log.txt, api-test-log.txt and the live
+captures above.
 
-10. Defects found and fixed during this round
----------------------------------------------
-  - Promo PATCH wiped untouched fields. promoUpdateSchema was
-    promoInputObject.partial(), and the creation schema's .default(0)/.default(true)/
-    .default(false) re-applied on PATCH, resetting minSubtotalCentavos and isPublic
-    when only maxRedemptions was sent. Fixed by deriving the update schema from a
-    no-defaults base object; the API suite now asserts an unlimited-restore PATCH
-    keeps isPublic true and minSubtotalCentavos 100000.
-  - The dark auth aside on /login and /register was shorter than the white card.
-    AuthLayout now stretches both columns (items-stretch), the card owns h-full and
-    the "Already have an account?" footer sits outside the grid. Playwright measured
-    identical heights (468.5 px on /login, 760 px on /register at 1280 px).
-  - The load-test harness could not delete its race product: orders reference it
-    with ON DELETE RESTRICT, so DELETE returned 409. The harness now hides and
-    reuses the product, and cancels the winning orders so stock and sold count
-    return to their starting values.
-  - The admin sign-in page showed the seeded administrator email and password in a
-    "Demo access" alert and used the admin email as the input placeholder. The
-    alert and placeholder are gone, the copy now reads "Sign in with your
-    administrator account.", and the UI sweep fails if the page mentions the
-    credentials again.
+10. Defects found and fixed in this round
+-----------------------------------------
+  - Admin orders could not be accepted from the list. The server state machine and
+    PATCH /api/admin/orders/:id/status were working (Pending -> Confirmed ->
+    Preparing -> Shipped -> Completed verified through the API and in Chromium).
+    The list itself had no action controls; only the order number linked to detail,
+    rows were not clickable, and the buttons at the bottom of detail said "Move to
+    Confirmed". The list now has an inline primary action per row/card with plain
+    labels (Accept order, Start preparing, Mark shipped, Mark completed, Cancel
+    order), an explicit Open link, a success notice, and the same plain labels on
+    the detail page.
+  - The 768 px header overflowed by 20 px once the desktop Sign in icon was added.
+    The nav gap is now gap-4 with lg:gap-7; the sweep measures -15 at 768.
+  - The UI sweep's 1280 guest checkout had been typing the full +63 number into the
+    national part of the fused phone control, which silently prevented the flow
+    from reaching confirmation. It now fills the national digits.
+  - The sweep's header icon probe ran before React rendered; it now reads after
+    navigation. A live confirmation capture had the same timing issue and was re-run
+    waiting for the h1.
+  - After re-seeding local D1 the API suite briefly read the previous stock through
+    the 5 s per-isolate micro-cache; rerunning after the TTL passed gave 141/141.
+    This is expected cache behaviour, not an API defect.
 
 11. Earlier fixed defects still covered by the regression checks
 ---------------------------------------------------------------
-  - PBKDF2 capped at 100,000 iterations: Cloudflare Web Crypto rejects higher
-    counts, which had made the live admin login return 500.
-  - Static assets needed their own CSP/X-Frame-Options in public/_headers.
+  - Promo PATCH wiped untouched fields; the update schema now derives from a
+    no-defaults base object and the API suite asserts restore preserves isPublic
+    and minSubtotalCentavos.
+  - The dark auth aside on /login and /register was shorter than the white card;
+    AuthLayout now stretches both columns and Playwright measured equal heights.
+  - The load-test harness could not delete its race product (ON DELETE RESTRICT);
+    it now hides and reuses the product and cancels winners so stock returns.
+  - The admin sign-in page showed seeded credentials; the alert and placeholder are
+    gone and the UI sweep fails if they reappear.
+  - PBKDF2 is capped at 100,000 iterations because Cloudflare's Web Crypto rejects
+    higher counts (the live admin login had returned 500).
+  - Static assets carry their own CSP/X-Frame-Options in public/_headers.
   - Secrets are piped unquoted via printf '%s'.
   - The fused phone control and 21 single-column grids no longer overflow narrow
     screens; fieldset min-inline-size is 0.
   - The duplicate "Place order" on phones and the premature phone error are gone.
-  - The demo customer seed upserts its password hash after policy changes.
+  - The demo customer seed upserts its password hash after password-policy changes.

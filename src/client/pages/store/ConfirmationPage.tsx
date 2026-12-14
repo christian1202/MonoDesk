@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import type { OrderDetail } from "../../../shared/dto";
 import { countryName } from "../../../shared/countries";
+import { MapsLink } from "../../components/MapsLink";
 import { Alert, Button, EmptyState, Eyebrow, PageLoader, StatusBadge } from "../../components/ui";
 import { api } from "../../lib/api";
 import { formatCentavos, formatDateTime } from "../../lib/format";
@@ -149,6 +150,7 @@ export function ConfirmationPage() {
               {countryName(order.deliveryCountry)} · {order.paymentMethod}
             </p>
             <p className="whitespace-pre-line text-sm leading-relaxed text-ink-soft">{order.deliveryAddress}</p>
+            <MapsLink address={order.deliveryAddress} country={countryName(order.deliveryCountry)} label="Find on Google Maps" />
             <p className="text-sm text-muted">
               {order.contactNumber}
             </p>

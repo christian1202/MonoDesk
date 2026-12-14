@@ -3,9 +3,10 @@ import { Link, Navigate, useNavigate } from "react-router-dom";
 import { PAYMENT_METHODS, type PaymentMethod } from "../../../shared/order-rules";
 import type { CartPreview, OrderDetail } from "../../../shared/dto";
 import type { PromoQuote } from "../../../shared/promo";
-import { COUNTRIES, byCode } from "../../../shared/countries";
+import { COUNTRIES, byCode, countryName } from "../../../shared/countries";
 import { phoneError, splitE164, toE164 } from "../../../shared/phone";
 import { PhoneField } from "../../components/PhoneField";
+import { MapsLink } from "../../components/MapsLink";
 import { Alert, Button, ErrorNotice, Field, inputClass, SectionHeading, selectClass, textareaClass } from "../../components/ui";
 import { api, ApiError, fieldErrors } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
@@ -343,6 +344,7 @@ export function CheckoutPage() {
                 placeholder="Street address, city, state or province, postal code"
               />
             </Field>
+            <MapsLink address={form.deliveryAddress} country={countryName(form.deliveryCountry)} label="Find on Google Maps" />
             <Field label="Notes for the courier" htmlFor="notes" error={errors.notes} hint="Optional, up to 500 characters.">
               <textarea
                 id="notes"

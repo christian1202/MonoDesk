@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import type { AdminReview } from "../../../shared/dto";
-import { AdminPageHeader, ConfirmButton } from "../../components/admin";
+import { AdminPageHeader, AdminPageSkeleton, ConfirmButton, LazyListFooter } from "../../components/admin";
 import { StarRating } from "../../components/StarRating";
-import { Alert, EmptyState, ErrorNotice, PageLoader } from "../../components/ui";
+import { Alert, EmptyState, ErrorNotice } from "../../components/ui";
 import { api, ApiError } from "../../lib/api";
 import { formatDate } from "../../lib/format";
+import { useLazyList } from "../../lib/use-lazy-list";
 
 export default function AdminReviewsPage() {
   const [reviews, setReviews] = useState<AdminReview[] | null>(null);
@@ -18,6 +19,7 @@ export default function AdminReviewsPage() {
   const [deletingId, setDeletingId] = useState<number | null>(null);
 
   const refresh = useCallback(() => setAttempt((value) => value + 1), []);
+  const lazy = useLazyList(reviews ?? [], 10, String(attempt));
 
   useEffect(() => {
     const controller = new AbortController();
@@ -81,7 +83,7 @@ export default function AdminReviewsPage() {
       {error ? (
         <ErrorNotice error={error} onRetry={refresh} />
       ) : reviews === null ? (
-        <PageLoader label="Loading reviews" />
+        <AdminPageSkeleton variant="cards" rows={4} label="Loading reviews" />
       ) : reviews.length === 0 ? (
         <EmptyState
           title="No reviews yet"
@@ -93,7 +95,7 @@ export default function AdminReviewsPage() {
             {total} published {total === 1 ? "review" : "reviews"}
           </p>
           <ul className="space-y-4">
-            {reviews.map((review) => (
+            {lazy.visible.map((review) => (
               <li key={review.id} className="space-y-3 rounded-surface border border-line bg-surface p-4 sm:p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
@@ -123,6 +125,14 @@ export default function AdminReviewsPage() {
               </li>
             ))}
           </ul>
+
+          <LazyListFooter
+            shown={lazy.visible.length}
+            total={lazy.total}
+            hasMore={lazy.hasMore}
+            onShowMore={lazy.showMore}
+            sentinelRef={lazy.sentinelRef}
+          />
         </>
       )}
     </div>

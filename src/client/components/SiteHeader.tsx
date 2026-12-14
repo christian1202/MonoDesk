@@ -5,6 +5,7 @@ import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { useCart } from "../lib/cart";
 import { cx } from "./ui";
+import { CartIcon, UserIcon } from "./icons";
 
 const NAV_LINK = "text-[11px] font-medium uppercase tracking-[0.18em] transition-colors hover:text-ink";
 
@@ -22,16 +23,6 @@ export function SiteHeader() {
       .catch(() => setCategories([]));
     return () => controller.abort();
   }, []);
-
-  const initials = user
-    ? user.name
-        .split(" ")
-        .map((part) => part[0])
-        .filter(Boolean)
-        .slice(0, 2)
-        .join("")
-        .toUpperCase()
-    : "";
 
   async function handleSignOut() {
     await signOut();
@@ -60,7 +51,7 @@ export function SiteHeader() {
           </span>
         </Link>
 
-        <nav className="hidden items-center gap-7 text-muted md:flex" aria-label="Store">
+        <nav className="hidden items-center gap-4 text-muted md:flex lg:gap-7" aria-label="Store">
           <NavLink to="/products" end className={({ isActive }) => cx(NAV_LINK, isActive && "text-ink")}>
             Shop all
           </NavLink>
@@ -79,7 +70,7 @@ export function SiteHeader() {
           {loading ? null : user ? (
             <details className="group relative hidden md:block">
               <summary className="flex h-11 cursor-pointer list-none items-center sm:h-10 gap-2 rounded-control pl-1 pr-3 text-[11px] font-medium uppercase tracking-[0.14em] text-ink transition-colors hover:bg-paper-deep [&::-webkit-details-marker]:hidden">
-                <span className="grid size-8 place-items-center rounded-pill bg-ink text-[11px] text-paper">{initials}</span>
+                <span className="grid size-8 place-items-center rounded-pill bg-ink text-paper"><UserIcon className="size-4" /></span>
                 <span className="max-w-24 truncate normal-case tracking-normal">{user.name.split(" ")[0]}</span>
               </summary>
               <div className="absolute right-0 top-12 w-56 overflow-hidden rounded-surface border border-line bg-surface shadow-pop">
@@ -105,17 +96,28 @@ export function SiteHeader() {
           ) : (
             <Link
               to="/login"
-              className="hidden h-10 items-center rounded-control px-4 text-[11px] font-medium uppercase tracking-[0.16em] text-ink transition-colors hover:bg-paper-deep md:inline-flex"
+              className="hidden h-10 items-center gap-2 rounded-control px-3 text-[11px] font-medium uppercase tracking-[0.16em] text-ink transition-colors hover:bg-paper-deep md:inline-flex"
             >
+              <UserIcon className="size-4" />
               Sign in
             </Link>
           )}
 
           <Link
-            to="/cart"
-            className="relative inline-flex h-11 items-center gap-2 rounded-control px-3 sm:h-10 text-[11px] font-medium uppercase tracking-[0.16em] text-ink transition-colors hover:bg-paper-deep"
+            to={user ? "/account" : "/login"}
+            aria-label={user ? "Your account" : "Sign in"}
+            className="inline-flex size-11 items-center justify-center rounded-control text-ink transition-colors hover:bg-paper-deep md:hidden"
           >
-            Cart
+            <UserIcon className="size-5" />
+          </Link>
+
+          <Link
+            to="/cart"
+            aria-label={"Cart, " + totalQuantity + (totalQuantity === 1 ? " item" : " items")}
+            className="relative inline-flex h-11 items-center gap-1.5 rounded-control px-2.5 text-[11px] font-medium uppercase tracking-[0.16em] text-ink transition-colors hover:bg-paper-deep sm:h-10 sm:gap-2 sm:px-3"
+          >
+            <CartIcon className="size-5" />
+            <span className="hidden sm:inline">Cart</span>
             <span className="inline-flex min-w-5 items-center justify-center rounded-pill bg-ink px-1.5 py-0.5 text-[10px] text-paper tabular-nums">
               {totalQuantity}
             </span>

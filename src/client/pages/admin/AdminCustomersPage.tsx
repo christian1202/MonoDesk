@@ -1,16 +1,19 @@
 import { useEffect, useState } from "react";
 import type { AdminCustomer } from "../../../shared/dto";
-import { AdminPageHeader, TableShell, Td, Th } from "../../components/admin";
-import { EmptyState, ErrorNotice, PageLoader } from "../../components/ui";
+import { AdminPageHeader, AdminPageSkeleton, LazyListFooter, TableShell, Td, Th } from "../../components/admin";
+import { MapsLink } from "../../components/MapsLink";
+import { EmptyState, ErrorNotice } from "../../components/ui";
 import { api } from "../../lib/api";
 import { countryName } from "../../../shared/countries";
 import { formatPhoneDisplay } from "../../../shared/phone";
 import { formatCentavos, formatDate } from "../../lib/format";
+import { useLazyList } from "../../lib/use-lazy-list";
 
 export default function AdminCustomersPage() {
   const [customers, setCustomers] = useState<AdminCustomer[] | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [attempt, setAttempt] = useState(0);
+  const lazy = useLazyList(customers ?? [], 12, String(attempt));
 
   useEffect(() => {
     const controller = new AbortController();
@@ -36,7 +39,7 @@ export default function AdminCustomersPage() {
       {error ? (
         <ErrorNotice error={error} onRetry={() => setAttempt((value) => value + 1)} />
       ) : customers === null ? (
-        <PageLoader label="Loading customers" />
+        <AdminPageSkeleton label="Loading customers" />
       ) : customers.length === 0 ? (
         <EmptyState
           title="No customers yet"
@@ -61,7 +64,7 @@ export default function AdminCustomersPage() {
                 </tr>
               </thead>
               <tbody>
-                {customers.map((customer) => (
+                {lazy.visible.map((customer) => (
                   <tr key={customer.email} className="transition-colors hover:bg-paper-deep/50">
                     <Td>
                       <span className="block font-medium text-ink">{customer.name}</span>
@@ -71,6 +74,12 @@ export default function AdminCustomersPage() {
                       <span className="block text-xs">{formatPhoneDisplay(customer.contactNumber)}</span>
                       <span className="block text-xs text-muted">{countryName(customer.deliveryCountry)}</span>
                       <span className="block max-w-[240px] truncate text-xs text-muted">{customer.deliveryAddress}</span>
+                      <MapsLink
+                        address={customer.deliveryAddress}
+                        country={countryName(customer.deliveryCountry)}
+                        label="Google Maps"
+                        className="mt-1.5"
+                      />
                     </Td>
                     <Td align="right">{customer.orderCount}</Td>
                     <Td align="right">{customer.completedOrders}</Td>
@@ -83,7 +92,7 @@ export default function AdminCustomersPage() {
           </div>
 
           <ul className="space-y-3 md:hidden">
-            {customers.map((customer) => (
+            {lazy.visible.map((customer) => (
               <li key={customer.email} className="space-y-2 rounded-surface border border-line bg-surface p-4">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
@@ -95,6 +104,12 @@ export default function AdminCustomersPage() {
                 <p className="text-xs text-muted">
                   {formatPhoneDisplay(customer.contactNumber)} · {countryName(customer.deliveryCountry)}
                 </p>
+                <p className="text-xs text-muted">{customer.deliveryAddress}</p>
+                <MapsLink
+                  address={customer.deliveryAddress}
+                  country={countryName(customer.deliveryCountry)}
+                  label="Google Maps"
+                />
                 <div className="flex items-center justify-between border-t border-line pt-2 text-xs">
                   <span className="text-muted">
                     {customer.completedOrders} completed · {formatDate(customer.lastOrderAt)}
@@ -104,6 +119,14 @@ export default function AdminCustomersPage() {
               </li>
             ))}
           </ul>
+
+          <LazyListFooter
+            shown={lazy.visible.length}
+            total={lazy.total}
+            hasMore={lazy.hasMore}
+            onShowMore={lazy.showMore}
+            sentinelRef={lazy.sentinelRef}
+          />
         </>
       )}
     </div>

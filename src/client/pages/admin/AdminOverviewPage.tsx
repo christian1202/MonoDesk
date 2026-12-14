@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import type { AdminOrderSummary, AdminOverview } from "../../../shared/dto";
-import { AdminPageHeader, Card, StatCard, Td, TableShell, Th } from "../../components/admin";
-import { ErrorNotice, PageLoader, StatusBadge } from "../../components/ui";
+import { AdminPageHeader, AdminPageSkeleton, Card, StatCard, Td, TableShell, Th } from "../../components/admin";
+import { ErrorNotice, StatusBadge } from "../../components/ui";
 import { api } from "../../lib/api";
 import { formatCentavos, formatDateTime } from "../../lib/format";
 
@@ -39,7 +39,7 @@ export default function AdminOverviewPage() {
   }
 
   if (!data) {
-    return <PageLoader label="Loading overview" />;
+    return <AdminPageSkeleton rows={5} label="Loading overview" />;
   }
 
   const { overview, orders } = data;
@@ -51,7 +51,10 @@ export default function AdminOverviewPage() {
         title="Overview"
         description="Live counts from the store database. Sales only count completed orders."
         action={
-          <Link to="/admin/products" className="rounded-control border border-line-strong bg-surface px-4 py-2 text-sm hover:bg-paper-deep">
+          <Link
+            to="/admin/products"
+            className="inline-flex min-h-11 items-center rounded-control border border-line-strong bg-surface px-4 text-sm hover:bg-paper-deep sm:min-h-0 sm:py-2"
+          >
             Manage products
           </Link>
         }

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import type { AdminCategory, AdminProduct } from "../../../shared/dto";
-import { AdminPageHeader, Card, ConfirmButton, TableShell, Td, Th } from "../../components/admin";
-import { Alert, Button, EmptyState, ErrorNotice, Field, PageLoader, inputClass, textareaClass } from "../../components/ui";
+import { AdminPageHeader, AdminPageSkeleton, Card, ConfirmButton, LazyListFooter, TableShell, Td, Th } from "../../components/admin";
+import { Alert, Button, EmptyState, ErrorNotice, Field, inputClass, textareaClass } from "../../components/ui";
 import { api, ApiError, fieldErrors } from "../../lib/api";
 import { formatCentavos, formatDateTime } from "../../lib/format";
+import { useLazyList } from "../../lib/use-lazy-list";
 
 interface FormState {
   name: string;
@@ -95,6 +96,7 @@ export default function AdminProductsPage() {
   }, [query, status, attempt]);
 
   const refresh = useCallback(() => setAttempt((value) => value + 1), []);
+  const lazy = useLazyList(products ?? [], 12, [query, status, attempt].join("|"));
 
   const openCreate = useCallback(() => {
     setEditingId(null);
@@ -398,7 +400,7 @@ export default function AdminProductsPage() {
       {error ? (
         <ErrorNotice error={error} onRetry={refresh} />
       ) : products === null ? (
-        <PageLoader label="Loading products" />
+        <AdminPageSkeleton label="Loading products" />
       ) : products.length === 0 ? (
         <EmptyState
           title="No products match"
@@ -421,7 +423,7 @@ export default function AdminProductsPage() {
                 </tr>
               </thead>
               <tbody>
-                {products.map((product) => (
+                {lazy.visible.map((product) => (
                   <tr key={product.id} className="transition-colors hover:bg-paper-deep/50">
                     <Td>
                       <div className="flex items-center gap-3">
@@ -489,7 +491,7 @@ export default function AdminProductsPage() {
           </div>
 
           <ul className="space-y-3 md:hidden">
-            {products.map((product) => (
+            {lazy.visible.map((product) => (
               <li key={product.id} className="space-y-3 rounded-surface border border-line bg-surface p-4">
                 <div className="flex gap-3">
                   <img
@@ -538,6 +540,14 @@ export default function AdminProductsPage() {
               </li>
             ))}
           </ul>
+
+          <LazyListFooter
+            shown={lazy.visible.length}
+            total={lazy.total}
+            hasMore={lazy.hasMore}
+            onShowMore={lazy.showMore}
+            sentinelRef={lazy.sentinelRef}
+          />
         </>
       )}
     </div>

@@ -1,11 +1,12 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import type { AccountOrderSummary } from "../../../shared/dto";
-import { COUNTRIES, byCode } from "../../../shared/countries";
+import { COUNTRIES, byCode, countryName } from "../../../shared/countries";
 import { passwordMeetsRules } from "../../../shared/password";
 import { phoneError, splitE164, toE164 } from "../../../shared/phone";
 import { PasswordStrength } from "../../components/PasswordStrength";
 import { PhoneField } from "../../components/PhoneField";
+import { MapsLink } from "../../components/MapsLink";
 import { Alert, Button, Field, PageLoader, SectionHeading, StatusBadge, inputClass, selectClass, textareaClass } from "../../components/ui";
 import { api, ApiError, fieldErrors } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
@@ -201,6 +202,7 @@ export function AccountPage() {
                 placeholder="Street address, city, state or province, postal code"
               />
             </Field>
+            <MapsLink address={profile.deliveryAddress} country={countryName(profile.deliveryCountry)} label="Find on Google Maps" />
             <Button type="submit" loading={savingProfile}>
               Save changes
             </Button>
