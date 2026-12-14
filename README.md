@@ -394,7 +394,7 @@ Security               cross-origin POST 403, 429 with retry-after on brute forc
 - `api-test-log.txt` - full output of the last passing suite (107/107).
 - `ui-report.json` and `test-log.txt` - the UI sweep summary and the verification transcript.
 - `screenshots/` - every storefront, account and admin page at desktop and mobile width, plus the order confirmation from a live checkout.
-- `video/monodesk-demo.mp4` - the recorded walkthrough (a desktop pass and a mobile pass), assembled into one 3 min 52 s MP4.
+- `video/monodesk-demo.mp4` - the recorded walkthrough (a desktop pass and a mobile pass), assembled into one 3 min 53 s MP4.
 - `live/` - four captures of the deployed origin (home, catalogue, product gallery, mobile home), 0 console errors and no horizontal overflow.
 - `README.md` - the index that maps each check in the brief to its evidence file.
 

@@ -109,8 +109,8 @@ $ npm run evidence:video    # two Playwright screen recordings
 $ npm run evidence:mp4      # ffmpeg assembly
 
 docs/evidence/video/monodesk-demo.mp4
-monodesk-demo.mp4: 232.3 s (3 min 52 s), 5.6 MB (5,823,993 bytes), H.264 1280x800,
-200 kb/s - desktop pass 161.1 s at 1280 px + mobile pass 71.2 s at 390 px, assembled
+monodesk-demo.mp4: 233.3 s (3 min 53 s), 5.6 MB (5,863,981 bytes), H.264 1280x800,
+201 kb/s - desktop pass 160.5 s at 1280 px + mobile pass 72.8 s at 390 px, assembled
 by scripts/assemble-video.mjs. Chapters cover the 88-product catalogue, the
 three-view gallery, cart, sign-in, the international checkout (cash on delivery
 withdrawn once the delivery country leaves the Philippines), the admin console, an

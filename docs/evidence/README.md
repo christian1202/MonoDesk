@@ -56,7 +56,7 @@ Nothing is staged: the script registers a customer (first with a mismatched conf
 1. **Desktop, 1280 x 800** - chapter cards between segments: home page, catalogue filtering across 88 products, a product page with its three-view gallery, the server-side cart, signing in to an account, a pre-filled checkout, the confirmation, order history plus guest tracking, admin login, the KPI dashboard, a product price edit reflected on the storefront, the order lifecycle, the customer list, and the closing card. The price edit is reverted at the end so the seed data is left as it was.
 2. **Mobile, 390 x 844** - the phone menu, the two-column catalogue, a product page, sign-in and the account page, order tracking, and the stacked admin cards.
 
-The assembled cut is **3 min 52 s at 1280x800, 5.6 MB** - inside the 3-5 minute brief. The raw `.webm` recordings are intermediate and git-ignored; `npm run evidence:mp4` rebuilds the MP4 from them, padding the mobile clip onto the desktop canvas and speeding up only if the total would exceed the brief.
+The assembled cut is **3 min 53 s at 1280x800, 5.6 MB** - inside the 3-5 minute brief. The raw `.webm` recordings are intermediate and git-ignored; `npm run evidence:mp4` rebuilds the MP4 from them, padding the mobile clip onto the desktop canvas and speeding up only if the total would exceed the brief.
 
 ## How the brief's checks map to evidence
 
