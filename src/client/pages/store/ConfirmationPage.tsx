@@ -101,7 +101,7 @@ export function ConfirmationPage() {
         </div>
       </div>
 
-      <div className="mt-8 grid gap-8 lg:grid-cols-[1.3fr_1fr]">
+      <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-[1.3fr_1fr]">
         <section className="space-y-3">
           <h2 className="text-xl">What you ordered</h2>
           <ul className="divide-y divide-line border-y border-line">

@@ -106,7 +106,7 @@ export function ProductsPage() {
         description="Eighty-eight pieces, made in small batches. Filter by shelf, search by name, or sort by price."
       />
 
-      <div className="mt-8 grid gap-8 lg:grid-cols-[220px_1fr]">
+      <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-[220px_1fr]">
         <aside className="space-y-6">
           <div className="space-y-2">
             <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-muted">Search</p>

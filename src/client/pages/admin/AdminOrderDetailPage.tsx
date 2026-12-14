@@ -80,7 +80,7 @@ export default function AdminOrderDetailPage() {
 
       {actionError ? <ErrorNotice error={actionError} onRetry={() => setActionError(null)} /> : null}
 
-      <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1.4fr_1fr]">
         <div className="space-y-6">
           <Card className="space-y-4">
             <h2 className="text-lg">Items</h2>

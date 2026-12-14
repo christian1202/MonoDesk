@@ -22,7 +22,8 @@ export const inputClass = `h-11 ${CONTROL} px-3.5`;
 export const textareaClass = `min-h-28 ${CONTROL} px-3.5 py-3 leading-relaxed`;
 
 export const selectClass =
-  `h-11 ${CONTROL} cursor-pointer appearance-none bg-no-repeat pl-3.5 pr-10 ` +
+  // min-w-0 lets a select shrink past its widest option inside a narrow column.
+  `h-11 min-w-0 ${CONTROL} cursor-pointer appearance-none bg-no-repeat pl-3.5 pr-10 ` +
   "bg-[url('data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%2212%22 height=%228%22 viewBox=%220 0 12 8%22><path d=%22M1 1.5 6 6.5l5-5%22 fill=%22none%22 stroke=%22%236d7076%22 stroke-width=%221.5%22 stroke-linecap=%22round%22/></svg>')] " +
   "bg-[position:right_0.875rem_center]";
 

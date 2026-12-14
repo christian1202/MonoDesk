@@ -91,7 +91,7 @@ export function CartPage() {
         description={pluralise(itemCount, "item") + " ready to go. Prices are confirmed again when you place the order."}
       />
 
-      <div className="mt-8 grid gap-10 lg:grid-cols-[1.5fr_0.9fr]">
+      <div className="mt-8 grid grid-cols-1 gap-10 lg:grid-cols-[1.5fr_0.9fr]">
         <div className="space-y-6">
           {previewError ? (
             <ErrorNotice error={previewError} onRetry={() => setRevision((value) => value + 1)} />

@@ -48,6 +48,9 @@ export function CheckoutPage() {
   // The dial code follows the delivery country until the visitor deliberately changes it.
   const dialTouched = useRef(Boolean(user?.contactNumber));
   const [submitting, setSubmitting] = useState(false);
+  // A field that has never been visited should not scold the visitor on load.
+  const [phoneTouched, setPhoneTouched] = useState(false);
+  const [attempted, setAttempted] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [changes, setChanges] = useState<ChangeNotice[] | null>(null);
   const submittedRef = useRef(false);
@@ -90,12 +93,14 @@ export function CheckoutPage() {
   const errors = fieldErrors(error);
   const itemCount = items.reduce((sum, line) => sum + line.quantity, 0);
   const phoneProblem = national.trim() ? phoneError(byCode(phoneCountry), national) : "Enter a phone number";
+  const showPhoneProblem = phoneTouched || attempted ? phoneProblem : null;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting) {
       return;
     }
+    setAttempted(true);
     if (phoneProblem) {
       setError(new ApiError(400, { error: { code: "VALIDATION_FAILED", message: phoneProblem, details: { fields: [{ path: "contactNumber", message: phoneProblem }] } } }));
       return;
@@ -143,8 +148,8 @@ export function CheckoutPage() {
         description="We ship worldwide. We confirm stock and pricing again the moment you place the order."
       />
 
-      <form id="checkout-form" onSubmit={handleSubmit} className="mt-8 grid gap-10 pb-24 md:grid-cols-[1.4fr_0.9fr] md:gap-8 lg:pb-0" noValidate>
-        <div className="space-y-8">
+      <form id="checkout-form" onSubmit={handleSubmit} className="mt-8 grid grid-cols-1 gap-10 pb-24 md:grid-cols-[1.4fr_0.9fr] md:gap-8 lg:pb-0" noValidate>
+        <div className="min-w-0 space-y-8">
           {error ? (
             <div className="space-y-3">
               <ErrorNotice error={error} />
@@ -168,7 +173,7 @@ export function CheckoutPage() {
 
           <fieldset className="space-y-4">
             <legend className="mb-4 text-[11px] font-medium uppercase tracking-[0.18em] text-muted">Contact</legend>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field label="Full name" htmlFor="customerName" required error={errors.customerName}>
                 <input
                   id="customerName"
@@ -195,7 +200,7 @@ export function CheckoutPage() {
                 />
               </Field>
               <div className="sm:col-span-2">
-                <Field label="Phone number" htmlFor="contactNumber" required error={errors.contactNumber ?? phoneProblem ?? undefined}>
+                <Field label="Phone number" htmlFor="contactNumber" required error={errors.contactNumber ?? showPhoneProblem ?? undefined}>
                   <PhoneField
                     countryCode={phoneCountry}
                     onCountryCodeChange={(code) => {
@@ -204,7 +209,8 @@ export function CheckoutPage() {
                     }}
                     national={national}
                     onNationalChange={setNational}
-                    error={errors.contactNumber ?? phoneProblem ?? undefined}
+                    onBlur={() => setPhoneTouched(true)}
+                    error={errors.contactNumber ?? showPhoneProblem ?? undefined}
                   />
                 </Field>
               </div>
@@ -264,7 +270,7 @@ export function CheckoutPage() {
           <fieldset className="space-y-3">
             <legend className="mb-3 text-[11px] font-medium uppercase tracking-[0.18em] text-muted">Payment</legend>
             {errors.paymentMethod ? <p className="text-xs text-[#7c3a34]">{errors.paymentMethod}</p> : null}
-            <div className={`grid gap-3 ${payments.length > 1 ? "sm:grid-cols-3" : ""}`}>
+            <div className={`grid grid-cols-1 gap-3 ${payments.length > 1 ? "sm:grid-cols-3" : ""}`}>
               {payments.map((method) => (
                 <label
                   key={method}
@@ -300,7 +306,7 @@ export function CheckoutPage() {
           </fieldset>
         </div>
 
-        <aside className="md:sticky md:top-[5.5rem] md:self-start">
+        <aside className="min-w-0 md:sticky md:top-[5.5rem] md:self-start">
           <div className="space-y-4 rounded-panel border border-line bg-surface p-5 sm:p-6">
             <h2 className="text-xl">Order summary</h2>
             <ul className="divide-y divide-line text-sm">
@@ -330,9 +336,12 @@ export function CheckoutPage() {
                 <dd className="font-medium tabular-nums">{formatCentavos(subtotalCentavos)}</dd>
               </div>
             </dl>
-            <Button type="submit" size="lg" className="hidden w-full lg:inline-flex" loading={submitting}>
-              Place order
-            </Button>
+            {/* A wrapper, not a display utility on the button: the button owns "inline-flex". */}
+            <div className="hidden lg:block">
+              <Button type="submit" size="lg" className="w-full" loading={submitting}>
+                Place order
+              </Button>
+            </div>
             <p className="text-xs leading-relaxed text-muted">
               Placing the order reserves stock immediately. No online payment is collected in this demo store.
             </p>

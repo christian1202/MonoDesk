@@ -58,7 +58,7 @@ export function HomePage() {
   return (
     <div>
       <section className="border-b border-line">
-        <div className="mx-auto grid max-w-[1200px] items-center gap-10 px-4 py-14 sm:px-6 lg:grid-cols-[1.05fr_0.95fr] lg:py-20">
+        <div className="mx-auto grid grid-cols-1 max-w-[1200px] items-center gap-10 px-4 py-14 sm:px-6 lg:grid-cols-[1.05fr_0.95fr] lg:py-20">
           <div className="space-y-6">
             <Eyebrow>Manila · Est. 2019</Eyebrow>
             <h1 className="max-w-xl text-4xl leading-[1.06] sm:text-5xl lg:text-[3.4rem]">
@@ -212,7 +212,7 @@ export function HomePage() {
       </section>
 
       <section className="mt-24 border-y border-line bg-paper-deep">
-        <div className="mx-auto grid max-w-[1200px] gap-10 px-4 py-14 sm:px-6 lg:grid-cols-3">
+        <div className="mx-auto grid grid-cols-1 max-w-[1200px] gap-10 px-4 py-14 sm:px-6 lg:grid-cols-3">
           {PROMISES.map((promise) => (
             <div key={promise.index} className="space-y-3">
               <p className="font-display text-2xl text-accent">{promise.index}</p>

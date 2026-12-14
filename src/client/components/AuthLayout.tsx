@@ -15,7 +15,7 @@ interface AuthLayoutProps {
  */
 export function AuthLayout({ eyebrow, title, description, children, footer }: AuthLayoutProps) {
   return (
-    <div className="mx-auto grid max-w-[1200px] gap-8 px-4 py-10 sm:px-6 md:grid-cols-[1fr_1.05fr] md:items-start lg:items-center lg:py-20">
+    <div className="mx-auto grid grid-cols-1 max-w-[1200px] gap-8 px-4 py-10 sm:px-6 md:grid-cols-[1fr_1.05fr] md:items-start lg:items-center lg:py-20">
       {/* On a phone this dark column pushed the form below the fold; it is decoration, so it waits for lg. */}
       <aside className="order-2 hidden rounded-panel bg-ink p-8 text-paper lg:order-1 lg:block lg:p-12">
         <p className="text-[11px] uppercase tracking-[0.22em] text-paper/60">{eyebrow}</p>
@@ -42,7 +42,8 @@ export function AuthLayout({ eyebrow, title, description, children, footer }: Au
         </p>
       </aside>
 
-      <section className="order-1 lg:order-2">
+      {/* min-w-0 keeps the dial-code select intrinsic width from widening the grid track past the viewport. */}
+      <section className="order-1 min-w-0 lg:order-2">
         <div className="rounded-panel border border-line bg-surface p-5 shadow-panel sm:p-8">
           {children}
         </div>

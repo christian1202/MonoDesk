@@ -18,7 +18,7 @@ const STUDIO_LINKS = [
 export function SiteFooter() {
   return (
     <footer className="mt-24 border-t border-line bg-paper-deep">
-      <div className="mx-auto grid max-w-[1200px] gap-10 px-4 py-14 sm:px-6 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
+      <div className="mx-auto grid grid-cols-1 max-w-[1200px] gap-10 px-4 py-14 sm:px-6 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
         <div className="space-y-4">
           <p className="font-display text-2xl">
             MonoDesk<span className="text-accent">.</span>

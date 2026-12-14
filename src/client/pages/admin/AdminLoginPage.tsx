@@ -29,7 +29,7 @@ export default function AdminLoginPage() {
   }
 
   return (
-    <div className="grid min-h-dvh lg:grid-cols-[0.9fr_1.1fr]">
+    <div className="grid grid-cols-1 min-h-dvh lg:grid-cols-[0.9fr_1.1fr]">
       <div className="hidden flex-col justify-between bg-ink p-10 text-paper lg:flex">
         <Link to="/" className="font-display text-2xl">
           MonoDesk<span className="text-accent">.</span>

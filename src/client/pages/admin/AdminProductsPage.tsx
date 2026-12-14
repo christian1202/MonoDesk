@@ -255,7 +255,7 @@ export default function AdminProductsPage() {
           {generalSaveError ? <Alert tone="error">{generalSaveError}</Alert> : null}
 
           <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field label="Name" htmlFor="name" required error={formErrors.name}>
                 <input
                   id="name"
@@ -292,7 +292,7 @@ export default function AdminProductsPage() {
               />
             </Field>
 
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <Field label="Price (PHP)" htmlFor="price" required error={formErrors.priceCentavos} hint="Centavos are handled for you.">
                 <input
                   id="price"

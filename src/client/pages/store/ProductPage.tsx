@@ -103,7 +103,7 @@ export function ProductPage() {
 
   if (!data) {
     return (
-      <div className="mx-auto grid max-w-[1200px] gap-10 px-4 py-12 sm:px-6 lg:grid-cols-2">
+      <div className="mx-auto grid grid-cols-1 max-w-[1200px] gap-10 px-4 py-12 sm:px-6 lg:grid-cols-2">
         <Skeleton className="aspect-[4/3] w-full" />
         <div className="space-y-4">
           <Skeleton className="h-4 w-24" />
@@ -140,7 +140,7 @@ export function ProductPage() {
         <span className="text-ink">{item.name}</span>
       </nav>
 
-      <div className="grid gap-10 lg:grid-cols-[1.1fr_0.9fr] lg:gap-14">
+      <div className="grid grid-cols-1 gap-10 lg:grid-cols-[1.1fr_0.9fr] lg:gap-14">
         <div className="lg:sticky lg:top-28 lg:self-start">
           <div className="overflow-hidden rounded-surface border border-line bg-paper-deep">
             <img
@@ -242,7 +242,7 @@ export function ProductPage() {
             ) : null}
           </div>
 
-          <dl className="grid gap-3 border-t border-line pt-5 text-sm sm:grid-cols-2">
+          <dl className="grid grid-cols-1 gap-3 border-t border-line pt-5 text-sm sm:grid-cols-2">
             <div>
               <dt className="text-[11px] uppercase tracking-[0.16em] text-muted">Delivery</dt>
               <dd className="mt-1 text-ink-soft">Metro Manila in 2 days, provincial in 3 to 5.</dd>

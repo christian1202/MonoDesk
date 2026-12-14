@@ -154,7 +154,7 @@ export function AccountPage() {
         </Button>
       </div>
 
-      <div className="mt-10 grid gap-6 lg:grid-cols-[1.15fr_1fr] lg:gap-8">
+      <div className="mt-10 grid grid-cols-1 gap-6 lg:grid-cols-[1.15fr_1fr] lg:gap-8">
         <section className="space-y-5 rounded-panel border border-line bg-surface p-5 sm:p-8">
           <SectionHeading title="Delivery details" description="Saved here and pre-filled at checkout." />
           {profileState ? <Alert tone={profileState.tone}>{profileState.message}</Alert> : null}

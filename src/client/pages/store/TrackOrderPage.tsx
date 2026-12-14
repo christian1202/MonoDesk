@@ -41,7 +41,7 @@ export function TrackOrderPage() {
         use the same form.
       </p>
 
-      <form onSubmit={handleSubmit} className="mt-8 grid gap-4 rounded-panel border border-line bg-surface p-6 sm:grid-cols-[1fr_1fr_auto] sm:items-end sm:p-8">
+      <form onSubmit={handleSubmit} className="mt-8 grid grid-cols-1 gap-4 rounded-panel border border-line bg-surface p-6 sm:grid-cols-[1fr_1fr_auto] sm:items-end sm:p-8">
         <Field label="Order number" htmlFor="orderNumber" required>
           <input
             id="orderNumber"
@@ -81,7 +81,7 @@ export function TrackOrderPage() {
               </div>
               <StatusBadge status={order.status} />
             </div>
-            <dl className="mt-6 grid gap-4 text-sm sm:grid-cols-3">
+            <dl className="mt-6 grid grid-cols-1 gap-4 text-sm sm:grid-cols-3">
               <div>
                 <dt className="text-[11px] uppercase tracking-[0.18em] text-muted">Placed</dt>
                 <dd className="mt-1">{formatDateTime(order.createdAt)}</dd>
@@ -96,7 +96,7 @@ export function TrackOrderPage() {
               </div>
             </dl>
 
-            <ol className="mt-8 grid gap-3 sm:grid-cols-6">
+            <ol className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-6">
               {ORDER_STATUSES.filter((status) => status !== "Cancelled").map((status) => {
                 const reached = ORDER_STATUSES.indexOf(status) <= ORDER_STATUSES.indexOf(order.status);
                 return (

@@ -62,4 +62,10 @@
     font-weight: 400;
     letter-spacing: -0.011em;
   }
+
+  /* Browsers give a fieldset min-inline-size: min-content, so one long <select> inside
+     it widens the whole page on a narrow screen. Fieldsets are layout-neutral here. */
+  fieldset {
+    min-inline-size: 0;
+  }
 }

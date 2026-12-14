@@ -27,9 +27,9 @@ $ npm run build
 ✓ built in 867ms
 
 dist/monodesk/index.js                       465.13 kB  (Worker bundle, 465,129 bytes)
-dist/client/assets/index-*.js               364.08 kB  (gzip 110.01 kB)
-dist/client/assets/index-*.css               46.85 kB  (gzip   8.76 kB)
-dist/client/assets/Admin*Page-*.js   2.69 - 11.59 kB     (one lazy chunk per admin page)
+dist/client/assets/index-*.js               365.20 kB  (gzip 110.19 kB)
+dist/client/assets/index-*.css               48.25 kB  (gzip   8.88 kB)
+dist/client/assets/Admin*Page-*.js   2.69 - 11.62 kB     (one lazy chunk per admin page)
 
 The separate admin chunks confirm React.lazy() code splitting: the storefront never
 downloads the console.
@@ -63,7 +63,8 @@ Screenshots        62 (stored in docs/evidence/screenshots as 390-*, 768-*, 1280
 Console errors     0
 Uncaught errors    0
 Layout issues      0
-Horizontal scroll  none (scrollWidth - clientWidth = -15 px = scrollbar only)
+Horizontal scroll  none on any of the 135 captures (scrollWidth - clientWidth = -15 px,
+                    which is the scrollbar gutter) - including /checkout at 360 px
 Fields < 16 px     0 on phones (below that, iOS Safari zooms the page on focus)
 Targets < 44 px    0 on phones
 h1 per page        one on every route
@@ -128,7 +129,7 @@ $ wrangler secret put ADMIN_EMAIL / ADMIN_PASSWORD_HASH / SESSION_SECRET
 $ npm run deploy
   Uploaded monodesk, Total Upload 454.23 KiB / gzip 96.48 KiB
   https://monodesk.flowcheck.workers.dev
-  Current Version ID: 1a5e3d36-43b8-447d-b027-974c10e4cc1f
+  Current Version ID: 6ccfb2ef-3380-4303-ab76-8f9b035463bc
 
 Post-deploy checks against the live origin:
 
@@ -163,9 +164,12 @@ UI checks against the live origin (Playwright, 390 px viewport):
                                              card radius 20 px, control border rgb(205,198,182)
 
 The probe orders were then deleted and the remote catalogue reseeded, so the live
-store starts from the seeded state with zero orders. Captures of the running site:
-docs/evidence/live/ (1280-home, 1280-products, 1280-product-gallery, 390-home,
-390-products, 768-products; 0 console errors, no horizontal overflow).
+store starts from the seeded state with zero orders, and the seeding was re-checked
+after the redeploy (remote: 88 products, 264 images, 0 orders). Captures of the
+running site live in docs/evidence/live/: 1280-home, 1280-products,
+1280-product-gallery, 1280-checkout, 390-home, 390-products, 768-products and
+390-checkout, all with 0 console errors and no horizontal overflow
+(390-checkout and 1280-checkout were captured after the radius and grid fixes).
 
 9. Defects found and fixed during this round
 --------------------------------------------
@@ -186,3 +190,17 @@ docs/evidence/live/ (1280-home, 1280-products, 1280-product-gallery, 390-home,
   - The first secret upload piped .dev.vars values including their surrounding
     quotes, so the admin login returned 401 on the live origin; secrets are now
     piped unquoted through printf '%s'.
+  - The fused phone control overflowed its card on a 390 px screen: two flex
+    children carried w-full controls, and the dial select kept its intrinsic width
+    (min-width: auto) so it pushed past the border. PhoneField now owns one border
+    and one focus ring, and both segments are min-w-0.
+  - /checkout scrolled sideways by 22 px at 360 px. Two causes: a <fieldset> keeps
+    the UA's min-inline-size: min-content, and 21 grids only declared columns at a
+    breakpoint, so their implicit column stayed auto and could not shrink below the
+    longest unbreakable child. index.css now zeroes fieldset min-inline-size and
+    every such grid declares grid-cols-1 for the single-column case.
+  - The order summary rendered a second "Place order" on phones, on top of the
+    sticky bar: the button carries inline-flex, so a caller's hidden utility lost
+    the cascade. The summary button now sits in a hidden lg:block wrapper.
+  - The checkout phone error appeared before anyone had touched the field. It is
+    now held back until the field is blurred or the form is submitted.
