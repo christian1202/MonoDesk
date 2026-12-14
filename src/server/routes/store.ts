@@ -31,8 +31,8 @@ storeRoutes.get("/products", async (c) => {
 });
 
 storeRoutes.get("/products/:slug", async (c) => {
-  const { product, related } = await catalog.getStoreProduct(c.get("db"), c.req.param("slug"));
-  return c.json({ product, related });
+  const { product, images, related } = await catalog.getStoreProduct(c.get("db"), c.req.param("slug"));
+  return c.json({ product, images, related });
 });
 
 storeRoutes.post("/cart/preview", async (c) => {

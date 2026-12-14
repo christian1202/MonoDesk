@@ -18,6 +18,7 @@ dist/
 
 # playwright intermediate recordings (the assembled MP4 is kept as evidence)
 docs/evidence/video/*.webm
+docs/evidence/video/.work/
 
 # editor / OS noise
 .DS_Store

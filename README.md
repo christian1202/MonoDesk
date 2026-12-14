@@ -46,7 +46,7 @@ One Cloudflare Worker serves both the React storefront and the JSON API from the
 | Passwords | Web Crypto PBKDF2-SHA256, 150,000 iterations | No native dependencies in the Workers runtime |
 | Admin sessions | HMAC-SHA256 signed stateless cookie | HttpOnly, Secure, SameSite=Lax, 4 hour expiry |
 | Customer sessions | Random 256-bit token, SHA-256 hashed at rest | Revocable server-side; 12 hours, or 30 days with "remember me" |
-| Images | Local WebP, 1200x900, 8-48 KB each | Explicit dimensions, lazy loading, no external image host |
+| Images | Local WebP, 1200x900, three views per product, 7-46 KB | Explicit dimensions, lazy loading, thumbnail gallery, no external image host |
 | Tests | Node + tsx acceptance harness, Playwright for UI evidence | No test framework overhead |
 
 No UI kit, no animation library, no lodash, no CSS-in-JS. Everything is hand-built from Tailwind tokens in `src/client/index.css`.
@@ -81,12 +81,13 @@ The admin bundle is loaded with `React.lazy` plus a single `Suspense` boundary i
 
 ## Data model
 
-Five tables. Catalog and orders live in `migrations/0001_init.sql`; accounts in `migrations/0002_accounts.sql`. Both are mirrored in `src/server/db/schema.ts`.
+Eight tables. Catalog and orders live in `migrations/0001_init.sql`, accounts in `migrations/0002_accounts.sql` and product galleries in `migrations/0003_product_images.sql`. All are mirrored in `src/server/db/schema.ts`.
 
 | Table | Key columns | Integrity |
 | --- | --- | --- |
 | `categories` | `id`, `name` (UNIQUE COLLATE NOCASE), `slug` (UNIQUE), `created_at` | Case-insensitive duplicate names impossible |
 | `products` | `id`, `category_id` FK, `name`, `slug` UNIQUE, `description`, `image_url`, `price_centavos`, `stock`, `is_active`, timestamps | `CHECK price_centavos > 0`, `CHECK stock >= 0`, `CHECK is_active IN (0,1)`, FK `ON DELETE RESTRICT`, index `(is_active, category_id, price_centavos)` |
+| `product_images` | `id`, `product_id` FK CASCADE, `image_url`, `alt_text`, `position`, `created_at` | `CHECK position >= 0`, UNIQUE `(product_id, position)`, deleted with its product |
 | `orders` | `id`, `order_number` UNIQUE, customer fields, `customer_email_normalized`, `payment_method`, `notes`, `status`, `total_centavos`, `user_id` FK SET NULL, timestamps | `CHECK payment_method IN (...)`, `CHECK status IN (...)` with `DEFAULT 'Pending'`, `CHECK total_centavos > 0`, indexes on `created_at DESC`, `status`, `customer_email_normalized`, `user_id` |
 | `order_items` | `id`, `order_id` FK CASCADE, `product_id` FK RESTRICT, `product_name_snapshot`, `unit_price_centavos`, `quantity`, `line_total_centavos` | `CHECK` on every money and quantity column |
 | `users` | `id`, `name`, `email`, `email_normalized` UNIQUE, `password_hash`, `contact_number`, `delivery_address`, timestamps | Case-insensitive email uniqueness, PBKDF2 hash string only |
@@ -142,8 +143,10 @@ migrations/0002_accounts.sql    users, user_sessions, password_resets, orders.us
 scripts/seed.ts                 Idempotent seed (catalog + demo customer), local or remote
 scripts/reset-db.ts             Wipes local D1 state, then re-migrate and re-seed
 scripts/hash-password.ts        PBKDF2 hash generator for ADMIN_PASSWORD_HASH
-scripts/fetch-images.mjs        Downloads the licensed product photography
-scripts/test-api.ts             100-check acceptance suite against a running dev server
+migrations/0003_product_images.sql  product_images: one row per gallery view
+scripts/catalog-data.ts         The 27-product catalogue: names, prices, stock, alt text
+scripts/render-products.py      Renders the three gallery views per product to WebP
+scripts/test-api.ts             101-check acceptance suite against a running dev server
 scripts/ui-check.mjs            Playwright sweep: screenshots, console errors, overflow
 scripts/record-demo.mjs         Playwright screen recording of the walkthrough
 scripts/assemble-video.mjs      Concatenates the recordings into docs/evidence/video/monodesk-demo.mp4
@@ -155,8 +158,8 @@ src/server/db/                  schema.ts, client.ts
 src/server/lib/                 errors, crypto, password, session, user-session, rate-limit, slug, time, http
 src/server/middleware/          security.ts, admin-auth.ts, session.ts, db.ts
 src/client/                     main.tsx, App.tsx, components/, lib/, pages/store/, pages/admin/
-public/images/products/         12 licensed WebP photos (1200x900, 8-48 KB each)
-docs/evidence/                  screenshots, test log, video, image attribution
+public/images/products/         81 rendered WebP images (27 products x 3 views, 1200x900, 7-46 KB)
+docs/evidence/                  screenshots, test log, video, sweep report
 `@
 
 ## Running it locally
@@ -173,7 +176,7 @@ openssl rand -base64 32                       # paste into SESSION_SECRET
 
 # 2. database
 npm run db:migrate                            # applies migrations/ to local D1
-npm run db:seed                               # 4 categories, 12 products, 1 demo customer
+npm run db:seed                               # 4 categories, 27 products with galleries, 1 demo customer
 
 # 3. dev server (Worker + Vite in one process, http://localhost:5173)
 npm run dev
@@ -191,7 +194,7 @@ npm run deploy           # build + wrangler deploy
 
 npm run db:migrate:remote   # apply migrations to the remote D1
 npm run db:seed:remote      # seed the remote D1
-npm run test:api            # 100 acceptance checks against the running dev server
+npm run test:api            # 101 acceptance checks against the running dev server
 npm run test:ui             # screenshots plus console/overflow audit (Playwright)
 npm run evidence:video      # records the demo walkthrough (desktop + mobile)
 npm run evidence:mp4        # assembles those recordings into the demo MP4
@@ -224,9 +227,10 @@ For a real deployment: create the D1 database, put its id in `wrangler.jsonc`, r
 `npm run db:seed` is idempotent (`ON CONFLICT (slug) DO UPDATE` for catalog rows, `ON CONFLICT DO NOTHING` for the demo user) and inserts:
 
 - **4 categories:** Desk Accessories, Writing Tools, Paper Goods, Lighting.
-- **12 products**, each with a licensed photo, a description and a price in centavos.
+- **27 products**, each with three rendered gallery views, alt text, a description and a price in centavos.
 - **1 inactive product:** Oak Pen Tray (hidden from the storefront, visible in the admin console).
 - **1 active product with zero stock:** Walnut Monitor Riser - it lists on the storefront, cannot be added to the cart, and produces an `out_of_stock` preview issue.
+- **A photo gallery per product:** the product page shows a thumbnail strip (arrow-key navigable, ARIA labelled), a "1 / 3" counter and a distinct `alt` for every view; the admin form edits the set as one URL per line, cover first.
 - **1 customer account:** `qa.customer@monodesk.demo` (see demo credentials) with saved contact details.
 
 That spread is deliberate: it gives the storefront, the cart, the account area and the admin console each something real to show.
@@ -311,7 +315,7 @@ All endpoints are JSON. Errors share one shape: `{ "error": { "code", "message",
 
 ## Testing and evidence
 
-**API acceptance suite - `npm run test:api`, 100 checks, all passing.**
+**API acceptance suite - `npm run test:api`, 101 checks, all passing.**
 
 `@
 Store catalogue        combined q + category + sort, inactive hidden, invalid sort 400, empty result
@@ -331,15 +335,14 @@ Tracking               matching details 200, wrong email 404, another customer 4
 Security               cross-origin POST 403, 429 with retry-after on brute force, JSON 404, CSP/XFO headers
 `@
 
-**UI sweep - `npm run test:ui`.** Drives real Chromium at 1280x900 and 375x812 across every storefront, account and admin route, then asserts: zero console errors, zero uncaught page errors, no horizontal overflow, no controls clipped outside the viewport, one `h1` per page. It registers a customer, walks a real purchase (product -> cart -> checkout -> confirmation), verifies checkout pre-fill from the saved profile, tracks the guest order on `/track-order`, and signs in to the console. Last run: 43 audited pages (44 screenshot files, including a 375 px account capture), 0 console errors, 0 page errors, no layout issues.
+**UI sweep - `npm run test:ui`.** Drives real Chromium at 1280x900 and 375x812 across every storefront, account and admin route, then asserts: zero console errors, zero uncaught page errors, no horizontal overflow, no controls clipped outside the viewport, one `h1` per page. It registers a customer, walks a real purchase (product -> cart -> checkout -> confirmation), verifies checkout pre-fill from the saved profile, tracks the guest order on `/track-order`, and signs in to the console. Last run: 43 audited pages (43 screenshot files at 1280 px and 375 px), 0 console errors, 0 page errors, no layout issues.
 
 **Evidence folder - `docs/evidence/`:**
 
-- `api-test-log.txt` - full output of the last passing suite (100/100).
+- `api-test-log.txt` - full output of the last passing suite (101/101).
 - `ui-report.json` and `test-log.txt` - the UI sweep summary and the verification transcript.
 - `screenshots/` - every storefront, account and admin page at desktop and mobile width, plus the order confirmation from a live checkout.
-- `image-sources.json` - per-product photo provenance and licence.
-- `video/monodesk-demo.mp4` - the recorded walkthrough (a desktop pass and a mobile pass), assembled into one 3 min 23 s MP4.
+- `video/monodesk-demo.mp4` - the recorded walkthrough (a desktop pass and a mobile pass), assembled into one 3 min 38 s MP4.
 - `README.md` - the index that maps each check in the brief to its evidence file.
 
 ## Responsive and accessibility notes
@@ -371,7 +374,7 @@ Security               cross-origin POST 403, 429 with retry-after on brute forc
 - **Email needs a provider.** With `RESEND_API_KEY` + `MAIL_FROM` password reset emails are sent through Resend. Without them, development returns the reset link in the API response and the UI labels it as a local development link.
 - **No pagination** on admin lists - the seed and assessment volumes are small, and the queries are already ordered and indexed for when it is needed.
 - **The admin mobile nav scrolls horizontally**, which is why the UI sweep reports one intentionally overflowing control there (the nav row), with no page-level overflow.
-- **Photography is licensed stock, not the studio's own.** The 12 product images are from Shopify Burst (free for commercial use), centre-cropped to 4:3 and re-encoded to WebP under 48 KB. Provenance per product is in `docs/evidence/image-sources.json`; the catalogue copy and prices are fictional.
+- **Product photography is rendered, not licensed stock.** All 81 images (27 products x 3 views) are generated by `scripts/render-products.py` from the same geometry as the product copy, so a picture always matches its title, price and description. They are flat WebP renders at 1200x900 (7-46 KB each), served locally; the catalogue copy, prices and company details are fictional. Stock libraries were evaluated first and rejected: Shopify Burst (24,403 photos) carries no laptop stand, desk mat, monitor riser, clip light or bookmark, and the previous covers were regex-matched lifestyle photos that did not match their products. To switch to real photography, replace the files in `public/images/products/` with photographs of the same filenames and re-run `npm run db:seed`: no code changes are needed.
 
 ## AI tool disclosure
 

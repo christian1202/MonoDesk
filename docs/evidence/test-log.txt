@@ -9,6 +9,7 @@ wrangler        4.173.1
 vite            7.3.8
 Local runtime   @cloudflare/vite-plugin (Workers runtime + static assets in one dev server)
 Dev server      npm run dev  ->  http://localhost:5173
+Database        local D1: 4 categories, 27 products, 81 gallery images, 1 demo customer
 Date            14 December 2026
 
 1. Type checking
@@ -23,12 +24,12 @@ routes, services, Drizzle schema and the shared kernel. Both are strict.
 2. Production build
 -------------------
 $ npm run build
-✓ built in 723ms
+✓ built in 1.32s
 
-dist/monodesk/index.js                       ~437 kB   (Worker bundle)
-dist/client/assets/index-*.js               349.58 kB  (gzip 105.41 kB)
-dist/client/assets/index-*.css               34.7 kB   (gzip  7.1 kB)
-dist/client/assets/Admin*Page-*.js   6.06 - 10.90 kB    (one lazy chunk per admin page)
+dist/monodesk/index.js                       446 kB    (Worker bundle, 456,752 bytes)
+dist/client/assets/index-*.js               350.53 kB  (gzip 105.73 kB)
+dist/client/assets/index-*.css               40.55 kB  (gzip  7.85 kB)
+dist/client/assets/Admin*Page-*.js   3.02 - 11.30 kB    (one lazy chunk per admin page)
 
 The separate admin chunks confirm React.lazy() code splitting: the storefront never
 downloads the console.
@@ -37,13 +38,14 @@ downloads the console.
 -----------------------
 $ npm run test:api          (full output: docs/evidence/api-test-log.txt)
 
-100 passed, 0 failed
+101 passed, 0 failed
 
 Coverage: catalogue search/filter/sort, inactive and zero-stock visibility, money
 math in integer centavos (2 x PHP 120.00 + 1 x PHP 85.50 = PHP 325.50), cart merge
 and preview guards, checkout validation, stock deduction, cart-changed 409 details,
-admin session cookie attributes, all six overview KPIs, status machine transitions
-and one-time restock on cancellation, product/category CRUD guards, snapshot
+product galleries (1-6 images, cover first, alt text preserved on edit), admin
+session cookie attributes, all six overview KPIs, status machine transitions and
+one-time restock on cancellation, product/category CRUD guards, snapshot
 immutability, customer aggregation, order tracking, CSRF origin guard, security
 headers, rate limiting.
 
@@ -52,14 +54,10 @@ headers, rate limiting.
 $ npm run test:ui           (raw report: docs/evidence/ui-report.json)
 
 Viewports          1280x900 and 375x812
-Routes audited     /, /products, /products?q=pen&sort=price_asc,
-                   /products/brass-task-lamp, /cart, /checkout, /login, /register,
-                   /forgot-password, /track-order, /support/shipping-returns,
-                   /studio/materials, /admin-login, /admin/overview,
-                   /admin/orders, /admin/orders/<id>, /admin/products,
-                   /admin/categories, /admin/customers, /account,
-                   checkout pre-filled, track-order result
-Screenshots        43 (stored in docs/evidence/screenshots, plus a 375 px account shot)
+Pages audited      43 captures across every storefront, account and admin route,
+                   including /products/brass-task-lamp (the three-view gallery),
+                   /admin/orders/<id>, a pre-filled checkout and a live tracking result
+Screenshots        43 (stored in docs/evidence/screenshots as 1280-*.png and 375-*.png)
 Console errors     0
 Uncaught errors    0
 Layout issues      0
@@ -76,20 +74,31 @@ AbortController cancellation of in-flight fetches, not server failures.
 5. Deploy packaging
 -------------------
 $ wrangler deploy --dry-run
-Total Upload: 442.62 KiB / gzip: 93.86 KiB
-Read 29 files from the assets directory dist/client
+Total Upload: 446.05 KiB / gzip: 94.63 KiB
+Read 98 files from the assets directory dist/client
 Bindings: DB (D1), LOGIN_RATE_LIMITER (5/60s), ORDER_RATE_LIMITER (10/60s),
           AUTH_RATE_LIMITER (20/60s)
 --dry-run: exiting now.
 
-The bundle, static assets, D1 binding and rate-limit bindings all resolve. A real
-deployment needs Cloudflare credentials (wrangler login) and a D1 database id, so it
-is documented in README.md rather than performed here.
+The bundle, all 81 catalogue images, the D1 binding and the rate-limit bindings all
+resolve. A real deployment needs Cloudflare credentials (wrangler login) and a D1
+database id, so it is documented in README.md rather than performed here.
 
-6. Demo video
+6. Catalogue artwork
+--------------------
+$ python3 scripts/render-products.py
+81 WebP images written to public/images/products: 27 products x 3 views
+(hero, detail crop, in-use scene), 1200x900, 7-46 KB each, 1.1 MB total.
+
+The renders are generated from the same geometry as the product copy, so each image
+matches its title and description by construction. Regenerating is deterministic:
+the renderer is a pure function of scripts/catalog-data.ts and the draw functions.
+
+7. Demo video
 -------------
 $ npm run evidence:video    # two Playwright screen recordings
 $ npm run evidence:mp4      # ffmpeg assembly
 
 docs/evidence/video/monodesk-demo.mp4
-202.6 s, 4.4 MB, H.264, 1280x800 (mobile pass letterboxed at 375 px wide)
+monodesk-demo.mp4: 218.3 s (3 min 38 s), 4.6 MB (4,806,224 bytes), H.264 1280x800
+  desktop pass 158.5 s at 1280 px + mobile pass 59.8 s at 374 px, assembled by scripts/assemble-video.mjs

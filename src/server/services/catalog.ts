@@ -1,16 +1,22 @@
-import { and, asc, count, desc, eq, sql, type SQL, type SQLWrapper } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, sql, type SQL, type SQLWrapper } from "drizzle-orm";
 import type { ProductInput, ProductUpdateInput } from "../../shared/schemas";
 import type { Database } from "../db/client";
-import { categories, orderItems, products } from "../db/schema";
+import { categories, orderItems, productImages, products } from "../db/schema";
 import { errorChainMessages, HttpError, isUniqueViolation } from "../lib/errors";
 import { slugify } from "../lib/slug";
 import { nowIso } from "../lib/time";
 
 export type StoreSort = "price_asc" | "price_desc";
 
-import type { AdminCategory, AdminProduct, StoreCategory, StoreProduct } from "../../shared/dto";
+import type {
+  AdminCategory,
+  AdminProduct,
+  StoreCategory,
+  StoreProduct,
+  StoreProductImage,
+} from "../../shared/dto";
 
-export type { AdminCategory, AdminProduct, StoreCategory, StoreProduct };
+export type { AdminCategory, AdminProduct, StoreCategory, StoreProduct, StoreProductImage };
 
 const STORE_PRODUCT_COLUMNS = {
   id: products.id,
@@ -34,6 +40,82 @@ const ADMIN_PRODUCT_COLUMNS = {
 
 function withStockFlag<T extends { stock: number }>(row: T): T & { inStock: boolean } {
   return { ...row, inStock: row.stock > 0 };
+}
+
+function fallbackAlt(name: string, index: number): string {
+  return index === 0 ? `${name}, main view` : `${name}, view ${index + 1}`;
+}
+
+/** Gallery for one product, cover first, falling back to the denormalised cover. */
+async function readGallery(
+  db: Database,
+  productId: number,
+  name: string,
+  cover: string,
+): Promise<StoreProductImage[]> {
+  const rows = await db
+    .select({ url: productImages.imageUrl, alt: productImages.altText })
+    .from(productImages)
+    .where(eq(productImages.productId, productId))
+    .orderBy(asc(productImages.position));
+
+  const coverAlt = rows.find((row) => row.url === cover)?.alt ?? fallbackAlt(name, 0);
+  const gallery: StoreProductImage[] = [{ url: cover, alt: coverAlt }];
+  for (const row of rows) {
+    if (row.url !== cover) {
+      gallery.push({ url: row.url, alt: row.alt });
+    }
+  }
+  return gallery;
+}
+
+async function readGalleryUrls(db: Database, ids: number[]): Promise<Map<number, string[]>> {
+  const byProduct = new Map<number, string[]>();
+  if (ids.length === 0) {
+    return byProduct;
+  }
+  const rows = await db
+    .select({ productId: productImages.productId, url: productImages.imageUrl })
+    .from(productImages)
+    .where(inArray(productImages.productId, ids))
+    .orderBy(asc(productImages.productId), asc(productImages.position));
+
+  for (const row of rows) {
+    const list = byProduct.get(row.productId) ?? [];
+    list.push(row.url);
+    byProduct.set(row.productId, list);
+  }
+  return byProduct;
+}
+
+function adminGallery(cover: string, urls: string[] | undefined): string[] {
+  return [cover, ...(urls ?? []).filter((url) => url !== cover)];
+}
+
+/** Replaces the gallery rows for a product; existing alt text is preserved by URL. */
+async function writeGallery(
+  db: Database,
+  productId: number,
+  images: string[],
+  name: string,
+): Promise<void> {
+  const previous = await db
+    .select({ url: productImages.imageUrl, alt: productImages.altText })
+    .from(productImages)
+    .where(eq(productImages.productId, productId));
+  const keptAlt = new Map(previous.map((row) => [row.url, row.alt]));
+  const timestamp = nowIso();
+
+  await db.delete(productImages).where(eq(productImages.productId, productId));
+  await db.insert(productImages).values(
+    images.map((url, index) => ({
+      productId,
+      imageUrl: url,
+      altText: keptAlt.get(url) ?? fallbackAlt(name, index),
+      position: index,
+      createdAt: timestamp,
+    })),
+  );
 }
 
 function contains(column: SQLWrapper, term: string): SQL {
@@ -103,7 +185,7 @@ async function findStoreProduct(db: Database, slug: string): Promise<StoreProduc
 export async function getStoreProduct(
   db: Database,
   slug: string,
-): Promise<{ product: StoreProduct; related: StoreProduct[] }> {
+): Promise<{ product: StoreProduct; images: StoreProductImage[]; related: StoreProduct[] }> {
   const product = await findStoreProduct(db, slug);
   if (!product) {
     throw new HttpError(404, "This product is no longer available.", { code: "PRODUCT_NOT_FOUND" });
@@ -123,7 +205,9 @@ export async function getStoreProduct(
     .orderBy(asc(products.name))
     .limit(3);
 
-  return { product, related: related.map(withStockFlag) };
+  const images = await readGallery(db, product.id, product.name, product.imageUrl);
+
+  return { product, images, related: related.map(withStockFlag) };
 }
 
 async function findAdminProduct(db: Database, id: number): Promise<AdminProduct | null> {
@@ -133,7 +217,11 @@ async function findAdminProduct(db: Database, id: number): Promise<AdminProduct 
     .innerJoin(categories, eq(products.categoryId, categories.id))
     .where(eq(products.id, id))
     .limit(1);
-  return row ? withStockFlag(row) : null;
+  if (!row) {
+    return null;
+  }
+  const gallery = await readGalleryUrls(db, [row.id]);
+  return withStockFlag({ ...row, images: adminGallery(row.imageUrl, gallery.get(row.id)) });
 }
 
 export async function getAdminProduct(db: Database, id: number): Promise<AdminProduct> {
@@ -169,7 +257,10 @@ export async function listAdminProducts(
     .where(conditions.length > 0 ? and(...conditions) : undefined)
     .orderBy(asc(products.name));
 
-  return rows.map(withStockFlag);
+  const gallery = await readGalleryUrls(db, rows.map((row) => row.id));
+  return rows.map((row) =>
+    withStockFlag({ ...row, images: adminGallery(row.imageUrl, gallery.get(row.id)) }),
+  );
 }
 
 export async function listAdminCategories(db: Database): Promise<AdminCategory[]> {
@@ -208,6 +299,11 @@ export async function createProduct(db: Database, input: ProductInput): Promise<
     throw new HttpError(400, "Product name must contain letters or numbers.", { code: "INVALID_SLUG" });
   }
 
+  const cover = input.images[0];
+  if (!cover) {
+    throw new HttpError(400, "Add at least one product image.", { code: "VALIDATION_FAILED" });
+  }
+
   const timestamp = nowIso();
   try {
     const [created] = await db
@@ -217,7 +313,7 @@ export async function createProduct(db: Database, input: ProductInput): Promise<
         name: input.name,
         slug,
         description: input.description,
-        imageUrl: input.imageUrl,
+        imageUrl: cover,
         priceCentavos: input.priceCentavos,
         stock: input.stock,
         isActive: input.isActive,
@@ -228,6 +324,7 @@ export async function createProduct(db: Database, input: ProductInput): Promise<
     if (!created) {
       throw new HttpError(500, "Could not create the product.", { code: "CREATE_FAILED" });
     }
+    await writeGallery(db, created.id, input.images, input.name);
     return getAdminProduct(db, created.id);
   } catch (error) {
     if (isUniqueViolation(error)) {
@@ -245,7 +342,7 @@ export async function updateProduct(
   id: number,
   input: ProductUpdateInput,
 ): Promise<AdminProduct> {
-  await getAdminProduct(db, id);
+  const current = await getAdminProduct(db, id);
   if (input.categoryId !== undefined) {
     await requireCategory(db, input.categoryId);
   }
@@ -254,12 +351,23 @@ export async function updateProduct(
   if (input.name !== undefined) patch.name = input.name;
   if (input.categoryId !== undefined) patch.categoryId = input.categoryId;
   if (input.description !== undefined) patch.description = input.description;
-  if (input.imageUrl !== undefined) patch.imageUrl = input.imageUrl;
+  let gallery: string[] | undefined;
+  if (input.images !== undefined) {
+    const cover = input.images[0];
+    if (!cover) {
+      throw new HttpError(400, "Add at least one product image.", { code: "VALIDATION_FAILED" });
+    }
+    patch.imageUrl = cover;
+    gallery = input.images;
+  }
   if (input.priceCentavos !== undefined) patch.priceCentavos = input.priceCentavos;
   if (input.stock !== undefined) patch.stock = input.stock;
   if (input.isActive !== undefined) patch.isActive = input.isActive;
 
   await db.update(products).set(patch).where(eq(products.id, id));
+  if (gallery) {
+    await writeGallery(db, id, gallery, input.name ?? current.name);
+  }
   return getAdminProduct(db, id);
 }
 

@@ -67,8 +67,8 @@ async function recordDesktop(browser) {
   await scrollThrough(page, 620);
 
   await showCard(
-    "1 - Browsing the catalogue",
-    "Search, category filter and price sort. Filtering and aggregation run in SQL, not in the browser.",
+    "1 - Browsing 27 products",
+    "Search, category filter and price sort across four shelves. Filtering and aggregation run in SQL, not in the browser.",
     2400,
   );
   await page.goto(BASE + "/products", { waitUntil: "networkidle" });
@@ -83,12 +83,18 @@ async function recordDesktop(browser) {
   await wait(1400);
 
   await showCard(
-    "2 - A product page",
-    "Related objects come from the same category. Stock counts are live, not cached.",
+    "2 - A product page with a gallery",
+    "Three views per product, switched from the thumbnail strip. Related objects come from the same category.",
     2200,
   );
   await page.goto(BASE + "/products/contour-mechanical-pencil", { waitUntil: "networkidle" });
-  await wait(2000);
+  await wait(2200);
+  await page.getByRole("button", { name: /^View 2/ }).first().click().catch(() => {});
+  await wait(1500);
+  await page.getByRole("button", { name: /^View 3/ }).first().click().catch(() => {});
+  await wait(1500);
+  await page.getByRole("button", { name: /^View 1/ }).first().click().catch(() => {});
+  await wait(900);
   await scrollThrough(page, 420).catch(() => {});
   await page.getByRole("button", { name: /add to cart/i }).first().click();
   await wait(1500);

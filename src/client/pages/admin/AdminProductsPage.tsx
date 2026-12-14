@@ -9,7 +9,8 @@ interface FormState {
   name: string;
   categoryId: string;
   description: string;
-  imageUrl: string;
+  /** One URL per line; the first line is the cover shown on cards. */
+  images: string;
   price: string;
   stock: string;
   isActive: boolean;
@@ -19,11 +20,18 @@ const EMPTY_FORM: FormState = {
   name: "",
   categoryId: "",
   description: "",
-  imageUrl: "/images/products/",
+  images: "",
   price: "",
   stock: "0",
   isActive: true,
 };
+
+function splitImageLines(value: string): string[] {
+  return value
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0);
+}
 
 /** "1,250.50" → 125050 centavos; null when the string is not a valid peso amount. */
 function parsePriceInput(value: string): number | null {
@@ -102,7 +110,7 @@ export default function AdminProductsPage() {
       name: product.name,
       categoryId: String(product.categoryId),
       description: product.description,
-      imageUrl: product.imageUrl,
+      images: product.images.join("\n"),
       price: (product.priceCentavos / 100).toFixed(2),
       stock: String(product.stock),
       isActive: product.isActive,
@@ -120,6 +128,15 @@ export default function AdminProductsPage() {
     const priceCentavos = parsePriceInput(form.price);
     const stock = Number.parseInt(form.stock, 10);
     const categoryId = Number.parseInt(form.categoryId, 10);
+    const images = splitImageLines(form.images);
+    if (images.length === 0) {
+      setSaveError(new Error("Add at least one image path, one per line"));
+      return;
+    }
+    if (images.length > 6) {
+      setSaveError(new Error("Use at most six images per product"));
+      return;
+    }
     if (priceCentavos === null || priceCentavos <= 0) {
       setSaveError(new Error("Enter a price greater than zero, for example 1250.00"));
       return;
@@ -137,7 +154,7 @@ export default function AdminProductsPage() {
       name: form.name,
       categoryId,
       description: form.description,
-      imageUrl: form.imageUrl,
+      images,
       priceCentavos,
       stock,
       isActive: form.isActive,
@@ -296,12 +313,20 @@ export default function AdminProductsPage() {
                   className={inputClass}
                 />
               </Field>
-              <Field label="Image path" htmlFor="imageUrl" required error={formErrors.imageUrl} hint="Local /images/ path or https URL.">
-                <input
-                  id="imageUrl"
-                  value={form.imageUrl}
-                  onChange={(event) => setForm((current) => ({ ...current, imageUrl: event.target.value }))}
-                  className={inputClass}
+              <Field
+                label="Images"
+                htmlFor="images"
+                required
+                error={formErrors.images}
+                hint="One local /images/ path or https URL per line. The first line is the cover; up to six."
+              >
+                <textarea
+                  id="images"
+                  value={form.images}
+                  rows={4}
+                  onChange={(event) => setForm((current) => ({ ...current, images: event.target.value }))}
+                  className={textareaClass}
+                  placeholder={"/images/products/example-1.webp\n/images/products/example-2.webp\n/images/products/example-3.webp"}
                 />
               </Field>
             </div>
@@ -316,9 +341,9 @@ export default function AdminProductsPage() {
                 />
                 Visible on the storefront
               </label>
-              {form.imageUrl.startsWith("/images/") || form.imageUrl.startsWith("https://") ? (
+              {splitImageLines(form.images)[0]?.startsWith("/images/") || splitImageLines(form.images)[0]?.startsWith("https://") ? (
                 <img
-                  src={form.imageUrl}
+                  src={splitImageLines(form.images)[0]}
                   alt=""
                   width={112}
                   height={84}

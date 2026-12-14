@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import type { StoreProduct } from "../../../shared/dto";
+import type { StoreProduct, StoreProductDetail, StoreProductImage } from "../../../shared/dto";
 import { ProductCard } from "../../components/ProductCard";
 import { QuantityStepper } from "../../components/QuantityStepper";
 import { Alert, Button, EmptyState, ErrorNotice, Eyebrow, Skeleton } from "../../components/ui";
@@ -11,12 +11,17 @@ import { formatCentavos } from "../../lib/format";
 export function ProductPage() {
   const { slug = "" } = useParams();
   const { add } = useCart();
-  const [data, setData] = useState<{ product: StoreProduct; related: StoreProduct[] } | null>(null);
+  const [data, setData] = useState<{
+    product: StoreProductDetail;
+    images: StoreProductImage[];
+    related: StoreProduct[];
+  } | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [notFound, setNotFound] = useState(false);
   const [quantity, setQuantity] = useState(1);
   const [added, setAdded] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [activeImage, setActiveImage] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -25,7 +30,12 @@ export function ProductPage() {
     setNotFound(false);
     setQuantity(1);
     setAdded(false);
-    api<{ product: StoreProduct; related: StoreProduct[] }>("/api/store/products/" + encodeURIComponent(slug), {
+    setActiveImage(0);
+    api<{
+      product: StoreProductDetail;
+      images: StoreProductImage[];
+      related: StoreProduct[];
+    }>("/api/store/products/" + encodeURIComponent(slug), {
       signal: controller.signal,
     })
       .then(setData)
@@ -106,6 +116,10 @@ export function ProductPage() {
   }
 
   const { product: item, related } = data;
+  const gallery: StoreProductImage[] =
+    data.images.length > 0 ? data.images : [{ url: item.imageUrl, alt: item.name }];
+  const activeIndex = Math.min(activeImage, gallery.length - 1);
+  const active = gallery[activeIndex] ?? { url: item.imageUrl, alt: item.name };
   const maxQuantity = Math.min(99, Math.max(1, item.stock));
 
   return (
@@ -130,16 +144,63 @@ export function ProductPage() {
         <div className="lg:sticky lg:top-28 lg:self-start">
           <div className="overflow-hidden rounded-sm border border-line bg-paper-deep">
             <img
-              src={item.imageUrl}
-              alt={item.name}
+              key={active.url}
+              src={active.url}
+              alt={active.alt}
               width={1200}
               height={900}
               fetchPriority="high"
               className="aspect-[4/3] w-full object-cover"
             />
           </div>
-          <p className="mt-3 text-xs text-muted">
-            Photographed in the studio. Colour varies slightly with the grain of the material.
+
+          {gallery.length > 1 ? (
+            <div
+              className="mt-3 flex gap-2 overflow-x-auto pb-1"
+              role="group"
+              aria-label="Product photographs"
+              onKeyDown={(event) => {
+                if (event.key === "ArrowRight") {
+                  setActiveImage((index) => (index + 1) % gallery.length);
+                } else if (event.key === "ArrowLeft") {
+                  setActiveImage((index) => (index - 1 + gallery.length) % gallery.length);
+                }
+              }}
+            >
+              {gallery.map((image, index) => (
+                <button
+                  key={image.url}
+                  type="button"
+                  onClick={() => setActiveImage(index)}
+                  aria-label={"View " + (index + 1) + ": " + image.alt}
+                  aria-pressed={index === activeIndex}
+                  className={
+                    "shrink-0 overflow-hidden rounded-sm border bg-paper-deep " +
+                    (index === activeIndex
+                      ? "border-ink"
+                      : "border-line hover:border-line-strong")
+                  }
+                >
+                  <img
+                    src={image.url}
+                    alt=""
+                    width={160}
+                    height={120}
+                    loading="lazy"
+                    className="h-16 w-20 object-cover sm:h-20 sm:w-24"
+                  />
+                </button>
+              ))}
+            </div>
+          ) : null}
+
+          <p className="mt-3 flex items-center justify-between gap-4 text-xs text-muted">
+            <span>Studio photograph. Colour varies slightly with the grain of the material.</span>
+            {gallery.length > 1 ? (
+              <span className="shrink-0 tabular-nums">
+                {activeIndex + 1} / {gallery.length}
+              </span>
+            ) : null}
           </p>
         </div>
 

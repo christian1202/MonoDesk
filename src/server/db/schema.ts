@@ -36,6 +36,21 @@ export const products = sqliteTable(
   (table) => [index("idx_products_catalog").on(table.isActive, table.categoryId, table.priceCentavos)],
 );
 
+export const productImages = sqliteTable(
+  "product_images",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    productId: integer("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    imageUrl: text("image_url").notNull(),
+    altText: text("alt_text").notNull(),
+    position: integer("position").notNull(),
+    createdAt: text("created_at").notNull(),
+  },
+  (table) => [index("idx_product_images_product").on(table.productId, table.position)],
+);
+
 export const users = sqliteTable(
   "users",
   {
@@ -126,6 +141,7 @@ export const orderItems = sqliteTable(
 
 export type CategoryRow = typeof categories.$inferSelect;
 export type ProductRow = typeof products.$inferSelect;
+export type ProductImageRow = typeof productImages.$inferSelect;
 export type OrderRow = typeof orders.$inferSelect;
 export type OrderItemRow = typeof orderItems.$inferSelect;
 export type UserRow = typeof users.$inferSelect;

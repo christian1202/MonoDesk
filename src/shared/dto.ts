@@ -28,10 +28,23 @@ export interface StoreProduct {
   categorySlug: string;
 }
 
+/** One photograph in a product gallery. The first entry is always the cover. */
+export interface StoreProductImage {
+  url: string;
+  alt: string;
+}
+
+/** Product detail adds the full gallery; listings only carry the cover. */
+export interface StoreProductDetail extends StoreProduct {
+  images: StoreProductImage[];
+}
+
 export interface AdminProduct extends StoreProduct {
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
+  /** Every gallery URL in order; the first entry is the cover. */
+  images: string[];
 }
 
 export interface AdminCategory extends StoreCategory {

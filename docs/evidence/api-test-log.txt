@@ -76,6 +76,7 @@ Status machine and one-time restock
 
 Product and category administration
   PASS  admin can create a product
+  PASS  a created product carries its gallery
   PASS  duplicate product name returns 409
   PASS  admin can update a product
   PASS  unsafe image URLs are rejected
@@ -126,4 +127,4 @@ Guest order tracking
   PASS  tracking with the wrong email returns 404
   PASS  another customer cannot open that order
 
-100 passed, 0 failed
+101 passed, 0 failed

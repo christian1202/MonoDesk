@@ -4,11 +4,11 @@ Everything in this folder was produced by running the application in this reposi
 
 | Artifact | What it proves | Reproduce with |
 | --- | --- | --- |
-| `api-test-log.txt` | 100 API acceptance checks pass against a live dev server | `npm run test:api` (with `npm run dev` running) |
+| `api-test-log.txt` | 101 API acceptance checks pass against a live dev server | `npm run test:api` (with `npm run dev` running) |
 | `test-log.txt` | The full verification transcript: typecheck, production build, API suite, UI sweep, wrangler deploy dry-run | the commands in that file |
 | `ui-report.json` | Machine-readable UI sweep: per-route overflow, clipped controls, console errors, purchase flow, tracking flow | `npm run test:ui` |
-| `screenshots/` | Every storefront, account and admin screen at 1280 px and 375 px (44 PNG files) | `npm run test:ui` |
-| `image-sources.json` | Per-product photo provenance and licence | `scripts/fetch-images.mjs` |
+| `screenshots/` | Every storefront, account and admin screen at 1280 px and 375 px (43 PNG files) | `npm run test:ui` |
+| `public/images/products/` | The catalogue art: 81 deterministic WebP renders (27 products x 3 views) | `python3 scripts/render-products.py` |
 | `video/monodesk-demo.mp4` | The end-to-end walkthrough (desktop + mobile) | `npm run evidence:video` then `npm run evidence:mp4` |
 
 ## api-test-log.txt
@@ -24,17 +24,18 @@ The full stdout of `scripts/test-api.ts`, which drives the real HTTP API with `f
 - the status machine: legal chain, backward transition `409` with an allowed list, terminal states;
 - cancellation restocking exactly once - and a second cancel rejected without a second restock;
 - CRUD guards (duplicate names, referenced deletes) and product-snapshot immutability;
+- product galleries: 1-6 images accepted, cover first, alt text preserved when a set is edited;
 - customer accounts: register, duplicate email `409`, weak password `400`, login, profile update, order history scoping, logout invalidation, "remember me" 30-day cookie, password reset (single use, old password stops working);
 - guest order tracking: matching details `200`, wrong email `404`, another customer `404`;
 - security: cross-origin POST `403`, brute-force `429` with retry-after, JSON 404, CSP and `X-Frame-Options` headers.
 
-The last run ends with `100 passed, 0 failed`.
+The last run ends with `101 passed, 0 failed`.
 
 ## ui-report.json and screenshots
 
-Full-page captures from `scripts/ui-check.mjs` (Chromium, real dev server). Every page is captured at both widths; two mid-flow states (pre-filled checkout, tracking result) are desktop-only, and the 375 px account shot was captured separately from the same signed-in session:
+Full-page captures from `scripts/ui-check.mjs` (Chromium, real dev server). Every page is captured at both widths; two mid-flow states (pre-filled checkout, tracking result) are desktop-only:
 
-**Storefront** - `home`, `products`, `products-q-pen-sort-price-asc` (search + category + sort at once), `products-brass-task-lamp` (product detail), `cart`, `cart-after-add`, `checkout`, `checkout-prefilled`, `order-confirmation`, `track-order`, `track-order-result`, `support-shipping-returns`, `studio-materials`.
+**Storefront** - `home`, `products`, `products-q-pen-sort-price-asc` (search + category + sort at once), `products-brass-task-lamp` (product detail, including the three-view gallery), `cart`, `cart-after-add`, `checkout`, `checkout-prefilled`, `order-confirmation`, `track-order`, `track-order-result`, `support-shipping-returns`, `studio-materials`.
 
 **Accounts** - `login`, `register`, `forgot-password`, `account` (profile, password, order history).
 
@@ -48,10 +49,10 @@ Nothing is staged: the script adds two products to the cart, signs in as the dem
 
 `monodesk-demo.mp4` is assembled from two Playwright screen recordings, in order:
 
-1. **Desktop, 1280 x 800** - chapter cards between segments: home page, catalogue filtering, a product page, the server-side cart, signing in to an account, a pre-filled checkout, the confirmation, order history plus guest tracking, admin login, the KPI dashboard, a product price edit reflected on the storefront, the order lifecycle, the customer list, and the closing card. The price edit is reverted at the end so the seed data is left as it was.
+1. **Desktop, 1280 x 800** - chapter cards between segments: home page, catalogue filtering across 27 products, a product page with its three-view gallery, the server-side cart, signing in to an account, a pre-filled checkout, the confirmation, order history plus guest tracking, admin login, the KPI dashboard, a product price edit reflected on the storefront, the order lifecycle, the customer list, and the closing card. The price edit is reverted at the end so the seed data is left as it was.
 2. **Mobile, 375 x 812** - the phone menu, the two-column catalogue, a product page, sign-in and the account page, order tracking, and the stacked admin cards.
 
-The assembled cut is **3 min 23 s at 1280x800, 4.4 MB** - inside the 3-5 minute brief. The raw `.webm` recordings are intermediate and git-ignored; `npm run evidence:mp4` rebuilds the MP4 from them, padding the mobile clip onto the desktop canvas and speeding up only if the total would exceed the brief.
+The assembled cut is **3 min 38 s at 1280x800, 4.6 MB** - inside the 3-5 minute brief. The raw `.webm` recordings are intermediate and git-ignored; `npm run evidence:mp4` rebuilds the MP4 from them, padding the mobile clip onto the desktop canvas and speeding up only if the total would exceed the brief.
 
 ## How the brief's checks map to evidence
 
@@ -68,6 +69,7 @@ The assembled cut is **3 min 23 s at 1280x800, 4.4 MB** - inside the 3-5 minute 
 | 9 | Order snapshots stay immutable; data persists across restarts | `api-test-log.txt` (immutability), `1280-admin-orders-<id>.png` |
 | 10 | All screens clean at 375 px and 1280 px, no console errors | `ui-report.json` (0 console errors, 0 page errors, no layout issues), all `375-*.png` and `1280-*.png` |
 | + | Accounts: register, sign in, remember me, forgot/reset, profile, order history | `api-test-log.txt` (customer accounts), `1280-login.png`, `1280-register.png`, `1280-forgot-password.png`, `1280-account.png` |
+| + | Every product has three matching views, browsable on the product page | `api-test-log.txt` (gallery), `1280-products-brass-task-lamp.png`, `video` chapter 2 |
 | + | Guest order tracking | `api-test-log.txt` (tracking), `1280-track-order.png`, `1280-track-order-result.png` |
 
 ## A note on state
@@ -78,4 +80,4 @@ The screenshots and video were captured against the local D1 database after scri
 npm run db:reset
 `@
 
-`db:reset` deletes only `.wrangler/state/v3/d1` (it refuses to run outside the project), re-applies both migrations and re-seeds the catalogue plus the demo customer.
+`db:reset` deletes only `.wrangler/state/v3/d1` (it refuses to run outside the project), re-applies all three migrations and re-seeds 4 categories, 27 products with galleries, and the demo customer.

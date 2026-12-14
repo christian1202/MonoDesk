@@ -61,11 +61,17 @@ export const productImageUrlSchema = z
   .regex(/^(\/images\/[A-Za-z0-9._\-/]+|https:\/\/[^\s]+)$/, "Use a local /images/ path or an https:// URL")
   .refine((value) => !value.includes(".."), "Invalid image path");
 
+/** Gallery images, cover first. Two to six reads like a real marketplace listing. */
+export const productImagesSchema = z
+  .array(productImageUrlSchema)
+  .min(1, "Add at least one product image")
+  .max(6, "Use at most six images per product");
+
 export const productInputSchema = z.object({
   name: trimmed(1, 120, "Product name is required"),
   categoryId: z.number().int().positive("Choose a category"),
   description: trimmed(1, 2000, "Description is required"),
-  imageUrl: productImageUrlSchema,
+  images: productImagesSchema,
   priceCentavos: z
     .number()
     .int("Price must be a whole number of centavos")

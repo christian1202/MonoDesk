@@ -138,7 +138,12 @@ async function main(): Promise<void> {
   );
 
   const lighting = await call("GET", "/api/store/products?category=lighting");
-  check("category filter narrows to lighting", lighting.body.total === 2, lighting.body.total);
+  const lightingExpected = all.body.products.filter((product: any) => product.categorySlug === "lighting").length;
+  check(
+    "category filter narrows to lighting",
+    lightingExpected > 0 && lighting.body.total === lightingExpected,
+    { lightingExpected, got: lighting.body.total },
+  );
 
   const empty = await call("GET", "/api/store/products?q=zzzznotfound");
   check("no-match search returns an empty list", empty.status === 200 && empty.body.total === 0);
@@ -277,8 +282,13 @@ async function main(): Promise<void> {
 
   console.log("\nAdmin overview and customers");
   const overview = await call("GET", "/api/admin/overview", { cookie });
+  const adminProducts = await call("GET", "/api/admin/products", { cookie });
   check("overview returns six KPIs", overview.status === 200 && Object.keys(overview.body.overview).length === 6, overview.body);
-  check("overview counts every product", overview.body.overview.totalProducts === 12, overview.body.overview.totalProducts);
+  check(
+    "overview counts every product",
+    overview.body.overview.totalProducts === adminProducts.body.products.length,
+    { overview: overview.body.overview.totalProducts, admin: adminProducts.body.products.length },
+  );
   check("overview counts every order", overview.body.overview.totalOrders >= 1, overview.body.overview.totalOrders);
   check("overview counts distinct customers", overview.body.overview.uniqueCustomers >= 1, overview.body.overview.uniqueCustomers);
 
@@ -338,13 +348,18 @@ async function main(): Promise<void> {
       name: "Test Ceramic Tray",
       categoryId: deskCategory.id,
       description: "A temporary product created by the API test suite.",
-      imageUrl: "/images/products/test-ceramic-tray.webp",
+      images: ["/images/products/test-ceramic-tray.webp"],
       priceCentavos: 129_900,
       stock: 3,
       isActive: true,
     },
   });
   check("admin can create a product", createdProduct.status === 201, createdProduct.body);
+  check(
+    "a created product carries its gallery",
+    Array.isArray(createdProduct.body?.product?.images) && createdProduct.body.product.images.length === 1,
+    createdProduct.body?.product?.images,
+  );
   const testProduct = createdProduct.body?.product;
 
   const duplicateProduct = await call("POST", "/api/admin/products", {
@@ -353,7 +368,7 @@ async function main(): Promise<void> {
       name: "Test Ceramic Tray",
       categoryId: deskCategory.id,
       description: "Duplicate slug attempt.",
-      imageUrl: "/images/products/test-ceramic-tray.webp",
+      images: ["/images/products/test-ceramic-tray.webp"],
       priceCentavos: 100,
       stock: 1,
       isActive: true,
@@ -369,7 +384,7 @@ async function main(): Promise<void> {
 
   const invalidImage = await call("PATCH", `/api/admin/products/${testProduct.id}`, {
     cookie,
-    body: { imageUrl: "javascript:alert(1)" },
+    body: { images: ["javascript:alert(1)"] },
   });
   check("unsafe image URLs are rejected", invalidImage.status === 400, invalidImage.status);
 
