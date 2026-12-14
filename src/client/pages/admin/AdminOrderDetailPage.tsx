@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import type { OrderDetail } from "../../../shared/dto";
 import type { OrderStatus } from "../../../shared/order-rules";
+import { countryName } from "../../../shared/countries";
+import { formatPhoneDisplay } from "../../../shared/phone";
 import { AdminPageHeader, Card } from "../../components/admin";
 import { Alert, Button, ErrorNotice, PageLoader, StatusBadge } from "../../components/ui";
 import { api } from "../../lib/api";
@@ -64,7 +66,7 @@ export default function AdminOrderDetailPage() {
     <div className="space-y-8">
       <Link
         to="/admin/orders"
-        className="inline-block text-xs uppercase tracking-[0.16em] text-muted underline underline-offset-4 hover:text-ink"
+        className="inline-flex min-h-11 items-centertext-xs uppercase tracking-[0.16em] text-muted underline underline-offset-4 hover:text-ink sm:min-h-0"
       >
         ← All orders
       </Link>
@@ -108,8 +110,11 @@ export default function AdminOrderDetailPage() {
             <h2 className="text-lg">Customer</h2>
             <p className="text-sm text-ink">{order.customerName}</p>
             <p className="text-sm text-muted">{order.customerEmail}</p>
-            <p className="text-sm text-muted">{order.contactNumber}</p>
-            <p className="whitespace-pre-line border-t border-line pt-3 text-sm text-ink-soft">{order.deliveryAddress}</p>
+            <p className="text-sm text-muted">{formatPhoneDisplay(order.contactNumber)}</p>
+            <p className="border-t border-line pt-3 text-xs uppercase tracking-[0.16em] text-muted">
+              Ships to {countryName(order.deliveryCountry)}
+            </p>
+            <p className="whitespace-pre-line text-sm text-ink-soft">{order.deliveryAddress}</p>
             {order.notes ? (
               <p className="border-t border-line pt-3 text-xs text-muted">Courier notes: {order.notes}</p>
             ) : null}

@@ -7,8 +7,21 @@ mkdirSync(OUT, { recursive: true });
 
 const ADMIN_EMAIL = "admin@monodesk.demo";
 const CUSTOMER_EMAIL = "qa.customer@monodesk.demo";
-const CUSTOMER_PASSWORD = "DeskCustomer2026";
+const CUSTOMER_PASSWORD = "DeskCustomer2026!";
 const ADMIN_PASSWORD = "MonoDeskDemo2026";
+
+/** Phone, tablet and desktop widths the brief asks us to support. */
+const VIEWPORTS = [
+  { width: 360, height: 780, label: "small phone" },
+  { width: 390, height: 844, label: "phone" },
+  { width: 430, height: 932, label: "large phone" },
+  { width: 768, height: 1024, label: "tablet portrait" },
+  { width: 834, height: 1112, label: "tablet landscape" },
+  { width: 1024, height: 768, label: "small laptop" },
+  { width: 1280, height: 900, label: "desktop" },
+];
+/** Only these widths keep a PNG, so the evidence folder stays readable. */
+const SHOT_WIDTHS = new Set([390, 768, 1280]);
 
 const routes = [
   ["home", "/"],
@@ -49,7 +62,19 @@ await fetch(BASE + "/api/auth/register", {
 }).catch(() => undefined);
 
 const browser = await pw.chromium.launch();
-const report = { viewports: {}, consoleErrors: [], pageErrors: [], failedRequests: [], shots: [], flow: [] };
+// Set while the sign-in helper backs off from a deliberately tight rate limiter.
+let suppressAuthNoise = false;
+const report = {
+  viewports: {},
+  consoleErrors: [],
+  authNoise: [],
+  pageErrors: [],
+  failedRequests: [],
+  shots: [],
+  flow: [],
+  checks: { smallInputs: [], smallTargets: [], password: {}, registration: {}, usCheckout: {}, gbCheckout: {} },
+  violations: [],
+};
 
 async function newPage(viewport, withCart) {
   const context = await browser.newContext({ viewport, deviceScaleFactor: 1 });
@@ -60,7 +85,15 @@ async function newPage(viewport, withCart) {
   }
   const page = await context.newPage();
   page.on("console", (message) => {
-    if (message.type() === "error") report.consoleErrors.push({ viewport: viewport.width, text: message.text().slice(0, 400) });
+    if (message.type() !== "error") return;
+    const text = message.text().slice(0, 400);
+    // While the sign-in helper is backing off from a rate limit, the browser logs the
+    // 429 and the 401s that follow it. Record those under authNoise, not as UI errors.
+    if (suppressAuthNoise && /Failed to load resource.*(429|401)/.test(text)) {
+      report.authNoise.push({ viewport: viewport.width, text });
+      return;
+    }
+    report.consoleErrors.push({ viewport: viewport.width, text });
   });
   page.on("pageerror", (error) => report.pageErrors.push({ viewport: viewport.width, text: String(error).slice(0, 400) }));
   page.on("requestfailed", (request) => {
@@ -71,6 +104,8 @@ async function newPage(viewport, withCart) {
 }
 
 async function login(page) {
+  suppressAuthNoise = true;
+  try {
   for (let attempt = 0; attempt < 3; attempt += 1) {
     await page.goto(BASE + "/admin/login", { waitUntil: "networkidle" });
     await page.fill('input[type="email"], input[name="email"]', ADMIN_EMAIL);
@@ -90,6 +125,9 @@ async function login(page) {
     await page.waitForTimeout(1500);
   }
   throw new Error("admin login never completed: " + (await page.locator("body").innerText()).slice(0, 200));
+  } finally {
+    suppressAuthNoise = false;
+  }
 }
 
 async function audit(page, viewport, route) {
@@ -105,9 +143,13 @@ async function audit(page, viewport, route) {
     window.scrollTo(0, 0);
   });
   await page.waitForLoadState("networkidle").catch(() => {});
-  await page.waitForTimeout(400);
-  const metrics = await page.evaluate(() => {
+  await page.waitForTimeout(350);
+  const metrics = await page.evaluate((width) => {
     const doc = document.documentElement;
+    const visible = (element) => {
+      const rect = element.getBoundingClientRect();
+      return rect.width > 0 && rect.height > 0;
+    };
     const clipped = Array.from(document.querySelectorAll("button, a, input, select, textarea"))
       .filter((element) => {
         const rect = element.getBoundingClientRect();
@@ -115,19 +157,57 @@ async function audit(page, viewport, route) {
       })
       .slice(0, 8)
       .map((element) => (element.textContent || element.getAttribute("name") || element.tagName).trim().slice(0, 40));
+
+    // iOS Safari zooms any focused field under 16px, which is why the design
+    // tokens keep text-base on phones and only shrink to text-sm from sm up.
+    const smallInputs = width < 768
+      ? Array.from(document.querySelectorAll("input:not([type='checkbox']):not([type='radio']):not([type='hidden']), select, textarea"))
+          .filter((element) => visible(element) && parseFloat(getComputedStyle(element).fontSize) < 16)
+          .slice(0, 6)
+          .map((element) => ({
+            element: element.tagName.toLowerCase() + (element.id ? "#" + element.id : ""),
+            size: getComputedStyle(element).fontSize,
+          }))
+      : [];
+
+    // 44px is the smallest comfortable touch target; radio and checkbox inputs
+    // are excluded because their label is the tap area.
+    const smallTargets = width < 768
+      ? Array.from(document.querySelectorAll("button, select, [role='button'], input:not([type='radio']):not([type='checkbox']):not([type='hidden'])"))
+          .filter((element) => {
+            if (!visible(element)) return false;
+            const rect = element.getBoundingClientRect();
+            return rect.height < 44 || rect.width < 24;
+          })
+          .slice(0, 6)
+          .map((element) => {
+            const rect = element.getBoundingClientRect();
+            return {
+              element: element.tagName.toLowerCase() + (element.id ? "#" + element.id : ""),
+              size: Math.round(rect.width) + "x" + Math.round(rect.height),
+            };
+          })
+      : [];
+
     return {
       scrollWidth: doc.scrollWidth,
       clientWidth: doc.clientWidth,
       height: doc.scrollHeight,
       clipped,
+      smallInputs,
+      smallTargets,
       title: document.title,
       h1: document.querySelector("h1") ? document.querySelector("h1").textContent.trim().slice(0, 90) : null,
     };
-  });
+  }, viewport.width);
   const name = route.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "") || "home";
-  const file = OUT + "/" + viewport.width + "-" + name + ".png";
-  await page.screenshot({ path: file, fullPage: true });
-  report.shots.push(file);
+  if (SHOT_WIDTHS.has(viewport.width)) {
+    const file = OUT + "/" + viewport.width + "-" + name + ".png";
+    await page.screenshot({ path: file, fullPage: true });
+    report.shots.push(file);
+  }
+  if (metrics.smallInputs.length) report.checks.smallInputs.push({ width: viewport.width, route, items: metrics.smallInputs });
+  if (metrics.smallTargets.length) report.checks.smallTargets.push({ width: viewport.width, route, items: metrics.smallTargets });
   return {
     route,
     title: metrics.title,
@@ -135,12 +215,13 @@ async function audit(page, viewport, route) {
     overflowX: metrics.scrollWidth - metrics.clientWidth,
     pageHeight: metrics.height,
     clipped: metrics.clipped,
+    smallInputs: metrics.smallInputs.length,
+    smallTargets: metrics.smallTargets.length,
   };
 }
 
-for (const viewport of [{ width: 1280, height: 900 }, { width: 375, height: 812 }]) {
-  const withCart = true;
-  const { context, page } = await newPage(viewport, withCart);
+for (const viewport of VIEWPORTS) {
+  const { context, page } = await newPage(viewport, true);
   const rows = [];
   for (const [label, path] of routes) {
     if (label === "admin-login") {
@@ -229,8 +310,140 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 375, height: 812 
   await context.close();
 }
 
+// ---------------------------------------------------------------- account rules
+// Registration is checked once: confirm-password, the strength meter, and a US
+// number that must survive round-tripping through E.164.
+{
+  const { context, page } = await newPage({ width: 390, height: 844 }, false);
+  const stamp = Date.now();
+  const mismatchEmail = "qa.mismatch." + stamp + "@monodesk.demo";
+  await page.goto(BASE + "/register", { waitUntil: "networkidle" });
+  await page.fill('input[name="name"]', "QA Mismatch");
+  await page.fill('input[name="email"]', mismatchEmail);
+  await page.fill('input[name="password"]', "DeskIntl2026!");
+  await page.fill('input[name="confirmPassword"]', "DeskIntl2027!");
+  await page.getByRole("button", { name: /create account/i }).first().click();
+  await page.waitForTimeout(500);
+  const mismatchText = await page.locator("body").innerText();
+  report.checks.password.mismatchShown = /Passwords do not match\./.test(mismatchText);
+  report.checks.password.meterLabels = await page.evaluate(() =>
+    Array.from(document.querySelectorAll("[aria-live='polite']")).map((element) => element.textContent.trim()).filter(Boolean),
+  );
+
+  // Weak password: every rule list must be visible and the meter must not claim strength.
+  await page.fill('input[name="password"]', "desk");
+  await page.fill('input[name="confirmPassword"]', "desk");
+  await page.waitForTimeout(300);
+  report.checks.password.weakLabels = await page.evaluate(() =>
+    Array.from(document.querySelectorAll("[aria-live='polite']")).map((element) => element.textContent.trim()).filter(Boolean),
+  );
+
+  // Fix the password, pick the United States, and register with a US number.
+  await page.fill('input[name="password"]', "DeskIntl2026!");
+  await page.fill('input[name="confirmPassword"]', "DeskIntl2026!");
+  await page.selectOption('select[aria-label="Country calling code"]', "US");
+  const usPlaceholder = await page.getAttribute('input[name="contactNumber"]', "placeholder");
+  await page.fill('input[name="contactNumber"]', "4155550132");
+  await page.waitForTimeout(300);
+  report.checks.password.strongLabels = await page.evaluate(() =>
+    Array.from(document.querySelectorAll("[aria-live='polite']")).map((element) => element.textContent.trim()).filter(Boolean),
+  );
+  await page.getByRole("button", { name: /create account/i }).first().click();
+  await page.waitForURL(/\/account$/, { timeout: 20000 }).catch(() => undefined);
+  const usAccount = await page.evaluate(async () => (await fetch("/api/auth/me")).json()).catch(() => null);
+  report.checks.registration.us = {
+    url: page.url(),
+    placeholder: usPlaceholder,
+    contactNumber: usAccount?.user?.contactNumber ?? null,
+    country: usAccount?.user?.deliveryCountry ?? null,
+    email: mismatchEmail,
+  };
+  await context.close();
+}
+
+// Great Britain: the fused dial-code control must accept a leading zero form.
+{
+  const { context, page } = await newPage({ width: 390, height: 844 }, false);
+  const email = "qa.gb." + Date.now() + "@monodesk.demo";
+  await page.goto(BASE + "/register", { waitUntil: "networkidle" });
+  await page.fill('input[name="name"]', "QA Britain");
+  await page.fill('input[name="email"]', email);
+  await page.fill('input[name="password"]', "DeskIntl2026!");
+  await page.fill('input[name="confirmPassword"]', "DeskIntl2026!");
+  await page.selectOption('select[aria-label="Country calling code"]', "GB");
+  const gbPlaceholder = await page.getAttribute('input[name="contactNumber"]', "placeholder");
+  await page.fill('input[name="contactNumber"]', "07700 900123");
+  await page.getByRole("button", { name: /create account/i }).first().click();
+  await page.waitForURL(/\/account$/, { timeout: 20000 }).catch(() => undefined);
+  const account = await page.evaluate(async () => (await fetch("/api/auth/me")).json()).catch(() => null);
+  report.checks.registration.gb = {
+    url: page.url(),
+    placeholder: gbPlaceholder,
+    contactNumber: account?.user?.contactNumber ?? null,
+    country: account?.user?.deliveryCountry ?? null,
+  };
+  await context.close();
+}
+
+// International checkout: a US address may only pay by bank transfer.
+{
+  const { context, page } = await newPage({ width: 1280, height: 900 }, true);
+  await page.goto(BASE + "/checkout", { waitUntil: "networkidle" });
+  await page.selectOption('select[name="deliveryCountry"]', "US");
+  await page.waitForTimeout(300);
+  report.checks.usCheckout.payments = await page.evaluate(() =>
+    Array.from(document.querySelectorAll('input[name="paymentMethod"]')).map((element) => element.value),
+  );
+  await page.fill('input[name="customerName"]', "Dana Whitfield");
+  await page.fill('input[name="customerEmail"]', "dana.whitfield@example.com");
+  await page.selectOption('select[aria-label="Country calling code"]', "US");
+  await page.fill('input[name="contactNumber"]', "2125550198");
+  await page.fill('textarea[name="deliveryAddress"]', "441 West 21st Street, Apt 5B, New York, NY 10011");
+  await page.getByRole("button", { name: /place order/i }).first().click();
+  await page.waitForURL(/\/order\//, { timeout: 20000 }).catch(() => undefined);
+  await page.waitForLoadState("networkidle").catch(() => {});
+  report.checks.usCheckout.url = page.url();
+  report.checks.usCheckout.body = await page.locator("body").innerText().then((text) => text.slice(0, 600));
+  await audit(page, { width: 1280, height: 900 }, "/order-confirmation-international");
+  await context.close();
+}
+
 await browser.close();
+
+// ---------------------------------------------------------------- summary
+const flat = (collection) => Object.values(collection).flat();
+const rows = flat(report.viewports);
+const phoneRows = rows.filter((row) => row.route && Number(row.route.length) >= 0);
+report.summary = {
+  auditedPages: rows.length,
+  viewports: VIEWPORTS.map((viewport) => viewport.width),
+  screenshots: report.shots.length,
+  consoleErrors: report.consoleErrors.length,
+  pageErrors: report.pageErrors.length,
+  overflow: rows.filter((row) => row.overflowX > 0).map((row) => row.route),
+  mobilePagesWithSmallInputs: report.checks.smallInputs.length,
+  mobilePagesWithSmallTargets: report.checks.smallTargets.length,
+};
+
+if (report.checks.password.mismatchShown !== true) report.violations.push("confirm password never reported a mismatch");
+if (!report.checks.password.meterLabels.some((label) => /weak|fair|strong/i.test(label))) report.violations.push("strength meter never rendered a label");
+if (report.checks.registration.us.contactNumber !== "+14155550132") report.violations.push("US registration did not store an E.164 number");
+if (report.checks.registration.gb.contactNumber !== "+447700900123") report.violations.push("GB registration did not store an E.164 number");
+if (report.checks.usCheckout.payments.join(",") !== "Bank Transfer") report.violations.push("US checkout did not restrict payment to bank transfer");
+if (report.checks.smallInputs.length > 0) report.violations.push("fields under 16px on a phone would trigger iOS zoom");
+
 report.consoleErrors = report.consoleErrors.slice(0, 20);
 report.pageErrors = report.pageErrors.slice(0, 20);
 report.failedRequests = report.failedRequests.slice(0, 20);
-console.log(JSON.stringify(report, null, 2));
+
+console.log(JSON.stringify(report.summary, null, 2));
+console.log("password checks:", JSON.stringify(report.checks.password));
+console.log("registration:", JSON.stringify(report.checks.registration));
+console.log("us checkout:", JSON.stringify({ payments: report.checks.usCheckout.payments, url: report.checks.usCheckout.url }));
+console.log("small inputs:", report.checks.smallInputs.length, "pages; small targets:", report.checks.smallTargets.length, "pages");
+console.log("auth noise (expected 429/401 during login retries):", report.authNoise.length);
+console.log("violations:", report.violations.length ? report.violations : "none");
+
+const fs = await import("node:fs/promises");
+await fs.writeFile(".cache/run/ui-report.json", JSON.stringify(report, null, 2));
+process.exit(report.violations.length || report.pageErrors.length ? 1 : 0);

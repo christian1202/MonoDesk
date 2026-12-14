@@ -1,21 +1,32 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import type { AccountOrderSummary } from "../../../shared/dto";
-import { formatCentavos } from "../../../shared/money";
-import { Alert, Button, Field, PageLoader, SectionHeading, StatusBadge, inputClass, textareaClass } from "../../components/ui";
+import { COUNTRIES, byCode } from "../../../shared/countries";
+import { passwordMeetsRules } from "../../../shared/password";
+import { phoneError, splitE164, toE164 } from "../../../shared/phone";
+import { PasswordStrength } from "../../components/PasswordStrength";
+import { PhoneField } from "../../components/PhoneField";
+import { Alert, Button, Field, PageLoader, SectionHeading, StatusBadge, inputClass, selectClass, textareaClass } from "../../components/ui";
 import { api, ApiError, fieldErrors } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
-import { formatDate } from "../../lib/format";
+import { formatCentavos, formatDate } from "../../lib/format";
 
 export function AccountPage() {
   const { user, loading, setUser, signOut } = useAuth();
   const navigate = useNavigate();
+  const saved = splitE164(user?.contactNumber);
 
-  const [profile, setProfile] = useState({ name: "", contactNumber: "", deliveryAddress: "" });
+  const [profile, setProfile] = useState({
+    name: "",
+    deliveryCountry: "PH",
+    deliveryAddress: "",
+  });
+  const [national, setNational] = useState("");
+  const [phoneCountry, setPhoneCountry] = useState(saved.country.code);
   const [profileState, setProfileState] = useState<{ tone: "error" | "success"; message: string } | null>(null);
   const [savingProfile, setSavingProfile] = useState(false);
 
-  const [passwords, setPasswords] = useState({ currentPassword: "", newPassword: "" });
+  const [passwords, setPasswords] = useState({ currentPassword: "", newPassword: "", confirm: "" });
   const [passwordState, setPasswordState] = useState<{ tone: "error" | "success"; message: string } | null>(null);
   const [savingPassword, setSavingPassword] = useState(false);
 
@@ -24,11 +35,14 @@ export function AccountPage() {
 
   useEffect(() => {
     if (!user) return;
+    const parsed = splitE164(user.contactNumber);
     setProfile({
       name: user.name,
-      contactNumber: user.contactNumber ?? "",
+      deliveryCountry: user.deliveryCountry ?? "PH",
       deliveryAddress: user.deliveryAddress ?? "",
     });
+    setNational(parsed.national);
+    setPhoneCountry(parsed.country.code);
   }, [user]);
 
   useEffect(() => {
@@ -48,12 +62,19 @@ export function AccountPage() {
     event.preventDefault();
     setSavingProfile(true);
     setProfileState(null);
+    const problem = national.trim() ? phoneError(byCode(phoneCountry), national) : null;
+    if (problem) {
+      setProfileState({ tone: "error", message: problem });
+      setSavingProfile(false);
+      return;
+    }
     try {
       const body = await api<{ user: typeof user }>("/api/auth/profile", {
         method: "PATCH",
         body: {
           name: profile.name,
-          contactNumber: profile.contactNumber,
+          contactNumber: national.trim() ? toE164(byCode(phoneCountry).dial, national) : "",
+          deliveryCountry: profile.deliveryCountry,
           deliveryAddress: profile.deliveryAddress,
         },
       });
@@ -74,9 +95,22 @@ export function AccountPage() {
     event.preventDefault();
     setSavingPassword(true);
     setPasswordState(null);
+    if (!passwordMeetsRules(passwords.newPassword)) {
+      setPasswordState({ tone: "error", message: "Your new password does not meet every rule yet." });
+      setSavingPassword(false);
+      return;
+    }
+    if (passwords.newPassword !== passwords.confirm) {
+      setPasswordState({ tone: "error", message: "The new passwords do not match." });
+      setSavingPassword(false);
+      return;
+    }
     try {
-      await api("/api/auth/password", { method: "POST", body: passwords });
-      setPasswords({ currentPassword: "", newPassword: "" });
+      await api("/api/auth/password", {
+        method: "POST",
+        body: { currentPassword: passwords.currentPassword, newPassword: passwords.newPassword },
+      });
+      setPasswords({ currentPassword: "", newPassword: "", confirm: "" });
       setPasswordState({ tone: "success", message: "Password updated. Other devices were signed out." });
     } catch (error) {
       const fields = error instanceof ApiError ? fieldErrors(error) : {};
@@ -103,13 +137,13 @@ export function AccountPage() {
     .toUpperCase();
 
   return (
-    <div className="mx-auto max-w-[1100px] px-4 py-12 sm:px-6 lg:py-16">
+    <div className="mx-auto max-w-[1100px] px-4 py-10 sm:px-6 sm:py-12 lg:py-16">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-4">
-          <span className="grid size-14 place-items-center rounded-full bg-ink font-display text-lg text-paper">{initials}</span>
+          <span className="grid size-14 place-items-center rounded-pill bg-ink text-base font-medium text-paper">{initials}</span>
           <div>
             <p className="text-[11px] uppercase tracking-[0.2em] text-muted">Your account</p>
-            <h1 className="font-display text-3xl">{user.name}</h1>
+            <h1 className="font-display text-2xl sm:text-3xl">{user.name}</h1>
             <p className="text-sm text-muted">
               {user.email} · member since {formatDate(user.createdAt)}
             </p>
@@ -120,8 +154,8 @@ export function AccountPage() {
         </Button>
       </div>
 
-      <div className="mt-10 grid gap-8 lg:grid-cols-[1.15fr_1fr]">
-        <section className="space-y-5 rounded-3xl border border-line bg-surface p-6 sm:p-8">
+      <div className="mt-10 grid gap-6 lg:grid-cols-[1.15fr_1fr] lg:gap-8">
+        <section className="space-y-5 rounded-panel border border-line bg-surface p-5 sm:p-8">
           <SectionHeading title="Delivery details" description="Saved here and pre-filled at checkout." />
           {profileState ? <Alert tone={profileState.tone}>{profileState.message}</Alert> : null}
           <form className="space-y-4" onSubmit={saveProfile}>
@@ -134,14 +168,29 @@ export function AccountPage() {
                 required
               />
             </Field>
-            <Field label="Mobile number" htmlFor="acc-contact">
-              <input
+            <Field label="Phone number" htmlFor="acc-contact">
+              <PhoneField
+                countryCode={phoneCountry}
+                onCountryCodeChange={setPhoneCountry}
+                national={national}
+                onNationalChange={setNational}
                 id="acc-contact"
-                className={inputClass}
-                value={profile.contactNumber}
-                onChange={(event) => setProfile({ ...profile, contactNumber: event.target.value })}
-                placeholder="+63 917 000 0000"
               />
+            </Field>
+            <Field label="Country" htmlFor="acc-country">
+              <select
+                id="acc-country"
+                autoComplete="country"
+                className={selectClass}
+                value={profile.deliveryCountry}
+                onChange={(event) => setProfile({ ...profile, deliveryCountry: event.target.value })}
+              >
+                {COUNTRIES.map((country) => (
+                  <option key={country.code} value={country.code}>
+                    {country.name}
+                  </option>
+                ))}
+              </select>
             </Field>
             <Field label="Delivery address" htmlFor="acc-address">
               <textarea
@@ -149,7 +198,7 @@ export function AccountPage() {
                 className={textareaClass}
                 value={profile.deliveryAddress}
                 onChange={(event) => setProfile({ ...profile, deliveryAddress: event.target.value })}
-                placeholder="Unit, street, barangay, city, postal code"
+                placeholder="Street address, city, state or province, postal code"
               />
             </Field>
             <Button type="submit" loading={savingProfile}>
@@ -158,7 +207,7 @@ export function AccountPage() {
           </form>
         </section>
 
-        <section className="space-y-5 rounded-3xl border border-line bg-surface p-6 sm:p-8">
+        <section className="space-y-5 rounded-panel border border-line bg-surface p-5 sm:p-8">
           <SectionHeading title="Password" description="Changing it signs out every other device." />
           {passwordState ? <Alert tone={passwordState.tone}>{passwordState.message}</Alert> : null}
           <form className="space-y-4" onSubmit={savePassword}>
@@ -173,14 +222,40 @@ export function AccountPage() {
                 required
               />
             </Field>
-            <Field label="New password" htmlFor="acc-new" hint="At least 8 characters, with a letter and a number." required>
+            <div className="space-y-2">
+              <Field label="New password" htmlFor="acc-new" required>
+                <input
+                  id="acc-new"
+                  type="password"
+                  autoComplete="new-password"
+                  spellCheck={false}
+                  aria-describedby="password-rules"
+                  className={inputClass}
+                  value={passwords.newPassword}
+                  onChange={(event) => setPasswords({ ...passwords, newPassword: event.target.value })}
+                  required
+                />
+              </Field>
+              <PasswordStrength value={passwords.newPassword} />
+            </div>
+            <Field
+              label="Confirm new password"
+              htmlFor="acc-confirm"
+              required
+              error={
+                passwords.confirm && passwords.confirm !== passwords.newPassword && passwords.confirm.length >= passwords.newPassword.length
+                  ? "Passwords do not match."
+                  : undefined
+              }
+            >
               <input
-                id="acc-new"
+                id="acc-confirm"
                 type="password"
                 autoComplete="new-password"
+                spellCheck={false}
                 className={inputClass}
-                value={passwords.newPassword}
-                onChange={(event) => setPasswords({ ...passwords, newPassword: event.target.value })}
+                value={passwords.confirm}
+                onChange={(event) => setPasswords({ ...passwords, confirm: event.target.value })}
                 required
               />
             </Field>
@@ -191,7 +266,7 @@ export function AccountPage() {
         </section>
       </div>
 
-      <section className="mt-8 space-y-5 rounded-3xl border border-line bg-surface p-6 sm:p-8">
+      <section className="mt-6 space-y-5 rounded-panel border border-line bg-surface p-5 sm:mt-8 sm:p-8">
         <SectionHeading
           title="Order history"
           description="Orders placed while signed in appear here with their current status."

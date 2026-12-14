@@ -190,6 +190,7 @@ async function writeOrder(db: Database, payload: WriteOrderInput): Promise<void>
     customerEmail: input.customerEmail,
     customerEmailNormalized: input.customerEmail.trim().toLowerCase(),
     contactNumber: input.contactNumber,
+    deliveryCountry: input.deliveryCountry,
     deliveryAddress: input.deliveryAddress,
     paymentMethod: input.paymentMethod,
     notes: input.notes && input.notes.length > 0 ? input.notes : null,
@@ -248,6 +249,13 @@ export async function createOrder(
           unitPriceCentavos: line.unitPriceCentavos,
         })),
       },
+    });
+  }
+
+  if (input.deliveryCountry !== "PH" && input.paymentMethod !== "Bank Transfer") {
+    throw new HttpError(422, "Cash on delivery and e-wallets are only available inside the Philippines.", {
+      code: "PAYMENT_METHOD_UNAVAILABLE",
+      details: { fields: [{ path: "paymentMethod", message: "Choose bank transfer for an international delivery." }] },
     });
   }
 
@@ -314,6 +322,7 @@ export async function getOrderDetail(db: Database, id: number): Promise<OrderDet
     customerName: row.customerName,
     customerEmail: row.customerEmail,
     contactNumber: row.contactNumber,
+    deliveryCountry: row.deliveryCountry,
     deliveryAddress: row.deliveryAddress,
     paymentMethod: row.paymentMethod as PaymentMethod,
     notes: row.notes,
@@ -349,6 +358,7 @@ export async function listAdminOrders(
       orderNumber: orders.orderNumber,
       customerName: orders.customerName,
       customerEmail: orders.customerEmail,
+      deliveryCountry: orders.deliveryCountry,
       status: orders.status,
       totalCentavos: orders.totalCentavos,
       createdAt: orders.createdAt,

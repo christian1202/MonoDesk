@@ -6,13 +6,13 @@ The deployed instance is <https://monodesk.flowcheck.workers.dev>; `test-log.txt
 
 | Artifact | What it proves | Reproduce with |
 | --- | --- | --- |
-| `api-test-log.txt` | 101 API acceptance checks pass against a live dev server | `npm run test:api` (with `npm run dev` running) |
+| `api-test-log.txt` | 107 API acceptance checks pass against a live dev server | `npm run test:api` (with `npm run dev` running) |
 | `test-log.txt` | The full verification transcript: typecheck, production build, API suite, UI sweep, wrangler deploy dry-run | the commands in that file |
-| `ui-report.json` | Machine-readable UI sweep: per-route overflow, clipped controls, console errors, purchase flow, tracking flow | `npm run test:ui` |
-| `screenshots/` | Every storefront, account and admin screen at 1280 px and 375 px (43 PNG files) | `npm run test:ui` |
-| `public/images/products/` | The catalogue art: 81 deterministic WebP renders (27 products x 3 views) | `python3 scripts/render-products.py` |
+| `ui-report.json` | Machine-readable UI sweep: per-route overflow, clipped controls, undersized taps, console errors, password/registration/international checkout checks | `npm run test:ui` |
+| `screenshots/` | Every storefront, account and admin screen at 390 px, 768 px and 1280 px | `npm run test:ui` |
+| `public/images/products/` | The catalogue art: 264 deterministic WebP renders (88 products x 3 views) | `python3 scripts/render-products.py` |
 | `video/monodesk-demo.mp4` | The end-to-end walkthrough (desktop + mobile) | `npm run evidence:video` then `npm run evidence:mp4` |
-| `live/` | Four captures of the deployed Worker at <https://monodesk.flowcheck.workers.dev> (home, catalogue, product gallery, 375 px home) | open the live URL, or re-run the capture script described in `test-log.txt` section 8 |
+| `live/` | Captures of the deployed Worker at <https://monodesk.flowcheck.workers.dev> | open the live URL, or re-run the capture script described in `test-log.txt` section 8 |
 
 ## api-test-log.txt
 
@@ -29,14 +29,15 @@ The full stdout of `scripts/test-api.ts`, which drives the real HTTP API with `f
 - CRUD guards (duplicate names, referenced deletes) and product-snapshot immutability;
 - product galleries: 1-6 images accepted, cover first, alt text preserved when a set is edited;
 - customer accounts: register, duplicate email `409`, weak password `400`, login, profile update, order history scoping, logout invalidation, "remember me" 30-day cookie, password reset (single use, old password stops working);
+- international customers: a US and a GB registration storing E.164 numbers and the delivery country, a too-short US number rejected, a US order refused `422 PAYMENT_METHOD_UNAVAILABLE` when it asks for cash on delivery, a US bank-transfer order accepted;
 - guest order tracking: matching details `200`, wrong email `404`, another customer `404`;
 - security: cross-origin POST `403`, brute-force `429` with retry-after, JSON 404, CSP and `X-Frame-Options` headers.
 
-The last run ends with `101 passed, 0 failed`.
+The last run ends with `107 passed, 0 failed`.
 
 ## ui-report.json and screenshots
 
-Full-page captures from `scripts/ui-check.mjs` (Chromium, real dev server). Every page is captured at both widths; two mid-flow states (pre-filled checkout, tracking result) are desktop-only:
+Full-page captures from `scripts/ui-check.mjs` (Chromium, real dev server). The sweep runs every route at **seven viewports** - 360x780, 390x844, 430x932, 768x1024, 834x1112, 1024x768 and 1280x900 - and saves PNGs at 390 px (phone), 768 px (tablet) and 1280 px (desktop). Two mid-flow states (pre-filled checkout, tracking result) are desktop-only:
 
 **Storefront** - `home`, `products`, `products-q-pen-sort-price-asc` (search + category + sort at once), `products-brass-task-lamp` (product detail, including the three-view gallery), `cart`, `cart-after-add`, `checkout`, `checkout-prefilled`, `order-confirmation`, `track-order`, `track-order-result`, `support-shipping-returns`, `studio-materials`.
 
@@ -44,18 +45,18 @@ Full-page captures from `scripts/ui-check.mjs` (Chromium, real dev server). Ever
 
 **Admin console** - `admin-login`, `admin-overview`, `admin-products`, `admin-categories`, `admin-orders`, `admin-customers`, plus individual order detail captures (`admin-orders-<id>`).
 
-Each file is prefixed with the viewport width: `1280-*.png` (desktop) and `375-*.png` (mobile). The audit behind these shots asserts, per page: zero console errors, zero uncaught page errors, no horizontal page overflow (`scrollWidth - clientWidth <= scrollbar`), no controls clipped outside the viewport, and exactly one `h1`. The only intentional exception is the admin mobile nav row, which scrolls horizontally on purpose.
+Each file is prefixed with the viewport width: `390-*.png` (phone), `768-*.png` (tablet) and `1280-*.png` (desktop). The audit behind these shots asserts, per page: zero console errors, zero uncaught page errors, no horizontal page overflow (`scrollWidth - clientWidth <= scrollbar`), no controls clipped outside the viewport, and exactly one `h1`. On widths below 768 px it additionally asserts that no text field computes below 16 px - the threshold at which iOS Safari zooms on focus - and reports any tap target under 44 px. The only intentional exception is the admin mobile nav row, which scrolls horizontally on purpose.
 
-Nothing is staged: the script adds two products to the cart, signs in as the demo customer, checks the pre-filled checkout, clicks *Place order*, waits for the real `/order/ORD-...` route, then tracks that order from `/track-order`.
+Nothing is staged: the script registers a customer (first with a mismatched confirmation, then for real), reads the strength meter, registers a US and a GB phone number, adds products to the cart, signs in as the demo customer, checks the pre-filled checkout, clicks *Place order*, waits for the real `/order/ORD-...` route, then places an international order to confirm only Bank Transfer is offered, and finally tracks the guest order from `/track-order`.
 
 ## video
 
 `monodesk-demo.mp4` is assembled from two Playwright screen recordings, in order:
 
-1. **Desktop, 1280 x 800** - chapter cards between segments: home page, catalogue filtering across 27 products, a product page with its three-view gallery, the server-side cart, signing in to an account, a pre-filled checkout, the confirmation, order history plus guest tracking, admin login, the KPI dashboard, a product price edit reflected on the storefront, the order lifecycle, the customer list, and the closing card. The price edit is reverted at the end so the seed data is left as it was.
-2. **Mobile, 375 x 812** - the phone menu, the two-column catalogue, a product page, sign-in and the account page, order tracking, and the stacked admin cards.
+1. **Desktop, 1280 x 800** - chapter cards between segments: home page, catalogue filtering across 88 products, a product page with its three-view gallery, the server-side cart, signing in to an account, a pre-filled checkout, the confirmation, order history plus guest tracking, admin login, the KPI dashboard, a product price edit reflected on the storefront, the order lifecycle, the customer list, and the closing card. The price edit is reverted at the end so the seed data is left as it was.
+2. **Mobile, 390 x 844** - the phone menu, the two-column catalogue, a product page, sign-in and the account page, order tracking, and the stacked admin cards.
 
-The assembled cut is **3 min 38 s at 1280x800, 4.6 MB** - inside the 3-5 minute brief. The raw `.webm` recordings are intermediate and git-ignored; `npm run evidence:mp4` rebuilds the MP4 from them, padding the mobile clip onto the desktop canvas and speeding up only if the total would exceed the brief.
+The assembled cut is **3 min 52 s at 1280x800, 5.6 MB** - inside the 3-5 minute brief. The raw `.webm` recordings are intermediate and git-ignored; `npm run evidence:mp4` rebuilds the MP4 from them, padding the mobile clip onto the desktop canvas and speeding up only if the total would exceed the brief.
 
 ## How the brief's checks map to evidence
 
@@ -70,8 +71,10 @@ The assembled cut is **3 min 38 s at 1280x800, 4.6 MB** - inside the 3-5 minute 
 | 7 | Valid status transitions save, invalid ones fail, cancel restocks once | `api-test-log.txt` (status machine, cancellation), `1280-admin-orders-<id>.png` |
 | 8 | Completed totals and unique-email counts match | `api-test-log.txt` (overview), `1280-admin-overview.png`, `1280-admin-customers.png` |
 | 9 | Order snapshots stay immutable; data persists across restarts | `api-test-log.txt` (immutability), `1280-admin-orders-<id>.png` |
-| 10 | All screens clean at 375 px and 1280 px, no console errors | `ui-report.json` (0 console errors, 0 page errors, no layout issues), all `375-*.png` and `1280-*.png` |
-| + | Accounts: register, sign in, remember me, forgot/reset, profile, order history | `api-test-log.txt` (customer accounts), `1280-login.png`, `1280-register.png`, `1280-forgot-password.png`, `1280-account.png` |
+| 10 | All screens clean at phone, tablet and desktop widths, no console errors | `ui-report.json` (0 console errors, 0 page errors, no layout issues, 0 fields under 16 px), all `390-*.png`, `768-*.png` and `1280-*.png` |
+| + | Accounts: register, sign in, remember me, forgot/reset, profile, order history | `api-test-log.txt` (customer accounts), `390-register.png`, `1280-login.png`, `1280-account.png` |
+| + | One password policy everywhere, with a confirm field and a strength meter | `ui-report.json` (password checks), `390-register.png`, `1280-register.png` |
+| + | International delivery and phone numbers | `api-test-log.txt` (international customers), `ui-report.json` (US/GB registration, US checkout), `1280-checkout.png` |
 | + | Every product has three matching views, browsable on the product page | `api-test-log.txt` (gallery), `1280-products-brass-task-lamp.png`, `video` chapter 2 |
 | + | Guest order tracking | `api-test-log.txt` (tracking), `1280-track-order.png`, `1280-track-order-result.png` |
 
@@ -79,8 +82,8 @@ The assembled cut is **3 min 38 s at 1280x800, 4.6 MB** - inside the 3-5 minute 
 
 The screenshots and video were captured against the local D1 database after scripted purchases, so the dashboard shows non-zero numbers instead of an empty console. Both are real reads of D1; the counts differ between runs only because each run places its own orders. To get back to a clean seed:
 
-`@bash
+```bash
 npm run db:reset
-`@
+```
 
-`db:reset` deletes only `.wrangler/state/v3/d1` (it refuses to run outside the project), re-applies all three migrations and re-seeds 4 categories, 27 products with galleries, and the demo customer.
+`db:reset` deletes only `.wrangler/state/v3/d1` (it refuses to run outside the project), re-applies all four migrations and re-seeds 4 categories, 88 products with galleries, and the demo customer.

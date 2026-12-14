@@ -2,7 +2,10 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { PAYMENT_METHODS, type PaymentMethod } from "../../../shared/order-rules";
 import type { OrderDetail } from "../../../shared/dto";
-import { Alert, Button, ErrorNotice, Field, inputClass, SectionHeading, textareaClass } from "../../components/ui";
+import { COUNTRIES, byCode } from "../../../shared/countries";
+import { phoneError, splitE164, toE164 } from "../../../shared/phone";
+import { PhoneField } from "../../components/PhoneField";
+import { Alert, Button, ErrorNotice, Field, inputClass, SectionHeading, selectClass, textareaClass } from "../../components/ui";
 import { api, ApiError, fieldErrors } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { useCart } from "../../lib/cart";
@@ -18,29 +21,35 @@ interface ChangeNotice {
 const PAYMENT_COPY: Record<PaymentMethod, string> = {
   "Cash on Delivery": "Pay the courier in cash when the parcel arrives.",
   "E-Wallet": "GCash or Maya. A payment link is sent after confirmation.",
-  "Bank Transfer": "BPI or BDO. Details are sent with the order confirmation.",
+  "Bank Transfer": "BPI, BDO or an international transfer. Details are sent with the confirmation.",
 };
+
+/** Cash and e-wallets are domestic rails, so an international delivery only offers transfer. */
+function paymentsFor(country: string): PaymentMethod[] {
+  return country === "PH" ? [...PAYMENT_METHODS] : PAYMENT_METHODS.filter((method) => method === "Bank Transfer");
+}
 
 export function CheckoutPage() {
   const navigate = useNavigate();
   const { items, subtotalCentavos, clear } = useCart();
-  // Signed-in customers arrive with their saved details already filled in. The session
-  // resolves after the first render, so the effect below tops up any empty field once it
-  // arrives, without ever overwriting something the customer has typed.
   const { user } = useAuth();
+  const saved = splitE164(user?.contactNumber);
+
   const [form, setForm] = useState({
     customerName: user?.name ?? "",
     customerEmail: user?.email ?? "",
-    contactNumber: user?.contactNumber ?? "",
+    deliveryCountry: user?.deliveryCountry ?? "PH",
     deliveryAddress: user?.deliveryAddress ?? "",
     paymentMethod: "Cash on Delivery" as PaymentMethod,
     notes: "",
   });
+  const [national, setNational] = useState(saved.national);
+  const [phoneCountry, setPhoneCountry] = useState(saved.country.code);
+  // The dial code follows the delivery country until the visitor deliberately changes it.
+  const dialTouched = useRef(Boolean(user?.contactNumber));
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [changes, setChanges] = useState<ChangeNotice[] | null>(null);
-  // Once an order is placed we clear the cart; that must not bounce the
-  // customer back to the empty-cart page, so the redirect is skipped after submit.
   const submittedRef = useRef(false);
 
   useEffect(() => {
@@ -49,10 +58,30 @@ export function CheckoutPage() {
       ...current,
       customerName: current.customerName || user.name,
       customerEmail: current.customerEmail || user.email,
-      contactNumber: current.contactNumber || (user.contactNumber ?? ""),
+      deliveryCountry: user.deliveryCountry ?? current.deliveryCountry,
       deliveryAddress: current.deliveryAddress || (user.deliveryAddress ?? ""),
     }));
+    if (user.contactNumber && !dialTouched.current) {
+      const parsed = splitE164(user.contactNumber);
+      setNational((current) => current || parsed.national);
+      setPhoneCountry(parsed.country.code);
+    }
   }, [user]);
+
+  const payments = paymentsFor(form.deliveryCountry);
+
+  function update<K extends keyof typeof form>(key: K, value: (typeof form)[K]) {
+    setForm((current) => ({ ...current, [key]: value }));
+  }
+
+  function changeCountry(code: string) {
+    update("deliveryCountry", code);
+    if (!dialTouched.current) setPhoneCountry(code);
+    const allowed = paymentsFor(code);
+    if (!allowed.includes(form.paymentMethod)) {
+      update("paymentMethod", allowed[0] ?? "Bank Transfer");
+    }
+  }
 
   if (items.length === 0 && !submittedRef.current) {
     return <Navigate to="/cart" replace />;
@@ -60,14 +89,15 @@ export function CheckoutPage() {
 
   const errors = fieldErrors(error);
   const itemCount = items.reduce((sum, line) => sum + line.quantity, 0);
-
-  function update<K extends keyof typeof form>(key: K, value: (typeof form)[K]) {
-    setForm((current) => ({ ...current, [key]: value }));
-  }
+  const phoneProblem = national.trim() ? phoneError(byCode(phoneCountry), national) : "Enter a phone number";
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting) {
+      return;
+    }
+    if (phoneProblem) {
+      setError(new ApiError(400, { error: { code: "VALIDATION_FAILED", message: phoneProblem, details: { fields: [{ path: "contactNumber", message: phoneProblem }] } } }));
       return;
     }
     setSubmitting(true);
@@ -79,7 +109,8 @@ export function CheckoutPage() {
         body: {
           customerName: form.customerName,
           customerEmail: form.customerEmail,
-          contactNumber: form.contactNumber,
+          contactNumber: toE164(byCode(phoneCountry).dial, national),
+          deliveryCountry: form.deliveryCountry,
           deliveryAddress: form.deliveryAddress,
           paymentMethod: form.paymentMethod,
           notes: form.notes.trim() ? form.notes : undefined,
@@ -104,15 +135,15 @@ export function CheckoutPage() {
   }
 
   return (
-    <div className="mx-auto max-w-[1200px] px-4 py-12 sm:px-6">
+    <div className="mx-auto max-w-[1200px] px-4 py-10 sm:px-6 sm:py-12">
       <SectionHeading
         as="h1"
         eyebrow="Checkout"
         title="Where should it go?"
-        description="One short form. We confirm stock and pricing again the moment you place the order."
+        description="We ship worldwide. We confirm stock and pricing again the moment you place the order."
       />
 
-      <form onSubmit={handleSubmit} className="mt-8 grid gap-10 lg:grid-cols-[1.4fr_0.9fr]" noValidate>
+      <form id="checkout-form" onSubmit={handleSubmit} className="mt-8 grid gap-10 pb-24 md:grid-cols-[1.4fr_0.9fr] md:gap-8 lg:pb-0" noValidate>
         <div className="space-y-8">
           {error ? (
             <div className="space-y-3">
@@ -163,27 +194,48 @@ export function CheckoutPage() {
                   aria-invalid={Boolean(errors.customerEmail)}
                 />
               </Field>
-              <Field label="Contact number" htmlFor="contactNumber" required error={errors.contactNumber}>
-                <input
-                  id="contactNumber"
-                  name="contactNumber"
-                  type="tel"
-                  autoComplete="tel"
-                  value={form.contactNumber}
-                  maxLength={40}
-                  onChange={(event) => update("contactNumber", event.target.value)}
-                  className={inputClass}
-                  aria-invalid={Boolean(errors.contactNumber)}
-                  placeholder="+63 917 555 0143"
-                />
-              </Field>
-              <div className="hidden sm:block" />
+              <div className="sm:col-span-2">
+                <Field label="Phone number" htmlFor="contactNumber" required error={errors.contactNumber ?? phoneProblem ?? undefined}>
+                  <PhoneField
+                    countryCode={phoneCountry}
+                    onCountryCodeChange={(code) => {
+                      dialTouched.current = true;
+                      setPhoneCountry(code);
+                    }}
+                    national={national}
+                    onNationalChange={setNational}
+                    error={errors.contactNumber ?? phoneProblem ?? undefined}
+                  />
+                </Field>
+              </div>
             </div>
           </fieldset>
 
           <fieldset className="space-y-4">
             <legend className="mb-4 text-[11px] font-medium uppercase tracking-[0.18em] text-muted">Delivery</legend>
-            <Field label="Full address" htmlFor="deliveryAddress" required error={errors.deliveryAddress}>
+            <Field label="Country" htmlFor="deliveryCountry" required error={errors.deliveryCountry}>
+              <select
+                id="deliveryCountry"
+                name="deliveryCountry"
+                autoComplete="country"
+                className={selectClass}
+                value={form.deliveryCountry}
+                onChange={(event) => changeCountry(event.target.value)}
+              >
+                {COUNTRIES.map((country) => (
+                  <option key={country.code} value={country.code}>
+                    {country.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field
+              label="Full address"
+              htmlFor="deliveryAddress"
+              required
+              error={errors.deliveryAddress}
+              hint="We print this on the parcel, so include the postal code."
+            >
               <textarea
                 id="deliveryAddress"
                 name="deliveryAddress"
@@ -193,7 +245,7 @@ export function CheckoutPage() {
                 onChange={(event) => update("deliveryAddress", event.target.value)}
                 className={textareaClass}
                 aria-invalid={Boolean(errors.deliveryAddress)}
-                placeholder="Unit, street, barangay, city, postal code"
+                placeholder="Street address, city, state or province, postal code"
               />
             </Field>
             <Field label="Notes for the courier" htmlFor="notes" error={errors.notes} hint="Optional, up to 500 characters.">
@@ -212,15 +264,15 @@ export function CheckoutPage() {
           <fieldset className="space-y-3">
             <legend className="mb-3 text-[11px] font-medium uppercase tracking-[0.18em] text-muted">Payment</legend>
             {errors.paymentMethod ? <p className="text-xs text-[#7c3a34]">{errors.paymentMethod}</p> : null}
-            <div className="grid gap-3 sm:grid-cols-3">
-              {PAYMENT_METHODS.map((method) => (
+            <div className={`grid gap-3 ${payments.length > 1 ? "sm:grid-cols-3" : ""}`}>
+              {payments.map((method) => (
                 <label
                   key={method}
                   className={
-                    "cursor-pointer rounded-sm border p-4 transition-colors " +
+                    "cursor-pointer rounded-control border p-4 transition-colors " +
                     (form.paymentMethod === method
-                      ? "border-ink bg-paper-deep"
-                      : "border-line bg-surface hover:border-line-strong")
+                      ? "border-ink bg-accent-soft"
+                      : "border-line-strong bg-surface hover:border-ink/40")
                   }
                 >
                   <span className="flex items-start gap-2">
@@ -230,7 +282,7 @@ export function CheckoutPage() {
                       value={method}
                       checked={form.paymentMethod === method}
                       onChange={() => update("paymentMethod", method)}
-                      className="mt-0.5 size-3.5 accent-[#17181a]"
+                      className="mt-0.5 size-4 accent-[#17181a]"
                     />
                     <span>
                       <span className="block text-sm font-medium">{method}</span>
@@ -240,11 +292,16 @@ export function CheckoutPage() {
                 </label>
               ))}
             </div>
+            {form.deliveryCountry !== "PH" ? (
+              <p className="text-xs leading-relaxed text-muted">
+                International orders are paid by bank transfer; we send the details with the order confirmation.
+              </p>
+            ) : null}
           </fieldset>
         </div>
 
-        <aside className="lg:sticky lg:top-28 lg:self-start">
-          <div className="space-y-4 rounded-sm border border-line bg-surface p-6">
+        <aside className="md:sticky md:top-[5.5rem] md:self-start">
+          <div className="space-y-4 rounded-panel border border-line bg-surface p-5 sm:p-6">
             <h2 className="text-xl">Order summary</h2>
             <ul className="divide-y divide-line text-sm">
               {items.map((line) => (
@@ -264,12 +321,16 @@ export function CheckoutPage() {
                 <dt className="text-muted">{pluralise(itemCount, "piece")}</dt>
                 <dd className="tabular-nums">{formatCentavos(subtotalCentavos)}</dd>
               </div>
+              <div className="flex items-center justify-between">
+                <dt className="text-muted">Ship to</dt>
+                <dd>{byCode(form.deliveryCountry).name}</dd>
+              </div>
               <div className="flex items-center justify-between text-base">
                 <dt>Total</dt>
                 <dd className="font-medium tabular-nums">{formatCentavos(subtotalCentavos)}</dd>
               </div>
             </dl>
-            <Button type="submit" size="lg" className="w-full" loading={submitting}>
+            <Button type="submit" size="lg" className="hidden w-full lg:inline-flex" loading={submitting}>
               Place order
             </Button>
             <p className="text-xs leading-relaxed text-muted">
@@ -284,6 +345,19 @@ export function CheckoutPage() {
           </div>
         </aside>
       </form>
+
+      {/* Phones get the action where the thumb already is, instead of scrolling to the summary. */}
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 lg:hidden">
+        <div className="mx-auto flex max-w-[1200px] items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-[11px] uppercase tracking-[0.16em] text-muted">Total</p>
+            <p className="text-base font-medium tabular-nums">{formatCentavos(subtotalCentavos)}</p>
+          </div>
+          <Button type="submit" form="checkout-form" size="lg" className="flex-1" loading={submitting}>
+            Place order
+          </Button>
+        </div>
+      </div>
     </div>
   );
 }

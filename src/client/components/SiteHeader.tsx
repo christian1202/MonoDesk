@@ -43,7 +43,7 @@ export function SiteHeader() {
     <header className="sticky top-0 z-40 border-b border-line bg-paper/95 backdrop-blur-none">
       <a
         href="#content"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-2 focus:z-50 focus:rounded-full focus:bg-ink focus:px-4 focus:py-2 focus:text-xs focus:text-paper"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-2 focus:z-50 focus:rounded-pill focus:bg-ink focus:px-4 focus:py-2 focus:text-xs focus:text-paper"
       >
         Skip to content
       </a>
@@ -78,11 +78,11 @@ export function SiteHeader() {
         <div className="flex items-center gap-1">
           {loading ? null : user ? (
             <details className="group relative hidden md:block">
-              <summary className="flex h-10 cursor-pointer list-none items-center gap-2 rounded-full pl-1 pr-3 text-[11px] font-medium uppercase tracking-[0.14em] text-ink transition-colors hover:bg-paper-deep [&::-webkit-details-marker]:hidden">
-                <span className="grid size-8 place-items-center rounded-full bg-ink text-[11px] text-paper">{initials}</span>
+              <summary className="flex h-11 cursor-pointer list-none items-center sm:h-10 gap-2 rounded-control pl-1 pr-3 text-[11px] font-medium uppercase tracking-[0.14em] text-ink transition-colors hover:bg-paper-deep [&::-webkit-details-marker]:hidden">
+                <span className="grid size-8 place-items-center rounded-pill bg-ink text-[11px] text-paper">{initials}</span>
                 <span className="max-w-24 truncate normal-case tracking-normal">{user.name.split(" ")[0]}</span>
               </summary>
-              <div className="absolute right-0 top-12 w-56 overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_24px_60px_-32px_rgba(23,24,26,0.5)]">
+              <div className="absolute right-0 top-12 w-56 overflow-hidden rounded-surface border border-line bg-surface shadow-pop">
                 <div className="border-b border-line px-4 py-3">
                   <p className="truncate text-sm font-medium text-ink">{user.name}</p>
                   <p className="truncate text-xs text-muted">{user.email}</p>
@@ -105,7 +105,7 @@ export function SiteHeader() {
           ) : (
             <Link
               to="/login"
-              className="hidden h-10 items-center rounded-full px-4 text-[11px] font-medium uppercase tracking-[0.16em] text-ink transition-colors hover:bg-paper-deep md:inline-flex"
+              className="hidden h-10 items-center rounded-control px-4 text-[11px] font-medium uppercase tracking-[0.16em] text-ink transition-colors hover:bg-paper-deep md:inline-flex"
             >
               Sign in
             </Link>
@@ -113,17 +113,17 @@ export function SiteHeader() {
 
           <Link
             to="/cart"
-            className="relative inline-flex h-10 items-center gap-2 rounded-full px-3 text-[11px] font-medium uppercase tracking-[0.16em] text-ink transition-colors hover:bg-paper-deep"
+            className="relative inline-flex h-11 items-center gap-2 rounded-control px-3 sm:h-10 text-[11px] font-medium uppercase tracking-[0.16em] text-ink transition-colors hover:bg-paper-deep"
           >
             Cart
-            <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-ink px-1.5 py-0.5 text-[10px] text-paper tabular-nums">
+            <span className="inline-flex min-w-5 items-center justify-center rounded-pill bg-ink px-1.5 py-0.5 text-[10px] text-paper tabular-nums">
               {totalQuantity}
             </span>
           </Link>
 
           <button
             type="button"
-            className="inline-flex size-10 items-center justify-center rounded-full text-ink transition-colors hover:bg-paper-deep md:hidden"
+            className="inline-flex size-11 items-center justify-center rounded-control text-ink transition-colors hover:bg-paper-deep md:hidden"
             aria-expanded={menuOpen}
             aria-controls="mobile-menu"
             aria-label={menuOpen ? "Close menu" : "Open menu"}
@@ -159,7 +159,7 @@ export function SiteHeader() {
             </NavLink>
           ))}
 
-          <div className="mt-4 rounded-2xl bg-paper-deep px-4 py-3">
+          <div className="mt-4 rounded-surface bg-paper-deep px-4 py-3">
             {user ? (
               <div className="space-y-2">
                 <p className="text-sm font-medium text-ink">{user.name}</p>

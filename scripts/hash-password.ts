@@ -6,6 +6,8 @@
  */
 import { webcrypto } from "node:crypto";
 
+// Matches DEFAULT_ITERATIONS in src/server/lib/password.ts, so every generated hash
+// carries the same cost as the ones the Worker writes at registration time.
 const ITERATIONS = 100_000;
 const KEY_LENGTH_BITS = 256;
 

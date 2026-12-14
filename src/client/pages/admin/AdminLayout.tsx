@@ -73,7 +73,7 @@ export default function AdminLayout() {
             <Link to="/admin/overview" className="font-display text-xl">
               MonoDesk<span className="text-accent">.</span>
             </Link>
-            <span className="rounded-full border border-paper/25 px-2 py-0.5 text-[9px] uppercase tracking-[0.16em] text-paper/70">
+            <span className="rounded-pill border border-paper/25 px-2 py-0.5 text-[9px] uppercase tracking-[0.16em] text-paper/70">
               Console
             </span>
           </div>
@@ -85,7 +85,7 @@ export default function AdminLayout() {
                     to={item.to}
                     className={({ isActive }) =>
                       cx(
-                        "flex items-center justify-between rounded-sm px-3 py-2 text-sm transition-colors",
+                        "flex items-center justify-between rounded-control px-3 py-2 text-sm transition-colors",
                         isActive ? "bg-paper/10 text-paper" : "text-paper/65 hover:bg-paper/5 hover:text-paper",
                       )
                     }
@@ -104,7 +104,7 @@ export default function AdminLayout() {
                     to={item.to}
                     className={({ isActive }) =>
                       cx(
-                        "whitespace-nowrap rounded-sm px-3 py-1.5 text-xs transition-colors",
+                        "whitespace-nowrap rounded-control px-3 py-1.5 text-xs transition-colors",
                         isActive ? "bg-paper/10 text-paper" : "text-paper/65",
                       )
                     }
@@ -121,14 +121,14 @@ export default function AdminLayout() {
           <p className="text-paper/50">Signed in as</p>
           <p className="truncate text-paper/90">{state.email}</p>
           <div className="flex flex-wrap gap-3 pt-1">
-            <Link to="/" className="text-paper/70 underline underline-offset-4 hover:text-paper">
+            <Link to="/" className="inline-flex min-h-11 items-center text-paper/70 underline underline-offset-4 hover:text-paper sm:min-h-0">
               View store
             </Link>
             <button
               type="button"
               onClick={signOut}
               disabled={signingOut}
-              className="text-paper/70 underline underline-offset-4 hover:text-paper disabled:opacity-50"
+              className="inline-flex min-h-11 items-center text-paper/70 underline underline-offset-4 hover:text-paper disabled:opacity-50 sm:min-h-0"
             >
               {signingOut ? "Signing out" : "Sign out"}
             </button>

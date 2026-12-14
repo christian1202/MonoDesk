@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import type { AdminOrderSummary } from "../../../shared/dto";
 import { ORDER_STATUSES } from "../../../shared/order-rules";
+import { countryName } from "../../../shared/countries";
 import { AdminPageHeader, TableShell, Td, Th } from "../../components/admin";
 import { EmptyState, ErrorNotice, PageLoader, StatusBadge } from "../../components/ui";
 import { api } from "../../lib/api";
@@ -57,13 +58,13 @@ export default function AdminOrdersPage() {
           onChange={(event) => setSearch(event.target.value)}
           placeholder="Order number, name or email"
           aria-label="Search orders"
-          className="h-10 w-full max-w-xs rounded-sm border border-line-strong bg-surface px-3 text-sm outline-none focus:border-accent"
+          className="h-11 w-full max-w-xs rounded-control border border-line-strong bg-surface px-3 text-base outline-none focus:border-accent sm:h-10 sm:text-sm"
         />
         <select
           value={status}
           onChange={(event) => setStatus(event.target.value)}
           aria-label="Filter by status"
-          className="h-10 rounded-sm border border-line-strong bg-surface px-2 text-sm"
+          className="h-11 rounded-control border border-line-strong bg-surface px-2 text-base sm:h-10 sm:text-sm"
         >
           <option value="">All statuses</option>
           {ORDER_STATUSES.map((value) => (
@@ -110,7 +111,9 @@ export default function AdminOrdersPage() {
                     </Td>
                     <Td>
                       <span className="block text-ink">{order.customerName}</span>
-                      <span className="block text-xs text-muted">{order.customerEmail}</span>
+                      <span className="block text-xs text-muted">
+                        {order.customerEmail} · {countryName(order.deliveryCountry)}
+                      </span>
                     </Td>
                     <Td align="right">{order.itemCount}</Td>
                     <Td align="right">{formatCentavos(order.totalCentavos)}</Td>
@@ -129,14 +132,16 @@ export default function AdminOrdersPage() {
               <li key={order.id}>
                 <Link
                   to={"/admin/orders/" + order.id}
-                  className="block space-y-2 rounded-sm border border-line bg-surface p-4 hover:border-line-strong"
+                  className="block space-y-2 rounded-surface border border-line bg-surface p-4 hover:border-line-strong"
                 >
                   <div className="flex items-center justify-between gap-3">
                     <span className="font-medium tabular-nums">{order.orderNumber}</span>
                     <StatusBadge status={order.status} />
                   </div>
                   <p className="text-sm text-ink-soft">{order.customerName}</p>
-                  <p className="truncate text-xs text-muted">{order.customerEmail}</p>
+                  <p className="truncate text-xs text-muted">
+                    {order.customerEmail} · {countryName(order.deliveryCountry)}
+                  </p>
                   <div className="flex items-center justify-between border-t border-line pt-2 text-xs text-muted">
                     <span>
                       {pluralise(order.itemCount, "item")} · {formatDateTime(order.createdAt)}

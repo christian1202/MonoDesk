@@ -3,6 +3,8 @@ import type { AdminCustomer } from "../../../shared/dto";
 import { AdminPageHeader, TableShell, Td, Th } from "../../components/admin";
 import { EmptyState, ErrorNotice, PageLoader } from "../../components/ui";
 import { api } from "../../lib/api";
+import { countryName } from "../../../shared/countries";
+import { formatPhoneDisplay } from "../../../shared/phone";
 import { formatCentavos, formatDate } from "../../lib/format";
 
 export default function AdminCustomersPage() {
@@ -66,7 +68,8 @@ export default function AdminCustomersPage() {
                       <span className="block text-xs text-muted">{customer.email}</span>
                     </Td>
                     <Td>
-                      <span className="block text-xs">{customer.contactNumber}</span>
+                      <span className="block text-xs">{formatPhoneDisplay(customer.contactNumber)}</span>
+                      <span className="block text-xs text-muted">{countryName(customer.deliveryCountry)}</span>
                       <span className="block max-w-[240px] truncate text-xs text-muted">{customer.deliveryAddress}</span>
                     </Td>
                     <Td align="right">{customer.orderCount}</Td>
@@ -81,7 +84,7 @@ export default function AdminCustomersPage() {
 
           <ul className="space-y-3 md:hidden">
             {customers.map((customer) => (
-              <li key={customer.email} className="space-y-2 rounded-sm border border-line bg-surface p-4">
+              <li key={customer.email} className="space-y-2 rounded-surface border border-line bg-surface p-4">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="truncate font-medium">{customer.name}</p>
@@ -89,7 +92,9 @@ export default function AdminCustomersPage() {
                   </div>
                   <span className="whitespace-nowrap text-xs text-muted tabular-nums">{customer.orderCount} orders</span>
                 </div>
-                <p className="text-xs text-muted">{customer.contactNumber}</p>
+                <p className="text-xs text-muted">
+                  {formatPhoneDisplay(customer.contactNumber)} · {countryName(customer.deliveryCountry)}
+                </p>
                 <div className="flex items-center justify-between border-t border-line pt-2 text-xs">
                   <span className="text-muted">
                     {customer.completedOrders} completed · {formatDate(customer.lastOrderAt)}

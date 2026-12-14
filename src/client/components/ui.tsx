@@ -6,26 +6,45 @@ export function cx(...values: (string | false | null | undefined)[]): string {
   return values.filter(Boolean).join(" ");
 }
 
-export const inputClass =
-  "h-11 w-full rounded-xl border border-line-strong bg-surface px-3.5 text-sm text-ink outline-none transition-[border-color,box-shadow] placeholder:text-muted/70 focus:border-accent focus:ring-4 focus:ring-accent/10";
+/**
+ * One border, one radius, one focus ring for every control on the site.
+ * text-base below 640px is deliberate: iOS Safari zooms any focused input under 16px,
+ * which made every phone keystroke jump the page.
+ */
+const CONTROL =
+  "w-full rounded-control border border-line-strong bg-surface text-base text-ink outline-none " +
+  "transition-[border-color,box-shadow,background-color] duration-150 placeholder:text-muted/70 " +
+  "hover:border-ink/30 focus:border-accent focus:ring-[3px] focus:ring-accent/20 " +
+  "disabled:cursor-not-allowed disabled:bg-paper-deep disabled:text-muted sm:text-sm";
 
-export const textareaClass =
-  "min-h-28 w-full rounded-xl border border-line-strong bg-surface px-3.5 py-3 text-sm leading-relaxed text-ink outline-none transition-[border-color,box-shadow] placeholder:text-muted/70 focus:border-accent focus:ring-4 focus:ring-accent/10";
+export const inputClass = `h-11 ${CONTROL} px-3.5`;
+
+export const textareaClass = `min-h-28 ${CONTROL} px-3.5 py-3 leading-relaxed`;
+
+export const selectClass =
+  `h-11 ${CONTROL} cursor-pointer appearance-none bg-no-repeat pl-3.5 pr-10 ` +
+  "bg-[url('data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%2212%22 height=%228%22 viewBox=%220 0 12 8%22><path d=%22M1 1.5 6 6.5l5-5%22 fill=%22none%22 stroke=%22%236d7076%22 stroke-width=%221.5%22 stroke-linecap=%22round%22/></svg>')] " +
+  "bg-[position:right_0.875rem_center]";
+
+/** Applied on top of a control when the server or the client rejects its value. */
+export const invalidClass = "border-[#b3443a] hover:border-[#b3443a] focus:border-[#b3443a] focus:ring-[#b3443a]/15";
 
 type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 type ButtonSize = "sm" | "md" | "lg";
 
 const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
-  primary: "bg-ink text-paper shadow-[0_10px_24px_-16px_rgba(23,24,26,0.9)] hover:bg-ink-soft",
+  primary: "bg-ink text-paper hover:bg-ink-soft",
   secondary: "border border-line-strong bg-surface text-ink hover:border-ink/40 hover:bg-paper-deep",
   ghost: "text-ink hover:bg-paper-deep",
   danger: "border border-[#d8b6b0] bg-[#f8ecea] text-[#7c3a34] hover:bg-[#f3dedb]",
 };
 
 const BUTTON_SIZES: Record<ButtonSize, string> = {
-  sm: "h-8 px-3 text-xs",
-  md: "h-10 px-4 text-sm",
-  lg: "h-12 px-6 text-sm",
+  // 44px tall on phones so every button is a comfortable tap target, then the
+  // compact desktop height from 640px up where a pointer is doing the aiming.
+  sm: "h-11 min-h-11 px-3.5 text-xs sm:h-9 sm:min-h-9",
+  md: "h-11 min-h-11 px-4 text-sm sm:h-10 sm:min-h-10",
+  lg: "h-12 min-h-12 px-6 text-[15px]",
 };
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -46,7 +65,7 @@ export function Button({
   return (
     <button
       className={cx(
-        "inline-flex items-center justify-center gap-2 rounded-full font-medium tracking-wide transition-[background-color,border-color,color] duration-150 disabled:cursor-not-allowed disabled:opacity-50",
+        "inline-flex items-center justify-center gap-2 rounded-control font-medium tracking-wide transition-[background-color,border-color,color] duration-150 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent/25 disabled:cursor-not-allowed disabled:opacity-50",
         BUTTON_VARIANTS[variant],
         BUTTON_SIZES[size],
         className,
@@ -64,7 +83,7 @@ export function Spinner({ className }: { className?: string }) {
   return (
     <span
       aria-hidden="true"
-      className={cx("inline-block size-4 animate-spin rounded-full border-2 border-current border-t-transparent", className)}
+      className={cx("inline-block size-4 animate-spin rounded-pill border-2 border-current border-t-transparent", className)}
     />
   );
 }
@@ -91,7 +110,7 @@ export function StatusBadge({ status }: { status: OrderStatus }) {
   return (
     <span
       className={cx(
-        "inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-medium tracking-wide",
+        "inline-flex items-center rounded-pill border px-2.5 py-0.5 text-[11px] font-medium tracking-wide",
         STATUS_TONES[status],
       )}
     >
@@ -121,7 +140,7 @@ export function SectionHeading({ eyebrow, title, description, action, as = "h2" 
     <div className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-5">
       <div className="max-w-2xl space-y-2">
         {eyebrow ? <Eyebrow>{eyebrow}</Eyebrow> : null}
-        <Heading className="text-2xl sm:text-3xl">{title}</Heading>
+        <Heading className="text-xl leading-tight sm:text-3xl">{title}</Heading>
         {description ? <p className="text-sm leading-relaxed text-muted">{description}</p> : null}
       </div>
       {action}
@@ -141,7 +160,7 @@ interface FieldProps {
 export function Field({ label, htmlFor, error, hint, required, children }: FieldProps) {
   return (
     <div className="space-y-1.5">
-      <label htmlFor={htmlFor} className="flex items-center gap-1 text-[11px] font-medium uppercase tracking-[0.14em] text-muted">
+      <label htmlFor={htmlFor} className="flex items-center gap-1 text-[13px] font-medium text-ink-soft">
         {label}
         {required ? <span className="text-accent">*</span> : null}
       </label>
@@ -168,7 +187,7 @@ const ALERT_TONES: Record<AlertTone, string> = {
 
 export function Alert({ tone = "info", title, children }: { tone?: AlertTone; title?: string; children?: ReactNode }) {
   return (
-    <div className={cx("rounded-2xl border px-4 py-3 text-sm leading-relaxed", ALERT_TONES[tone])} role={tone === "error" ? "alert" : undefined}>
+    <div className={cx("rounded-surface border px-4 py-3 text-sm leading-relaxed", ALERT_TONES[tone])} role={tone === "error" ? "alert" : undefined}>
       {title ? <p className="mb-1 font-medium">{title}</p> : null}
       {children}
     </div>
@@ -203,8 +222,8 @@ interface EmptyStateProps {
 
 export function EmptyState({ title, description, action }: EmptyStateProps) {
   return (
-    <div className="flex flex-col items-center justify-center gap-3 rounded-3xl border border-dashed border-line-strong bg-surface px-6 py-16 text-center">
-      <p className="font-display text-xl text-ink">{title}</p>
+    <div className="flex flex-col items-center justify-center gap-3 rounded-panel border border-line bg-surface px-6 py-16 text-center">
+      <p className="text-base font-medium text-ink">{title}</p>
       {description ? <p className="max-w-sm text-sm leading-relaxed text-muted">{description}</p> : null}
       {action ? <div className="pt-1">{action}</div> : null}
     </div>
@@ -212,5 +231,5 @@ export function EmptyState({ title, description, action }: EmptyStateProps) {
 }
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={cx("animate-pulse rounded-xl bg-paper-deep", className)} />;
+  return <div className={cx("animate-pulse rounded-surface bg-paper-deep", className)} />;
 }

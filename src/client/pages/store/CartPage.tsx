@@ -66,7 +66,7 @@ export function CartPage() {
       <div className="mx-auto max-w-[1200px] px-4 py-16 sm:px-6">
         <EmptyState
           title="Your cart is empty"
-          description="Nothing on the desk yet. The collection is twenty-seven objects deep, so there is a starting point for any budget."
+          description="Nothing on the desk yet. The collection is eighty-eight objects deep, so there is a starting point for any budget."
           action={
             <Link to="/products">
               <Button>Browse the collection</Button>
@@ -116,7 +116,7 @@ export function CartPage() {
                       width={240}
                       height={180}
                       loading="lazy"
-                      className="h-24 w-32 rounded-sm border border-line bg-paper-deep object-cover"
+                      className="h-24 w-32 rounded-surface border border-line bg-paper-deep object-cover"
                     />
                   </Link>
 
@@ -146,7 +146,7 @@ export function CartPage() {
                       <button
                         type="button"
                         onClick={() => remove(line.productId)}
-                        className="text-xs uppercase tracking-[0.14em] text-muted underline underline-offset-4 hover:text-ink"
+                        className="inline-flex min-h-11 items-center text-xs uppercase tracking-[0.14em] text-muted underline underline-offset-4 hover:text-ink sm:min-h-0"
                       >
                         Remove
                       </button>
@@ -179,7 +179,7 @@ export function CartPage() {
         </div>
 
         <aside className="lg:sticky lg:top-28 lg:self-start">
-          <div className="space-y-4 rounded-sm border border-line bg-surface p-6">
+          <div className="space-y-4 rounded-panel border border-line bg-surface p-6">
             <h2 className="text-xl">Summary</h2>
             <dl className="space-y-2 text-sm">
               <div className="flex items-center justify-between">

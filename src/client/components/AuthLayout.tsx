@@ -15,22 +15,23 @@ interface AuthLayoutProps {
  */
 export function AuthLayout({ eyebrow, title, description, children, footer }: AuthLayoutProps) {
   return (
-    <div className="mx-auto grid max-w-[1200px] gap-8 px-4 py-12 sm:px-6 lg:grid-cols-[1fr_1.05fr] lg:items-center lg:py-20">
-      <aside className="order-2 rounded-3xl bg-ink p-8 text-paper lg:order-1 lg:p-12">
+    <div className="mx-auto grid max-w-[1200px] gap-8 px-4 py-10 sm:px-6 md:grid-cols-[1fr_1.05fr] md:items-start lg:items-center lg:py-20">
+      {/* On a phone this dark column pushed the form below the fold; it is decoration, so it waits for lg. */}
+      <aside className="order-2 hidden rounded-panel bg-ink p-8 text-paper lg:order-1 lg:block lg:p-12">
         <p className="text-[11px] uppercase tracking-[0.22em] text-paper/60">{eyebrow}</p>
-        <h1 className="mt-4 font-display text-3xl leading-tight sm:text-4xl">{title}</h1>
+        <h1 className="mt-4 font-display text-[2rem] leading-[1.1] sm:text-4xl">{title}</h1>
         {description ? <p className="mt-4 max-w-sm text-sm leading-relaxed text-paper/70">{description}</p> : null}
         <ul className="mt-10 space-y-4 text-sm text-paper/75">
           <li className="flex gap-3">
-            <span className="mt-1 size-1.5 shrink-0 rounded-full bg-accent" />
+            <span className="mt-1 size-1.5 shrink-0 rounded-pill bg-accent" />
             Keep your delivery details ready at checkout.
           </li>
           <li className="flex gap-3">
-            <span className="mt-1 size-1.5 shrink-0 rounded-full bg-accent" />
+            <span className="mt-1 size-1.5 shrink-0 rounded-pill bg-accent" />
             Follow every order from Pending through Completed.
           </li>
           <li className="flex gap-3">
-            <span className="mt-1 size-1.5 shrink-0 rounded-full bg-accent" />
+            <span className="mt-1 size-1.5 shrink-0 rounded-pill bg-accent" />
             One password, no marketing email unless you ask.
           </li>
         </ul>
@@ -42,7 +43,7 @@ export function AuthLayout({ eyebrow, title, description, children, footer }: Au
       </aside>
 
       <section className="order-1 lg:order-2">
-        <div className="rounded-3xl border border-line bg-surface p-6 shadow-[0_18px_50px_-30px_rgba(23,24,26,0.45)] sm:p-10">
+        <div className="rounded-panel border border-line bg-surface p-5 shadow-panel sm:p-8">
           {children}
         </div>
         {footer ? <div className="mt-5 text-center text-sm text-muted">{footer}</div> : null}

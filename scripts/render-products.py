@@ -618,6 +618,521 @@ def candle_holder(d, g):
     line(d, [(420, 590), (500, 560)], OAK_D, 1.4)
 
 
+# ---------------------------------------------------------------- parametric art
+# The 27 original objects above are drawn by hand. Everything after them is drawn from
+# a small set of primitives plus a per-product spec, so a catalogue of eighty-eight
+# stays maintainable and each picture still describes one real object.
+
+MAT = {
+    "oak": (OAK, OAK_D, OAK_L),
+    "walnut": (WALNUT, WALNUT_D, WALNUT_L),
+    "brass": (BRASS, BRASS_D, BRASS_L),
+    "alu": (ALU, ALU_D, ALU_L),
+    "charcoal": (CHARCOAL, CHARCOAL_D, CHARCOAL_L),
+    "cork": (CORK, CORK_D, CORK_L),
+    "chalk": (CHALK, (206, 199, 184), (242, 238, 228)),
+    "stone": (STONE, (146, 140, 128), (190, 184, 172)),
+    "kraft": (KRAFT, KRAFT_D, (221, 199, 163)),
+    "linen": ((212, 204, 188), (186, 178, 162), (232, 226, 212)),
+    "ink": ((40, 44, 54), (28, 31, 39), (58, 63, 76)),
+    "amber": (AMBER, (168, 112, 44), AMBER_L),
+    "cobalt": ((54, 74, 118), (38, 54, 90), (78, 100, 148)),
+    "wax": (WAX, (96, 38, 32), (150, 70, 58)),
+}
+
+
+def p_slab(d, g, s):
+    body, dark, light = MAT[s.get("mat", "oak")]
+    w = s.get("w", 300)
+    dep = s.get("dep", 150)
+    th = s.get("h", 18)
+    y = 690
+    poly(d, [(600 - w, y), (600 - w + 28, y - dep), (600 + w - 28, y - dep), (600 + w, y)], light, INK, 2.6)
+    poly(d, [(600 - w, y), (600 + w, y), (600 + w, y + th), (600 - w, y + th)], body, INK, 2.4)
+    tex = s.get("tex", "plain")
+    if tex == "weave":
+        for i in range(9):
+            x = 600 - w + 46 + i * (2 * w - 92) / 8
+            line(d, [(x, y - dep + 42), (x - 8, y - 26)], dark, 1.6)
+    elif tex == "stitch":
+        poly(d, [(600 - w + 34, y - 20), (600 - w + 62, y - dep + 34), (600 + w - 62, y - dep + 34), (600 + w - 34, y - 20)], None, dark, 2.2)
+    elif tex == "grid":
+        for i in range(4):
+            line(d, [(600 - w + 70 + i * 60, y - dep + 40), (600 - w + 40 + i * 60, y - 24)], dark, 1.4)
+        for i in range(3):
+            line(d, [(600 - w + 46, y - dep + 62 + i * 34), (600 + w - 46, y - dep + 58 + i * 34)], dark, 1.2)
+    elif tex == "speckle":
+        for i in range(30):
+            x = 600 - w + 34 + (i * 97) % (2 * w - 68)
+            yy = y - dep + 30 + (i * 53) % (dep - 56)
+            ell(d, x, yy, 4, 3, dark)
+    if s.get("roll"):
+        ell(d, 600 - w + 34, y - 8, 58, 24, dark, INK, 1.8)
+
+
+def p_tray(d, g, s):
+    body, dark, light = MAT[s.get("mat", "oak")]
+    w = s.get("w", 300)
+    dep = s.get("dep", 130)
+    h = s.get("h", 58)
+    cy = 556
+    iso_box(d, 600, cy, w, dep, h, light, body, dark, width=2.6)
+    inner = [(600, cy - dep + 26), (600 + w - 30, cy), (600, cy + dep - 26), (600 - w + 30, cy)]
+    poly(d, inner, dark, None)
+    inside = s.get("inside", "none")
+    if inside in ("envelopes", "papers"):
+        fill = KRAFT if inside == "envelopes" else (238, 233, 221)
+        edge = KRAFT_D if inside == "envelopes" else (196, 190, 176)
+        for i in range(2):
+            oy = cy - 34 + i * 26
+            poly(d, [(600 - 130, oy), (600 + 96, oy + 26), (600 + 122, oy + 96), (600 - 104, oy + 70)], fill, edge, 1.8)
+            line(d, [(600 - 130, oy), (600 + 4, oy + 92)], edge, 1.6)
+    elif inside == "pens":
+        for dx, tilt, up in ((-58, -0.3, 120), (0, 0.05, 140), (54, 0.28, 110)):
+            base = (600 + dx * 0.5, cy + 18)
+            top = (600 + dx * 2.2, cy + 18 - up)
+            capsule(d, base, top, 8, CHARCOAL_L, (60, 62, 68), 1.2)
+    elif inside == "clips":
+        for i in range(5):
+            x = 600 - 90 + i * 44
+            ell(d, x, cy + 6, 12, 8, MAT["brass"][0], MAT["brass"][1], 1.2)
+
+
+def p_divider_tray(d, g, s):
+    body, dark, light = MAT[s.get("mat", "walnut")]
+    w = s.get("w", 320)
+    dep = s.get("dep", 150)
+    h = s.get("h", 52)
+    cy = 556
+    iso_box(d, 600, cy, w, dep, h, light, body, dark, width=2.6)
+    inner = [(600, cy - dep + 24), (600 + w - 26, cy), (600, cy + dep - 24), (600 - w + 26, cy)]
+    poly(d, inner, dark, None)
+    for frac in (-0.02, 0.42):
+        x0 = 600 + (2 * w - 52) * frac
+        line(d, [(x0, cy - dep + 26), (x0, cy + dep - 26)], light, 3)
+    # three compartments with different things in them
+    for i in range(3):
+        cx = 600 - 160 + i * 160
+        if i == 0:
+            capsule(d, (cx - 24, cy + 46), (cx - 34, cy - 96), 11, CHARCOAL_L, (60, 62, 68), 1.4)
+            capsule(d, (cx + 22, cy + 50), (cx + 40, cy - 84), 11, WALNUT, WALNUT_D, 1.4)
+        elif i == 1:
+            poly(d, [(cx - 72, cy + 22), (cx + 62, cy + 2), (cx + 70, cy + 62), (cx - 64, cy + 82)], (240, 235, 223), (196, 190, 176), 1.8)
+            line(d, [(cx - 44, cy + 40), (cx + 44, cy + 24)], (198, 192, 178), 1.6)
+        else:
+            for k in range(3):
+                ell(d, cx - 34 + k * 32, cy + 30, 13, 8, MAT["brass"][0], MAT["brass"][1], 1.2)
+
+
+def p_box(d, g, s):
+    body, dark, light = MAT[s.get("mat", "walnut")]
+    w = s.get("w", 200)
+    dep = s.get("dep", 130)
+    h = s.get("h", 110)
+    cy = 560
+    iso_box(d, 600, cy, w, dep, h, light, body, dark, width=2.6)
+    if s.get("band"):
+        for dx in (-w * 0.5, w * 0.5):
+            line(d, [(600 + dx, cy + dep), (600 + dx, cy + dep + h)], dark, 4)
+    if s.get("slot"):
+        rr(d, 576, cy + dep + 12, 624, cy + dep + 54, 8, (32, 31, 29), None, 0)
+        line(d, [(600, cy + dep + 56), (600, cy + dep + h + 6)], (32, 31, 29), 7)
+    if s.get("lid"):
+        iso_box(d, 600, cy - 24, w + 12, dep + 10, 12, light, body, dark, width=2.4)
+    if s.get("hole"):
+        ell(d, 600, cy - 6, 34, 18, (36, 34, 31), INK, 1.8)
+        ell(d, 600, cy - 10, 18, 9, (58, 54, 50), None)
+    if s.get("stick"):
+        for i in range(3):
+            capsule(d, (474, cy - 30 + i * 24), (726, cy - 46 + i * 24), 13, WAX, (96, 38, 32), 1.4)
+
+
+def p_book(d, g, s):
+    body, dark, light = MAT[s.get("mat", "charcoal")]
+    k = s.get("k", 1.0)
+    w = 196 * k
+    dep = 128 * k
+    iso_box(d, 600 + 34 * k, 560, w, dep, 24, (240, 235, 223), (214, 208, 194), (228, 222, 208), edge=(196, 190, 176), width=2.0)
+    iso_box(d, 600, 514, w + 12, dep + 10, 16, light, body, dark, width=2.6)
+    if s.get("band"):
+        line(d, [(600 - w - 10, 514), (600 - w - 10, 514 + dep * 2 + 10)], dark, 6)
+    if s.get("ribbon"):
+        poly(d, [(600 - 60 * k, 514 + dep + 18), (600 - 42 * k, 514 + dep * 2 + 4), (600 - 26 * k, 610), (600 - 44 * k, 614)], (150, 78, 58), (118, 58, 44), 1.4)
+    if s.get("rules"):
+        line(d, [(600 + 20, 486), (600 + 120 * k, 524)], dark, 2.4)
+        line(d, [(600 + 20, 500), (600 + 82 * k, 524)], dark, 2.4)
+    if s.get("dots"):
+        for i in range(3):
+            for j in range(2):
+                ell(d, 560 + i * 44, 470 + j * 26, 3, 3, dark)
+
+
+def p_sheets(d, g, s):
+    tone = s.get("tone", (233, 228, 216))
+    dark = s.get("dark", (196, 189, 174))
+    w = s.get("w", 190)
+    dep = s.get("dep", 130)
+    n = s.get("n", 5)
+    th = s.get("th", 7)
+    for i in range(n):
+        inset = 0 if i % 2 == 0 else 4
+        iso_box(d, 600, 640 - i * (th + 3), w - inset, dep - inset, th, tone if i % 2 else (240, 236, 226), dark, tone, edge=dark, width=1.8)
+    if s.get("band"):
+        top = 640 - n * (th + 3)
+        line(d, [(600 - w + 22, top + 6), (600 - w + 22, 640 + 8)], MAT["brass"][0], 9)
+        line(d, [(600 - w + 22, top + 6), (600 - w + 22, 640 + 8)], MAT["brass"][1], 2)
+    if s.get("lines"):
+        for i in range(4):
+            line(d, [(600 - 110, 626 - i * 18), (600 + 110, 618 - i * 18)], dark, 1.6)
+    if s.get("note"):
+        poly(d, [(600 - 80, 596), (600 + 60, 588), (600 + 66, 640), (600 - 74, 648)], KRAFT, KRAFT_D, 1.8)
+        line(d, [(600 - 60, 614), (600 + 40, 608)], KRAFT_D, 1.6)
+
+
+def p_rod(d, g, s):
+    body, dark, light = MAT[s.get("mat", "brass")]
+    p0 = s.get("p0", (330, 596))
+    p1 = s.get("p1", (742, 404))
+    r = s.get("r", 13)
+    capsule(d, p0, p1, r, body, dark, 1.8)
+    cap = (p0[0] + (p1[0] - p0[0]) * 0.14, p0[1] + (p1[1] - p0[1]) * 0.14)
+    capsule(d, p0, cap, r, light, dark, 1.2)
+    dx, dy = p1[0] - p0[0], p1[1] - p0[1]
+    length = math.hypot(dx, dy) or 1.0
+    ux, uy = dx / length, dy / length
+    nx, ny = -uy, ux
+    if s.get("nib"):
+        tip = (p1[0] + 46 * ux, p1[1] + 46 * uy)
+        poly(d, [(p1[0] - nx * r * 0.7, p1[1] - ny * r * 0.7), (p1[0] + nx * r * 0.7, p1[1] + ny * r * 0.7), (tip[0], tip[1])], ALU, INK, 1.6)
+        line(d, [(p1[0] + 12 * ux, p1[1] + 12 * uy), tip], (110, 114, 120), 1.6)
+    if s.get("tip"):
+        tip = (p1[0] + 26 * ux, p1[1] + 26 * uy)
+        poly(d, [(p1[0] - nx * r * 0.6, p1[1] - ny * r * 0.6), (p1[0] + nx * r * 0.6, p1[1] + ny * r * 0.6), (tip[0], tip[1])], (226, 200, 160), (178, 150, 110), 1.4)
+        line(d, [tip, (tip[0] + 14 * ux, tip[1] + 14 * uy)], CHARCOAL, 4)
+    if s.get("blade"):
+        tip = (p1[0] + 62 * ux, p1[1] + 62 * uy)
+        poly(d, [(p1[0] - nx * r, p1[1] - ny * r), (p1[0] + nx * r, p1[1] + ny * r), (tip[0], tip[1])], light, INK, 1.6)
+    if s.get("bristle"):
+        tip = (p1[0] + 70 * ux, p1[1] + 70 * uy)
+        poly(d, [(p1[0] - nx * r, p1[1] - ny * r), (p1[0] + nx * r, p1[1] + ny * r), (tip[0] - nx * 16, tip[1] - ny * 16), (tip[0] + nx * 16, tip[1] + ny * 16)], CHARCOAL, None)
+        poly(d, [(p1[0] - nx * r, p1[1] - ny * r), (p1[0] + nx * r, p1[1] + ny * r), (tip[0] - nx * 16, tip[1] - ny * 16), (tip[0] + nx * 16, tip[1] + ny * 16)], None, CHARCOAL_D, 1.2)
+    if s.get("collar"):
+        c0 = (p0[0] + dx * 0.2, p0[1] + dy * 0.2)
+        c1 = (p0[0] + dx * 0.46, p0[1] + dy * 0.46)
+        capsule(d, c0, c1, r * 1.9, ALU, INK, 1.8)
+        capsule(d, c0, (c0[0] + dx * 0.05, c0[1] + dy * 0.05), r * 1.9, (214, 218, 224), INK, 1.4)
+        line(d, [(c1[0] - nx * r, c1[1] - ny * r), (c1[0] + nx * r, c1[1] + ny * r)], INK, 2.0)
+        line(d, [(p0[0] + dx * 0.5, p0[1] + dy * 0.5), (p0[0] + dx * 0.86, p0[1] + dy * 0.86)], CHARCOAL_D, r * 0.9)
+    if s.get("scale"):
+        for i in range(11):
+            t = 0.12 + i * 0.072
+            x = p0[0] + dx * t
+            y = p0[1] + dy * t
+            half = r * 0.5 if i % 5 else r * 0.98
+            line(d, [(x - nx * half, y - ny * half), (x + nx * half, y + ny * half)], (64, 52, 38), 2.0)
+    if s.get("clip"):
+        a = (p1[0] - 150 * ux, p1[1] - 150 * uy)
+        b = (p1[0] - 40 * ux, p1[1] - 40 * uy)
+        line(d, [(a[0] + nx * r, a[1] + ny * r), (b[0] + nx * r, b[1] + ny * r)], light, 5)
+    if s.get("eraser"):
+        capsule(d, (p0[0] - 34 * ux, p0[1] - 34 * uy), p0, r * 0.96, (216, 200, 192), (176, 158, 150), 1.4)
+
+
+def p_rods(d, g, s):
+    n = s.get("n", 3)
+    p0 = s.get("p0", (340, 610))
+    p1 = s.get("p1", (760, 404))
+    dx, dy = p1[0] - p0[0], p1[1] - p0[1]
+    length = math.hypot(dx, dy) or 1.0
+    nx, ny = -dy / length, dx / length
+    for i in range(n):
+        off = (i - (n - 1) / 2) * 40
+        sub = dict(s)
+        sub["p0"] = (p0[0] + nx * off, p0[1] + ny * off)
+        sub["p1"] = (p1[0] + nx * off, p1[1] + ny * off)
+        sub["r"] = s.get("r", 11)
+        p_rod(d, g, sub)
+
+
+def p_vessel(d, g, s):
+    body, dark, light = MAT[s.get("mat", "brass")]
+    rx = s.get("rx", 120)
+    h = s.get("h", 170)
+    cy = s.get("cy", 700)
+    ry = s.get("ry", rx * 0.28)
+    cylinder(d, 600, cy, rx, ry, h, body, light, INK, 2.6)
+    ell(d, 600, cy - h, rx * 0.84, ry * 0.84, dark, None)
+    inside = s.get("inside", "pens")
+    if inside == "pens":
+        for dx, tilt, up in ((-52, -0.3, 150), (0, 0.06, 176), (48, 0.26, 132)):
+            base = (600 + dx * 0.5, cy - h + 10)
+            top = (600 + dx * 2.0, cy - h - up)
+            capsule(d, base, top, 8, CHARCOAL_L, (60, 62, 68), 1.2)
+    elif inside == "pencils":
+        for dx, tilt, up in ((-48, -0.24, 132), (4, 0.04, 158), (46, 0.22, 118)):
+            base = (600 + dx * 0.5, cy - h + 10)
+            top = (600 + dx * 1.7, cy - h - up)
+            capsule(d, base, top, 7, (226, 200, 160), (178, 150, 110), 1.2)
+            line(d, [top, (top[0] + 12, top[1] - 10)], CHARCOAL, 4)
+    elif inside == "brush":
+        capsule(d, (582, cy - h + 12), (556, cy - h - 150), 6, WALNUT, (120, 84, 58), 1.2)
+        poly(d, [(548, cy - h - 158), (566, cy - h - 156), (552, cy - h - 214)], CHARCOAL, None)
+    if s.get("handle"):
+        d.arc([(600 + rx - 20) * S, (cy - h - 10) * S, (600 + rx + 74) * S, (cy - h + 90) * S], start=280, end=90, fill=body, width=lw(12))
+
+
+def p_weight(d, g, s):
+    body, dark, light = MAT[s.get("mat", "brass")]
+    shape = s.get("shape", "round")
+    if shape == "round":
+        cylinder(d, 600, 700, 150, 32, 44, body, light, INK, 2.6)
+        ell(d, 600, 656, 150, 40, light, INK, 2.4)
+        d.arc([(560) * S, (612) * S, (640) * S, (678) * S], 200, 340, fill=dark, width=lw(3))
+    else:
+        iso_box(d, 600, 600, 150, 100, 66, light, body, dark, width=2.6)
+        poly(d, [(600 - 96, 604), (600 + 96, 604), (600 + 96, 664), (600 - 96, 664)], None, dark, 2.0)
+        line(d, [(600 - 60, 624), (600 + 60, 624)], dark, 1.6)
+
+
+def p_stand(d, g, s):
+    body, dark, light = MAT[s.get("mat", "alu")]
+    kind = s.get("kind", "laptop")
+    poly(d, [(340, 664), (356, 566), (700, 470), (764, 664)], body, INK, 2.6)
+    poly(d, [(700, 470), (764, 664), (806, 664), (742, 470)], light, INK, 2.2)
+    poly(d, [(356, 566), (700, 470), (742, 470), (398, 566)], light, INK, 2.4)
+    poly(d, [(356, 566), (398, 566), (404, 590), (360, 590)], body, INK, 2.0)
+    for x in (356, 796):
+        rr(d, x - 16, 664, x + 16, 678, 4, CHARCOAL_D)
+    if kind == "laptop":
+        poly(d, [(404, 522), (748, 426), (776, 432), (432, 528)], (214, 219, 224), INK, 2.6)
+        poly(d, [(404, 528), (748, 432), (776, 438), (432, 534)], (188, 193, 199), INK, 2.2)
+        poly(d, [(404, 528), (432, 534), (432, 554), (404, 548)], (170, 175, 181), INK, 1.8)
+        line(d, [(422, 526), (752, 434)], (150, 156, 162), 2.2)
+    else:
+        k = s.get("k", 1.0)
+        bl, br = (386, 566), (694, 470)
+        tl, tr = (430, 392 + (1 - k) * 150), (730, 300 + (1 - k) * 150)
+        poly(d, [bl, br, tr, tl], (249, 246, 238), INK, 2.6)
+        for i in range(4):
+            t = 0.26 + i * 0.16
+            x0, y0 = bl[0] + (tl[0] - bl[0]) * t, bl[1] + (tl[1] - bl[1]) * t
+            x1, y1 = br[0] + (tr[0] - br[0]) * t, br[1] + (tr[1] - br[1]) * t
+            ux, uy = (x1 - x0) / 300.0, (y1 - y0) / 300.0
+            line(d, [(x0 + ux * 16, y0 + uy * 16), (x1 - ux * 18, y1 - uy * 18)], (206, 200, 187), 2.0)
+        line(d, [(bl[0] + 20, bl[1] - 18), (bl[0] + 104, bl[1] - 48)], MAT["brass"][0], 3.2)
+        poly(d, [bl, br, (br[0] + 4, br[1] + 10), (bl[0] + 4, bl[1] + 10)], (222, 216, 202), INK, 1.6)
+
+
+def p_riser(d, g, s):
+    body, dark, light = MAT[s.get("mat", "oak")]
+    for dx in (-186, 186):
+        iso_box(d, 600 + dx, 650, 30, 66, 10, light, body, dark, width=2.0)
+        iso_box(d, 600 + dx, 596, 26, 52, 54, body, dark, dark, width=2.0)
+    iso_box(d, 600, 552, 292, 118, 26, light, body, dark, width=2.6)
+    poly(d, [(600, 512), (700, 552), (600, 592), (500, 552)], (72, 50, 34), (54, 37, 26), 1.4)
+    for i in range(3):
+        line(d, [(430, 542 + i * 20), (520, 558 + i * 20)], dark, 1.4)
+
+
+def p_clip(d, g, s):
+    body, dark, light = MAT[s.get("mat", "charcoal")]
+    style = s.get("style", "bulldog")
+    n = s.get("n", 3)
+    xs = [600 + (i - (n - 1) / 2) * 170 for i in range(n)]
+    y = 560
+    if style == "bulldog":
+        for x in xs:
+            rr(d, x - 62, y, x + 62, y + 140, 8, body, dark, 2.6)
+            rr(d, x - 54, y + 16, x + 54, y + 40, 6, light, dark, 1.8)
+            d.arc([(x - 58) * S, (y - 96) * S, (x - 4) * S, (y + 24) * S], 190, 30, fill=dark, width=lw(9))
+            d.arc([(x + 4) * S, (y - 96) * S, (x + 58) * S, (y + 24) * S], 150, 350, fill=dark, width=lw(9))
+            ell(d, x, y + 64, 8, 8, light)
+    elif style == "binder":
+        for x in xs:
+            poly(d, [(x - 48, y + 104), (x, y + 6), (x + 48, y + 104)], body, dark, 2.4)
+            poly(d, [(x - 48, y + 134), (x, y + 36), (x + 48, y + 134)], light, dark, 2.4)
+            ell(d, x, y + 2, 14, 14, dark, body, 2.0)
+    else:
+        path = [(300, 600)] + [(x, y + 30) for x in xs] + [(900, 520)]
+        for a, b in zip(path, path[1:]):
+            capsule(d, a, b, 12, (226, 210, 180), (192, 176, 146), 1.4)
+        for x in xs:
+            d.arc([(x - 56) * S, (y - 26) * S, (x + 56) * S, (y + 86) * S], 205, 372, fill=dark, width=lw(24))
+            rr(d, x - 62, y + 74, x + 62, y + 104, 8, body, dark, 2.0)
+
+
+def p_dial(d, g, s):
+    body, dark, light = MAT[s.get("mat", "brass")]
+    poly(d, [(520, 774), (680, 774), (656, 796), (544, 796)], body, dark, 2.2)
+    rr(d, 596, 700, 604, 776, 2, dark, None, 0)
+    ell(d, 600, 590, 182, 182, light, INK, 3.0)
+    ell(d, 600, 590, 150, 150, (246, 242, 232), dark, 2.0)
+    for i in range(12):
+        ang = -math.pi / 2 + i * math.pi / 6
+        r0 = 132 if i % 3 else 122
+        x0 = 600 + math.cos(ang) * 132
+        y0 = 590 + math.sin(ang) * 132
+        x1 = 600 + math.cos(ang) * r0
+        y1 = 590 + math.sin(ang) * r0
+        line(d, [(x0, y0), (x1, y1)], (70, 72, 78), 3 if i % 3 == 0 else 1.6)
+    line(d, [(600, 590), (600, 512)], (40, 42, 48), 5)
+    line(d, [(600, 590), (664, 610)], (40, 42, 48), 4)
+    ell(d, 600, 590, 8, 8, CHARCOAL)
+
+
+def p_stamp(d, g, s):
+    body, dark, light = MAT[s.get("mat", "brass")]
+    capsule(d, (600, 334), (600, 606), 26, WALNUT, (120, 84, 58), 1.8)
+    ell(d, 600, 334, 46, 20, OAK_L, (150, 110, 70), 2.0)
+    cylinder(d, 600, 672, 62, 20, 36, body, light, INK, 2.4)
+    poly(d, [(470, 706), (556, 674), (700, 680), (764, 708), (700, 736), (540, 738)], WAX, (96, 38, 32), 2.2)
+    poly(d, [(556, 700), (600, 690), (644, 702), (600, 714)], (92, 36, 30), None)
+
+
+def p_bottle(d, g, s):
+    body, dark, light = MAT[s.get("mat", "amber")]
+    ink = s.get("ink", (38, 42, 52))
+    glass = (240, 236, 226)
+    glass_edge = (196, 190, 176)
+    rr(d, 470, 470, 730, 700, 26, glass, glass_edge, 2.6)
+    rr(d, 486, 540, 714, 686, 18, ink, None, 0)
+    poly(d, [(530, 470), (670, 470), (654, 402), (546, 402)], glass, glass_edge, 2.4)
+    rr(d, 554, 358, 646, 404, 6, glass, glass_edge, 2.2)
+    rr(d, 542, 334, 658, 366, 8, body, dark, 2.2)
+    rr(d, 504, 566, 696, 648, 6, (248, 244, 234), (186, 180, 166), 1.8)
+    line(d, [(530, 590), (670, 590)], (150, 144, 132), 2.0)
+    line(d, [(540, 614), (640, 614)], (150, 144, 132), 2.0)
+    line(d, [(500, 486), (500, 690)], (220, 214, 200), 2.4)
+
+
+def p_board(d, g, s):
+    frame, dark, light = MAT[s.get("mat", "cork")]
+    surface = s.get("surface", CORK)
+    rr(d, 336, 296, 864, 692, 12, light, INK, 3.0)
+    rr(d, 360, 320, 840, 668, 6, surface, None, 0)
+    if s.get("speckle"):
+        for i in range(34):
+            x = 380 + (i * 83) % 440
+            y = 340 + (i * 61) % 310
+            ell(d, x, y, 4, 3, dark)
+    for i, (x, y, w, h) in enumerate([(430, 380, 92, 96), (586, 352, 96, 84), (742, 402, 78, 92)]):
+        poly(d, [(x, y), (x + w, y + 6), (x + w - 6, y + h), (x - 4, y + h - 8)], (245, 240, 228) if i != 1 else KRAFT, (196, 190, 176), 1.8)
+        ell(d, x + w / 2, y + 8, 6, 6, MAT["brass"][0], MAT["brass"][1], 1.0)
+        for k in range(3):
+            line(d, [(x + 14, y + 30 + k * 18), (x + w - 18, y + 32 + k * 18)], (186, 180, 166), 1.6)
+
+
+def p_lamp(d, g, s):
+    base, base_d, base_l = MAT[s.get("base", "walnut")]
+    shade, shade_d, shade_l = MAT[s.get("shade", "brass")]
+    shape = s.get("shape", "cone")
+    if s.get("clamp"):
+        poly(d, [(300, 470), (410, 470), (410, 526), (300, 526)], CHARCOAL, CHARCOAL_D, 2.2)
+        poly(d, [(300, 526), (410, 526), (410, 556), (312, 556)], CHARCOAL_D, INK, 2.0)
+        ell(d, 410, 500, 15, 15, CHARCOAL_L, CHARCOAL_D, 1.6)
+        line(d, [(414, 494), (498, 470), (566, 486), (618, 452)], CHARCOAL, 9)
+        head_y = 452
+        rr(d, 586, 392, 792, 484, 18, shade_l, INK, 2.6)
+        rr(d, 596, 402, 782, 440, 12, shade, shade_d, 1.4)
+        rr(d, 606, 470, 772, 492, 8, (255, 246, 218), (210, 198, 172), 1.6)
+        poly(g, [(660, 470), (520, 690), (650, 700)], (255, 234, 190, 74))
+        return
+    cylinder(d, 600, 700, 150, 40, 16, base, base_l, INK, 2.4)
+    capsule(d, (600, 690), (600, 520), 13, shade if s.get("metal") else base, shade_d, 1.6)
+    ell(d, 600, 520, 26, 26, shade_l, shade_d, 2.0)
+    capsule(d, (600, 520), (740, 388), 12, shade, shade_d, 1.6)
+    ell(d, 740, 388, 22, 22, shade_l, shade_d, 2.0)
+    if shape == "cone":
+        poly(d, [(786, 314), (852, 348), (762, 492), (678, 434)], shade_l, INK, 2.4)
+        ell(d, 720, 464, 84, 35, (255, 244, 214), shade_d, 2.6)
+        ell(d, 720, 464, 30, 12, (255, 250, 226), None, 0)
+        d.arc([(636) * S, (429) * S, (804) * S, (499) * S], 196, 344, fill=shade_d, width=lw(6))
+        poly(g, [(720, 470), (470, 706), (636, 714)], (255, 232, 188, 92))
+    else:
+        rr(d, 664, 316, 852, 424, 24, shade_l, INK, 2.6)
+        rr(d, 676, 328, 840, 400, 16, shade, shade_d, 1.6)
+        rr(d, 660, 424, 856, 446, 10, (255, 246, 218), (210, 198, 172), 1.6)
+        poly(g, [(760, 446), (520, 706), (700, 712)], (255, 232, 188, 80))
+
+
+def p_bulb(d, g, s):
+    body, dark, light = MAT[s.get("mat", "amber")]
+    shape = s.get("shape", "round")
+    ell(g, 600, 470, 250, 280, (255, 226, 168, 70))
+    rr(d, 556, 686, 644, 758, 8, MAT["stone"][0], MAT["stone"][1], 2.0)
+    for i in range(3):
+        line(d, [(560, 700 + i * 18), (640, 700 + i * 18)], MAT["stone"][1], 2.0)
+    if shape == "round":
+        ell(d, 600, 520, 168, 188, body, dark, 2.6)
+        poly(d, [(552, 660), (588, 690), (612, 690), (648, 660)], body, dark, 2.2)
+        ell(d, 548, 466, 40, 56, (255, 250, 232), None)
+        for i in range(3):
+            line(d, [(556, 548 + i * 24), (644, 548 + i * 24)], (150, 106, 48), 2.4)
+    else:
+        rr(d, 548, 318, 652, 690, 54, body, dark, 2.6)
+        rr(d, 562, 340, 638, 672, 44, light, None, 0)
+        for i in range(4):
+            line(d, [(566, 372 + i * 26), (634, 372 + i * 26)], (150, 106, 48), 2.2)
+
+
+def p_lantern(d, g, s):
+    frame, dark, light = MAT[s.get("mat", "brass")]
+    poly(g, [(600, 430), (430, 700), (770, 700)], (255, 228, 178, 80))
+    ell(d, 600, 700, 150, 34, frame, INK, 2.6)
+    for dx in (-108, 108):
+        line(d, [(600 + dx, 694), (600 + dx, 402)], frame, 10)
+        line(d, [(600 + dx, 694), (600 + dx, 402)], dark, 2)
+    rr(d, 508, 420, 692, 690, 10, (255, 248, 230), (214, 204, 182), 2.0)
+    rr(d, 574, 596, 626, 676, 4, CHALK, (196, 190, 176), 1.6)
+    poly(d, [(600, 550), (586, 594), (614, 594)], (255, 198, 96), None)
+    poly(d, [(470, 402), (730, 402), (752, 368), (448, 368)], frame, INK, 2.4)
+    d.arc([(560) * S, (298) * S, (640) * S, (392) * S], 180, 360, fill=dark, width=lw(8))
+
+
+def p_candles(d, g, s):
+    holder, hd, hl = MAT[s.get("mat", "brass")]
+    n = s.get("n", 1)
+    if n > 1:
+        iso_box(d, 600, 638, 190, 112, 16, hl, holder, hd, width=2.4)
+        xs = [600 + (i - (n - 1) / 2) * 150 for i in range(n)]
+        base_y = 638
+    else:
+        ell(d, 600, 690, 150, 30, holder, INK, 2.4)
+        ell(d, 600, 676, 150, 30, hl, INK, 2.2)
+        xs = [600]
+        base_y = 676
+    for x in xs:
+        rr(d, x - 24, base_y - 156, x + 24, base_y, 6, CHALK, (196, 190, 176), 1.8)
+        ell(d, x, base_y - 156, 24, 8, (242, 238, 228), (196, 190, 176), 1.6)
+        line(d, [(x, base_y - 156), (x, base_y - 168)], CHARCOAL_D, 3)
+        poly(d, [(x, base_y - 210), (x - 13, base_y - 164), (x + 13, base_y - 164)], (255, 202, 112), (232, 160, 72), 1.2)
+        ell(g, x, base_y - 180, 56, 66, (255, 220, 160, 84))
+
+
+ART = {
+    "slab": p_slab,
+    "tray": p_tray,
+    "divider_tray": p_divider_tray,
+    "box": p_box,
+    "book": p_book,
+    "sheets": p_sheets,
+    "rod": p_rod,
+    "rods": p_rods,
+    "vessel": p_vessel,
+    "weight": p_weight,
+    "stand": p_stand,
+    "riser": p_riser,
+    "clip": p_clip,
+    "dial": p_dial,
+    "stamp": p_stamp,
+    "bottle": p_bottle,
+    "board": p_board,
+    "lamp": p_lamp,
+    "bulb": p_bulb,
+    "lantern": p_lantern,
+    "candles": p_candles,
+}
+
 DRAWERS = {
     "mono-aluminium-laptop-stand": laptop_stand,
     "walnut-monitor-riser": monitor_riser,
@@ -663,6 +1178,79 @@ FOCUS = {
 }
 
 
+
+# ---------------------------------------------------------------- spec table
+# slug -> (primitive, parameters). The seed and the catalogue copy are keyed by the
+# same slug, so a product, its three photographs and its description cannot drift.
+
+SPECS = {
+    # desk accessories
+    "oak-letter-tray": ("tray", {"mat": "oak", "inside": "envelopes"}),
+    "brass-valet-tray": ("tray", {"mat": "brass", "inside": "pens", "w": 270, "dep": 118}),
+    "walnut-pen-rest": ("tray", {"mat": "walnut", "inside": "pens", "w": 240, "dep": 96, "h": 40}),
+    "felt-mouse-pad-graphite": ("slab", {"mat": "charcoal", "w": 250, "dep": 170, "tex": "weave"}),
+    "cork-mouse-pad": ("slab", {"mat": "cork", "w": 250, "dep": 170, "tex": "speckle"}),
+    "leather-desk-blotter": ("slab", {"mat": "walnut", "w": 320, "dep": 180, "tex": "stitch", "roll": True}),
+    "alu-laptop-riser-broad": ("stand", {"mat": "alu", "kind": "laptop"}),
+    "oak-document-stand": ("stand", {"mat": "oak", "kind": "document"}),
+    "brass-pen-cup": ("vessel", {"mat": "brass", "rx": 104, "h": 150, "inside": "pens"}),
+    "chalk-ceramic-pencil-cup": ("vessel", {"mat": "chalk", "rx": 112, "h": 160, "inside": "pencils"}),
+    "walnut-cable-box": ("box", {"mat": "walnut", "w": 210, "h": 96, "slot": True}),
+    "felt-drawer-organiser": ("divider_tray", {"mat": "charcoal", "w": 320, "dep": 150}),
+    "brass-paperweight": ("weight", {"mat": "brass", "shape": "round"}),
+    "stone-paperweight": ("weight", {"mat": "stone", "shape": "square"}),
+    "brass-desk-clips": ("clip", {"mat": "brass", "style": "bulldog", "n": 3}),
+    "charcoal-binder-clips": ("clip", {"mat": "charcoal", "style": "binder", "n": 5}),
+    "oak-monitor-plinth": ("riser", {"mat": "oak"}),
+    "brass-desk-clock": ("dial", {"mat": "brass"}),
+    "alu-cable-organiser": ("clip", {"mat": "alu", "style": "cable", "n": 3}),
+    "walnut-desk-tidy": ("divider_tray", {"mat": "walnut", "w": 300, "dep": 140}),
+    # writing tools
+    "steel-fountain-pen": ("rod", {"mat": "alu", "nib": True}),
+    "walnut-ballpoint-pen": ("rod", {"mat": "walnut", "tip": True, "clip": True}),
+    "brass-ruler-30cm": ("rod", {"mat": "brass", "r": 20, "scale": True}),
+    "alu-ruler-20cm": ("rod", {"mat": "alu", "r": 17, "scale": True}),
+    "charcoal-mechanical-pencil": ("rod", {"mat": "charcoal", "tip": True, "r": 11}),
+    "graphite-pencil-set": ("rods", {"mat": "charcoal", "n": 3, "tip": True, "r": 10}),
+    "alu-pencil-extender": ("rod", {"mat": "alu", "r": 18, "tip": True, "collar": True}),
+    "gum-eraser-block": ("box", {"mat": "stone", "w": 120, "dep": 76, "h": 54}),
+    "indigo-ink-bottle": ("bottle", {"mat": "cobalt", "ink": (34, 40, 66)}),
+    "walnut-dip-pen": ("rod", {"mat": "walnut", "nib": True}),
+    "walnut-pencil-sharpener": ("box", {"mat": "walnut", "w": 130, "dep": 90, "h": 64, "hole": True}),
+    "walnut-letter-opener": ("rod", {"mat": "walnut", "blade": True}),
+    "calligraphy-brush": ("rod", {"mat": "walnut", "bristle": True, "r": 10}),
+    "brass-wax-stamp": ("stamp", {"mat": "brass"}),
+    "steel-nib-set": ("box", {"mat": "alu", "w": 140, "dep": 90, "h": 46, "slot": False}),
+    "ink-cartridge-tin": ("box", {"mat": "brass", "w": 150, "dep": 96, "h": 44}),
+    # paper goods
+    "a5-linen-notebook": ("book", {"mat": "linen", "k": 1.0, "band": True, "ribbon": True}),
+    "a4-dot-grid-notebook": ("book", {"mat": "ink", "k": 1.22, "band": True, "dots": True}),
+    "kraft-pocket-notebook": ("book", {"mat": "kraft", "k": 0.78, "ribbon": True}),
+    "a4-sketchbook": ("book", {"mat": "chalk", "k": 1.3, "band": True, "rules": True}),
+    "letter-writing-set": ("sheets", {"n": 5, "w": 200, "dep": 140, "band": True}),
+    "memo-cube-refill": ("sheets", {"n": 11, "w": 120, "dep": 120, "th": 9, "lines": True}),
+    "brass-card-stand": ("stand", {"mat": "brass", "kind": "document", "k": 0.55}),
+    "cork-pin-board": ("board", {"mat": "cork", "speckle": True}),
+    "charcoal-pin-board": ("board", {"mat": "charcoal", "surface": (78, 81, 88)}),
+    "kraft-storage-box": ("box", {"mat": "kraft", "w": 220, "dep": 140, "h": 120, "lid": True}),
+    "wax-seal-sticks": ("box", {"mat": "wax", "w": 160, "dep": 100, "h": 52, "stick": True}),
+    "brass-index-clips": ("clip", {"mat": "brass", "style": "binder", "n": 4}),
+    "kraft-document-folder": ("box", {"mat": "kraft", "w": 240, "dep": 150, "h": 40, "lid": True}),
+    "oak-paper-tray": ("tray", {"mat": "oak", "inside": "papers"}),
+    # lighting
+    "walnut-desk-lamp": ("lamp", {"base": "walnut", "shade": "brass", "shape": "cone"}),
+    "alu-task-lamp": ("lamp", {"base": "alu", "shade": "alu", "shape": "dome", "metal": True}),
+    "chalk-ceramic-lamp": ("lamp", {"base": "chalk", "shade": "chalk", "shape": "cone"}),
+    "brass-bedside-lamp": ("lamp", {"base": "brass", "shade": "brass", "shape": "dome"}),
+    "oak-lantern": ("lantern", {"mat": "oak"}),
+    "brass-lantern-tall": ("lantern", {"mat": "brass"}),
+    "amber-pendant-bulb": ("bulb", {"mat": "amber", "shape": "tube"}),
+    "globe-filament-bulb": ("bulb", {"mat": "chalk", "shape": "round"}),
+    "brass-candle-stand": ("candles", {"mat": "brass", "n": 1}),
+    "cork-tealight-set": ("candles", {"mat": "cork", "n": 3}),
+    "brass-clip-light": ("lamp", {"mat": "brass", "shade": "brass", "clamp": True}),
+}
+
 def normalize(layer, max_w=0.66, max_h=0.62, baseline=690):
     """Scale every object to the same visual weight and sit it on one baseline."""
     bbox = layer.split()[3].getbbox()
@@ -680,7 +1268,11 @@ def normalize(layer, max_w=0.66, max_h=0.62, baseline=690):
 def render_object(slug):
     layer = Image.new("RGBA", (W * S, H * S), (0, 0, 0, 0))
     glow = Image.new("RGBA", (W * S, H * S), (0, 0, 0, 0))
-    DRAWERS[slug](ImageDraw.Draw(layer), ImageDraw.Draw(glow))
+    if slug in SPECS:
+        name, params = SPECS[slug]
+        ART[name](ImageDraw.Draw(layer), ImageDraw.Draw(glow), params)
+    else:
+        DRAWERS[slug](ImageDraw.Draw(layer), ImageDraw.Draw(glow))
     glow = glow.filter(ImageFilter.GaussianBlur(16 * S))
     base = Image.new("RGBA", layer.size, (0, 0, 0, 0))
     base.alpha_composite(glow)
@@ -732,7 +1324,7 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     sheet = "--sheet" in sys.argv
     thumbs = []
-    for slug, drawer in DRAWERS.items():
+    for slug in list(DRAWERS) + list(SPECS):
         layer = render_object(slug)
         canvas = hero(layer)
         save(canvas, OUT / f"{slug}-1.webp")

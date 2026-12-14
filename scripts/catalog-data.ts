@@ -443,4 +443,919 @@ export const PRODUCTS: CatalogProduct[] = [
       "The holder lit on a table beside a glass of water",
     ]),
   },
+  {
+    slug: "oak-letter-tray",
+    name: "Oak Letter Tray",
+    category: "desk-accessories",
+    description:
+      "White oak tray with a raised lip, wide enough for A4 paper and deep enough that the post stops sliding off.",
+    priceCentavos: 195_000,
+    stock: 16,
+    isActive: true,
+    views: views("oak-letter-tray", [
+      "White oak letter tray holding a folded letter",
+      "Close view of the raised oak lip and the stopped corner",
+      "The tray on a desk beside a notebook and a cup of coffee",
+    ]),
+  },
+  {
+    slug: "brass-valet-tray",
+    name: "Brass Valet Tray",
+    category: "desk-accessories",
+    description:
+      "A shallow brass tray with folded corners for keys, a watch and whatever else empties out of a pocket at the end of the day.",
+    priceCentavos: 148_000,
+    stock: 18,
+    isActive: true,
+    views: views("brass-valet-tray", [
+      "Shallow brass valet tray with folded corners holding two pens",
+      "Close view of the folded brass edge and the brushed base",
+      "The tray on a desk beside a notebook and a cup of coffee",
+    ]),
+  },
+  {
+    slug: "walnut-pen-rest",
+    name: "Walnut Pen Rest",
+    category: "desk-accessories",
+    description:
+      "A low walnut trough finished with hard wax oil, keeping two working pens where your hand already is.",
+    priceCentavos: 86_000,
+    stock: 24,
+    isActive: true,
+    views: views("walnut-pen-rest", [
+      "Walnut pen rest with two pens laid across it",
+      "Close view of the milled trough and the waxed edge",
+      "The rest on a desk beside a closed notebook",
+    ]),
+  },
+  {
+    slug: "felt-mouse-pad-graphite",
+    name: "Felt Mouse Pad, Graphite",
+    category: "desk-accessories",
+    description:
+      "Pressed wool felt with a woven face and a cork-backed base, so the mouse tracks quietly and the pad stays flat.",
+    priceCentavos: 68_000,
+    stock: 30,
+    isActive: true,
+    views: views("felt-mouse-pad-graphite", [
+      "Graphite wool felt mouse pad seen from above",
+      "Close view of the woven felt face and the stitched edge",
+      "The pad under a mouse on a desk",
+    ]),
+  },
+  {
+    slug: "cork-mouse-pad",
+    name: "Cork Mouse Pad",
+    category: "desk-accessories",
+    description:
+      "Cork granulate pressed into a mat with a speckled face and a soft edge, warm under the wrist and quiet under the mouse.",
+    priceCentavos: 52_000,
+    stock: 36,
+    isActive: true,
+    views: views("cork-mouse-pad", [
+      "Cork mouse pad with a speckled face seen from above",
+      "Close view of the pressed cork edge and the speckle",
+      "The pad under a mouse on a desk beside a cup",
+    ]),
+  },
+  {
+    slug: "leather-desk-blotter",
+    name: "Leather Desk Blotter",
+    category: "desk-accessories",
+    description:
+      "A stitched leather writing surface that rolls away for travel and gives a fountain pen something honest to press against.",
+    priceCentavos: 285_000,
+    stock: 9,
+    isActive: true,
+    views: views("leather-desk-blotter", [
+      "Dark leather desk blotter with stitched edges",
+      "Close view of the stitching and the rolled corner",
+      "The blotter under a notebook on a desk",
+    ]),
+  },
+  {
+    slug: "alu-laptop-riser-broad",
+    name: "Broad Aluminium Laptop Riser",
+    category: "desk-accessories",
+    description:
+      "A wider welded aluminium riser that takes a fifteen inch machine without overhang, folded from one sheet and rubber-footed.",
+    priceCentavos: 315_000,
+    stock: 7,
+    isActive: true,
+    views: views("alu-laptop-riser-broad", [
+      "Broad anodised aluminium laptop riser in profile",
+      "Close view of the folded seam and the rubber feet",
+      "The riser holding a pale laptop on a desk",
+    ]),
+  },
+  {
+    slug: "oak-document-stand",
+    name: "Oak Document Stand",
+    category: "desk-accessories",
+    description:
+      "A solid oak wedge with a brass lip that holds a page at reading angle without a clamp.",
+    priceCentavos: 135_000,
+    stock: 19,
+    isActive: true,
+    views: views("oak-document-stand", [
+      "Oak document stand holding a ruled sheet at reading angle",
+      "Close view of the brass lip and the oak wedge",
+      "The stand holding a page on a desk beside a cup",
+    ]),
+  },
+  {
+    slug: "brass-pen-cup",
+    name: "Brass Pen Cup",
+    category: "desk-accessories",
+    description:
+      "A turned brass cup weighted low so it will not tip, holding pens short enough to reach without looking.",
+    priceCentavos: 72_000,
+    stock: 28,
+    isActive: true,
+    views: views("brass-pen-cup", [
+      "Turned brass pen cup holding three pens",
+      "Close view of the rolled rim and the weighted base",
+      "The cup on a desk beside a notebook",
+    ]),
+  },
+  {
+    slug: "chalk-ceramic-pencil-cup",
+    name: "Chalk Ceramic Pencil Cup",
+    category: "desk-accessories",
+    description:
+      "Unglazed ceramic thrown in small batches, chalk pale and slightly porous, with pencils standing straight in it.",
+    priceCentavos: 58_000,
+    stock: 33,
+    isActive: true,
+    views: views("chalk-ceramic-pencil-cup", [
+      "Chalk white ceramic pencil cup holding three pencils",
+      "Close view of the unglazed rim and the speckled body",
+      "The cup on a desk beside a closed notebook",
+    ]),
+  },
+  {
+    slug: "walnut-cable-box",
+    name: "Walnut Cable Box",
+    category: "desk-accessories",
+    description:
+      "A walnut box with a slot in the lid, so a charger and a lead live inside it and only the cable comes out.",
+    priceCentavos: 118_000,
+    stock: 21,
+    isActive: true,
+    views: views("walnut-cable-box", [
+      "Walnut cable box with a slot cut into the top face",
+      "Close view of the routed slot and the lid seam",
+      "The box on a desk with a cable running out of it",
+    ]),
+  },
+  {
+    slug: "felt-drawer-organiser",
+    name: "Felt Drawer Organiser",
+    category: "desk-accessories",
+    description:
+      "Pressed felt dividers that drop into a wide drawer and give pens, cards and clips a place each.",
+    priceCentavos: 89_000,
+    stock: 26,
+    isActive: true,
+    views: views("felt-drawer-organiser", [
+      "Charcoal felt drawer organiser with three compartments holding pens, a card and clips",
+      "Close view of the felt dividers and the stitched base",
+      "The organiser in a desk drawer",
+    ]),
+  },
+  {
+    slug: "brass-paperweight",
+    name: "Brass Paperweight",
+    category: "desk-accessories",
+    description:
+      "A solid brass disc with a brushed face, heavy enough to hold a page open on a breezy desk.",
+    priceCentavos: 54_000,
+    stock: 31,
+    isActive: true,
+    views: views("brass-paperweight", [
+      "Solid brass disc paperweight resting on a sheet",
+      "Close view of the brushed face and the chamfered edge",
+      "The weight holding a page open on a desk",
+    ]),
+  },
+  {
+    slug: "stone-paperweight",
+    name: "Stone Paperweight",
+    category: "desk-accessories",
+    description:
+      "A square block of honed stone with softened corners, the one thing on the desk that never moves by accident.",
+    priceCentavos: 48_000,
+    stock: 22,
+    isActive: true,
+    views: views("stone-paperweight", [
+      "Square honed stone paperweight on a pale surface",
+      "Close view of the softened corner and the honed face",
+      "The weight holding a page open on a desk",
+    ]),
+  },
+  {
+    slug: "brass-desk-clips",
+    name: "Brass Desk Clips",
+    category: "desk-accessories",
+    description:
+      "Three folded brass clips that hold paper without creasing it, sized to stay visible in a drawer.",
+    priceCentavos: 42_000,
+    stock: 40,
+    isActive: true,
+    views: views("brass-desk-clips", [
+      "Three folded brass desk clips standing in a row",
+      "Close view of one clip and its folded spring",
+      "The clips holding pages on a desk",
+    ]),
+  },
+  {
+    slug: "charcoal-binder-clips",
+    name: "Charcoal Binder Clips",
+    category: "desk-accessories",
+    description:
+      "Powder-coated steel clips in a matte charcoal, five to a set, for the pages that will not stay put.",
+    priceCentavos: 26_000,
+    stock: 45,
+    isActive: true,
+    views: views("charcoal-binder-clips", [
+      "Five matte charcoal binder clips in a row",
+      "Close view of one clip and the coated handle",
+      "The clips holding a manuscript stack on a desk",
+    ]),
+  },
+  {
+    slug: "oak-monitor-plinth",
+    name: "Oak Monitor Plinth",
+    category: "desk-accessories",
+    description:
+      "A low oak plinth that lifts a display eighty millimetres and hides the cables in the gap underneath it.",
+    priceCentavos: 265_000,
+    stock: 6,
+    isActive: true,
+    views: views("oak-monitor-plinth", [
+      "Oak monitor plinth with a recessed cable channel",
+      "Close view of the oak edge and the cable channel",
+      "A monitor standing on the plinth on a desk",
+    ]),
+  },
+  {
+    slug: "brass-desk-clock",
+    name: "Brass Desk Clock",
+    category: "desk-accessories",
+    description:
+      "A quiet brass-cased clock with a chalk dial and no second hand, so it tells you the hour and stops fidgeting.",
+    priceCentavos: 320_000,
+    stock: 5,
+    isActive: true,
+    views: views("brass-desk-clock", [
+      "Round brass desk clock with a pale dial and no second hand",
+      "Close view of the brass bezel and the hour marks",
+      "The clock standing on a desk beside a notebook",
+    ]),
+  },
+  {
+    slug: "alu-cable-organiser",
+    name: "Aluminium Cable Organiser",
+    category: "desk-accessories",
+    description:
+      "Three aluminium clips with a soft insert, holding charging leads at the back edge of the desk where they belong.",
+    priceCentavos: 36_000,
+    stock: 38,
+    isActive: true,
+    views: views("alu-cable-organiser", [
+      "Three aluminium cable clips holding charging leads",
+      "Close view of the soft insert and the machined edge",
+      "The clips on a desk with two cables running through them",
+    ]),
+  },
+  {
+    slug: "walnut-desk-tidy",
+    name: "Walnut Desk Tidy",
+    category: "desk-accessories",
+    description:
+      "A walnut tray with two compartments, one for the things you use and one for the things you are about to put away.",
+    priceCentavos: 158_000,
+    stock: 13,
+    isActive: true,
+    views: views("walnut-desk-tidy", [
+      "Walnut desk tidy with two compartments holding pens and a card",
+      "Close view of the walnut divider and the oiled finish",
+      "The tidy on a desk beside a cup",
+    ]),
+  },
+  {
+    slug: "steel-fountain-pen",
+    name: "Steel Fountain Pen",
+    category: "writing-tools",
+    description:
+      "Brushed steel barrel with a polished nib, a pocket clip and a converter, weighting the nib toward the paper.",
+    priceCentavos: 145_000,
+    stock: 14,
+    isActive: true,
+    views: views("steel-fountain-pen", [
+      "Brushed steel fountain pen with a polished nib and a pocket clip",
+      "Close view of the steel nib and the section",
+      "The pen resting on a notebook on a desk",
+    ]),
+  },
+  {
+    slug: "walnut-ballpoint-pen",
+    name: "Walnut Ballpoint Pen",
+    category: "writing-tools",
+    description:
+      "A turned walnut barrel with a brass tip and a pocket clip, taking a standard refill when the ink runs out.",
+    priceCentavos: 68_000,
+    stock: 30,
+    isActive: true,
+    views: views("walnut-ballpoint-pen", [
+      "Turned walnut ballpoint pen with a brass tip",
+      "Close view of the brass tip and the pocket clip",
+      "The pen resting beside a notebook on a desk",
+    ]),
+  },
+  {
+    slug: "brass-ruler-30cm",
+    name: "Brass Ruler, 30 cm",
+    category: "writing-tools",
+    description:
+      "A half-hard brass rule with etched marks and a bevelled edge, heavy enough to use as a straight edge while cutting.",
+    priceCentavos: 62_000,
+    stock: 24,
+    isActive: true,
+    views: views("brass-ruler-30cm", [
+      "Brass ruler with etched centimetre marks lying on a pale surface",
+      "Close view of the etched marks and the bevelled edge",
+      "The ruler across a page on a desk",
+    ]),
+  },
+  {
+    slug: "alu-ruler-20cm",
+    name: "Aluminium Ruler, 20 cm",
+    category: "writing-tools",
+    description:
+      "An anodised aluminium rule with laser marks, light enough to keep in a notebook and straight enough to trust.",
+    priceCentavos: 38_000,
+    stock: 30,
+    isActive: true,
+    views: views("alu-ruler-20cm", [
+      "Anodised aluminium ruler with laser marks lying on a pale surface",
+      "Close view of the marked edge and the rounded end",
+      "The ruler across a page on a desk",
+    ]),
+  },
+  {
+    slug: "charcoal-mechanical-pencil",
+    name: "Charcoal Mechanical Pencil",
+    category: "writing-tools",
+    description:
+      "Matte charcoal body with a knurled grip and a 0.5 mm lead, balanced so it sits back in the hand.",
+    priceCentavos: 28_000,
+    stock: 44,
+    isActive: true,
+    views: views("charcoal-mechanical-pencil", [
+      "Matte charcoal mechanical pencil with a knurled grip and a 0.5 mm lead",
+      "Close view of the knurled grip and the sharpened lead",
+      "The pencil resting on a notebook on a desk",
+    ]),
+  },
+  {
+    slug: "graphite-pencil-set",
+    name: "Graphite Pencil Set",
+    category: "writing-tools",
+    description:
+      "Three lacquered pencils in soft, medium and hard graphite, sharpened and ready with a printed barrel.",
+    priceCentavos: 34_000,
+    stock: 36,
+    isActive: true,
+    views: views("graphite-pencil-set", [
+      "Three dark lacquered pencils fanned on a pale surface",
+      "Close view of the sharpened tips and the stamped barrel",
+      "The pencils beside a notebook on a desk",
+    ]),
+  },
+  {
+    slug: "alu-pencil-extender",
+    name: "Aluminium Pencil Extender",
+    category: "writing-tools",
+    description:
+      "A knurled aluminium holder that grips a pencil down to the last inch, so nothing gets thrown away half used.",
+    priceCentavos: 22_000,
+    stock: 50,
+    isActive: true,
+    views: views("alu-pencil-extender", [
+      "Aluminium pencil extender holding a short pencil",
+      "Close view of the knurled collar and the gripped stub",
+      "The extender on a notebook on a desk",
+    ]),
+  },
+  {
+    slug: "gum-eraser-block",
+    name: "Gum Eraser Block",
+    category: "writing-tools",
+    description:
+      "A slab of soft gum eraser that lifts graphite without polishing the paper, cut square so you can use the corner.",
+    priceCentavos: 14_000,
+    stock: 60,
+    isActive: true,
+    views: views("gum-eraser-block", [
+      "Pale gum eraser block on a plain surface",
+      "Close view of the cut corner and the matte face",
+      "The eraser on a page on a desk",
+    ]),
+  },
+  {
+    slug: "indigo-ink-bottle",
+    name: "Indigo Ink Bottle",
+    category: "writing-tools",
+    description:
+      "Thirty millilitres of a deep indigo fountain pen ink in a glass bottle with a brass collar and a wide mouth.",
+    priceCentavos: 56_000,
+    stock: 27,
+    isActive: true,
+    views: views("indigo-ink-bottle", [
+      "Glass ink bottle of deep indigo ink with a brass collar",
+      "Close view of the brass collar and the label",
+      "The bottle on a desk beside a fountain pen",
+    ]),
+  },
+  {
+    slug: "walnut-dip-pen",
+    name: "Walnut Dip Pen",
+    category: "writing-tools",
+    description:
+      "A turned walnut holder with a steel nib, for the letters worth the extra thirty seconds.",
+    priceCentavos: 128_000,
+    stock: 11,
+    isActive: true,
+    views: views("walnut-dip-pen", [
+      "Turned walnut dip pen with a steel nib",
+      "Close view of the nib and the ferrule",
+      "The pen resting on a page on a desk",
+    ]),
+  },
+  {
+    slug: "walnut-pencil-sharpener",
+    name: "Walnut Pencil Sharpener",
+    category: "writing-tools",
+    description:
+      "A solid walnut block with a hardened steel blade set into the top face, cutting a long clean point.",
+    priceCentavos: 48_000,
+    stock: 29,
+    isActive: true,
+    views: views("walnut-pencil-sharpener", [
+      "Solid walnut pencil sharpener with a dark blade opening in the top face",
+      "Close view of the blade opening and the walnut edge",
+      "The sharpener on a desk beside a pencil",
+    ]),
+  },
+  {
+    slug: "walnut-letter-opener",
+    name: "Walnut Letter Opener",
+    category: "writing-tools",
+    description:
+      "A walnut handle with a tempered blade, thin enough to open an envelope without tearing the letter inside.",
+    priceCentavos: 54_000,
+    stock: 23,
+    isActive: true,
+    views: views("walnut-letter-opener", [
+      "Walnut letter opener with a slender blade",
+      "Close view of the blade edge and the walnut handle",
+      "The opener beside an opened letter on a desk",
+    ]),
+  },
+  {
+    slug: "calligraphy-brush",
+    name: "Calligraphy Brush",
+    category: "writing-tools",
+    description:
+      "A walnut-handled brush with a tapered bristle head, holding ink long enough for a full line.",
+    priceCentavos: 42_000,
+    stock: 25,
+    isActive: true,
+    views: views("calligraphy-brush", [
+      "Walnut calligraphy brush with a dark tapered bristle head",
+      "Close view of the bristles and the ferrule",
+      "The brush resting on a page on a desk",
+    ]),
+  },
+  {
+    slug: "brass-wax-stamp",
+    name: "Brass Wax Stamp",
+    category: "writing-tools",
+    description:
+      "A turned brass stamp with a plain face, warmed and pressed into a wax seal for an envelope that matters.",
+    priceCentavos: 98_000,
+    stock: 17,
+    isActive: true,
+    views: views("brass-wax-stamp", [
+      "Turned brass wax stamp standing on a red wax seal",
+      "Close view of the stamp face and the wax seal",
+      "The stamp beside a sealed envelope on a desk",
+    ]),
+  },
+  {
+    slug: "steel-nib-set",
+    name: "Steel Nib Set",
+    category: "writing-tools",
+    description:
+      "Six steel nibs in a shallow tin, from hairline to broad, for a dip pen and a letter that needs more than one voice.",
+    priceCentavos: 112_000,
+    stock: 12,
+    isActive: true,
+    views: views("steel-nib-set", [
+      "Shallow tin of steel nibs",
+      "Close view of the nibs in the tin",
+      "The open tin on a desk beside a dip pen",
+    ]),
+  },
+  {
+    slug: "ink-cartridge-tin",
+    name: "Ink Cartridge Tin",
+    category: "writing-tools",
+    description:
+      "A brass tin of standard international cartridges in a warm black, sealed so they keep for years.",
+    priceCentavos: 39_000,
+    stock: 34,
+    isActive: true,
+    views: views("ink-cartridge-tin", [
+      "Small brass tin of ink cartridges",
+      "Close view of the tin lid and the pressed seam",
+      "The tin on a desk beside a fountain pen",
+    ]),
+  },
+  {
+    slug: "a5-linen-notebook",
+    name: "A5 Linen Notebook",
+    category: "paper-goods",
+    description:
+      "A linen-bound A5 notebook with ninety-two dot-grid pages, a ribbon marker and an elastic band that stays tight.",
+    priceCentavos: 52_000,
+    stock: 26,
+    isActive: true,
+    views: views("a5-linen-notebook", [
+      "Linen-bound A5 notebook with an elastic band and a ribbon marker",
+      "Close view of the linen cover and the page block",
+      "The notebook on a desk beside a cup",
+    ]),
+  },
+  {
+    slug: "a4-dot-grid-notebook",
+    name: "A4 Dot-Grid Notebook",
+    category: "paper-goods",
+    description:
+      "An A4 notebook with a charcoal cover and dot-grid pages, sized for a page of a plan rather than a list.",
+    priceCentavos: 64_000,
+    stock: 22,
+    isActive: true,
+    views: views("a4-dot-grid-notebook", [
+      "Charcoal A4 notebook with dot-grid pages and an elastic band",
+      "Close view of the dot grid and the charcoal cover",
+      "The notebook open on a desk beside a pencil",
+    ]),
+  },
+  {
+    slug: "kraft-pocket-notebook",
+    name: "Kraft Pocket Notebook",
+    category: "paper-goods",
+    description:
+      "A small kraft notebook with a stitched spine and a ribbon marker, for the coat pocket that keeps losing lists.",
+    priceCentavos: 24_000,
+    stock: 48,
+    isActive: true,
+    views: views("kraft-pocket-notebook", [
+      "Small kraft notebook with a stitched spine and a ribbon marker",
+      "Close view of the stitched spine and the kraft cover",
+      "The notebook on a desk beside a cup",
+    ]),
+  },
+  {
+    slug: "a4-sketchbook",
+    name: "A4 Sketchbook",
+    category: "paper-goods",
+    description:
+      "A pale A4 sketchbook with ruled guide lines under the cover, opening flat for a drawing that runs over the fold.",
+    priceCentavos: 78_000,
+    stock: 19,
+    isActive: true,
+    views: views("a4-sketchbook", [
+      "Pale A4 sketchbook with a ruled band and an elastic band",
+      "Close view of the exposed page block and the cover",
+      "The sketchbook on a desk",
+    ]),
+  },
+  {
+    slug: "letter-writing-set",
+    name: "Letter Writing Set",
+    category: "paper-goods",
+    description:
+      "Ten sheets of cream laid paper and five envelopes, banded in brass, for the letters that still get posted.",
+    priceCentavos: 46_000,
+    stock: 28,
+    isActive: true,
+    views: views("letter-writing-set", [
+      "Stack of cream writing paper banded in brass",
+      "Close view of the paper edge and the brass band",
+      "The stack on a desk beside a pen",
+    ]),
+  },
+  {
+    slug: "memo-cube-refill",
+    name: "Memo Cube Refill",
+    category: "paper-goods",
+    description:
+      "A cube of five hundred refill sheets with a ruled band, sized to fit the brass cube already on your desk.",
+    priceCentavos: 32_000,
+    stock: 35,
+    isActive: true,
+    views: views("memo-cube-refill", [
+      "Cube of ruled memo sheets seen from above",
+      "Close view of the ruled sheets and the cut edge",
+      "The cube on a desk beside a cup",
+    ]),
+  },
+  {
+    slug: "brass-card-stand",
+    name: "Brass Card Stand",
+    category: "paper-goods",
+    description:
+      "A brass stand that holds a postcard or a business card at reading angle, with a lip that keeps it from sliding.",
+    priceCentavos: 58_000,
+    stock: 21,
+    isActive: true,
+    views: views("brass-card-stand", [
+      "Brass card stand holding a small card at reading angle",
+      "Close view of the lip and the brass base",
+      "The stand on a desk beside a notebook",
+    ]),
+  },
+  {
+    slug: "cork-pin-board",
+    name: "Cork Pin Board",
+    category: "paper-goods",
+    description:
+      "A cork pin board with a soft frame that takes a pin without complaint and a surface that hides the holes.",
+    priceCentavos: 132_000,
+    stock: 14,
+    isActive: true,
+    views: views("cork-pin-board", [
+      "Cork pin board with two pinned notes",
+      "Close view of the cork face and the frame edge",
+      "The board on a wall above a desk",
+    ]),
+  },
+  {
+    slug: "charcoal-pin-board",
+    name: "Charcoal Pin Board",
+    category: "paper-goods",
+    description:
+      "A charcoal board with a painted steel face, taking magnets as well as pins, for the things you need to see.",
+    priceCentavos: 142_000,
+    stock: 12,
+    isActive: true,
+    views: views("charcoal-pin-board", [
+      "Charcoal pin board with two pinned notes",
+      "Close view of the painted face and the frame",
+      "The board on a wall above a desk",
+    ]),
+  },
+  {
+    slug: "kraft-storage-box",
+    name: "Kraft Storage Box",
+    category: "paper-goods",
+    description:
+      "A kraft box with a fitted lid and a double-wall base, sized for a year of receipts and old notebooks.",
+    priceCentavos: 96_000,
+    stock: 18,
+    isActive: true,
+    views: views("kraft-storage-box", [
+      "Kraft storage box with a fitted lid",
+      "Close view of the lid seam and the folded corner",
+      "The box on a desk beside a notebook",
+    ]),
+  },
+  {
+    slug: "wax-seal-sticks",
+    name: "Wax Seal Sticks",
+    category: "paper-goods",
+    description:
+      "Three sticks of deep red sealing wax in a waxed box, enough for sixty seals and still in the drawer next year.",
+    priceCentavos: 44_000,
+    stock: 30,
+    isActive: true,
+    views: views("wax-seal-sticks", [
+      "Three red sealing wax sticks lying on a waxed box",
+      "Close view of the wax sticks and the box edge",
+      "The open box on a desk beside a brass stamp",
+    ]),
+  },
+  {
+    slug: "brass-index-clips",
+    name: "Brass Index Clips",
+    category: "paper-goods",
+    description:
+      "Four brass clips with a folded spine, holding the pages of a manuscript that has outgrown a paperclip.",
+    priceCentavos: 28_000,
+    stock: 42,
+    isActive: true,
+    views: views("brass-index-clips", [
+      "Four brass index clips standing in a row",
+      "Close view of one clip and its folded spine",
+      "The clips holding a manuscript stack on a desk",
+    ]),
+  },
+  {
+    slug: "kraft-document-folder",
+    name: "Kraft Document Folder",
+    category: "paper-goods",
+    description:
+      "A kraft folder with a fitted lid and a flat base, keeping a project's paper in one place until it is finished.",
+    priceCentavos: 36_000,
+    stock: 33,
+    isActive: true,
+    views: views("kraft-document-folder", [
+      "Kraft document folder with a fitted lid",
+      "Close view of the folded lid and the kraft face",
+      "The folder on a desk beside a notebook",
+    ]),
+  },
+  {
+    slug: "oak-paper-tray",
+    name: "Oak Paper Tray",
+    category: "paper-goods",
+    description:
+      "A white oak tray that holds a week of A4 without bowing, with a lip low enough to see the top sheet.",
+    priceCentavos: 168_000,
+    stock: 10,
+    isActive: true,
+    views: views("oak-paper-tray", [
+      "White oak paper tray holding a stack of paper",
+      "Close view of the oak lip and the paper edge",
+      "The tray on a desk beside a cup",
+    ]),
+  },
+  {
+    slug: "walnut-desk-lamp",
+    name: "Walnut Desk Lamp",
+    category: "lighting",
+    description:
+      "A walnut-based desk lamp with a brass cone shade and a warm 2700K bulb, focused where the page is.",
+    priceCentavos: 395_000,
+    stock: 6,
+    isActive: true,
+    views: views("walnut-desk-lamp", [
+      "Walnut desk lamp with a brass cone shade and a warm glowing bulb",
+      "Close view of the brass shade and the walnut base",
+      "The lamp lit on a desk beside a notebook and a cup",
+    ]),
+  },
+  {
+    slug: "alu-task-lamp",
+    name: "Aluminium Task Lamp",
+    category: "lighting",
+    description:
+      "An anodised aluminium task lamp with a domed head and a weighted base, throwing a bright pool on one page.",
+    priceCentavos: 285_000,
+    stock: 9,
+    isActive: true,
+    views: views("alu-task-lamp", [
+      "Anodised aluminium task lamp with a domed head",
+      "Close view of the domed head and the joint",
+      "The lamp lit on a desk beside a cup",
+    ]),
+  },
+  {
+    slug: "chalk-ceramic-lamp",
+    name: "Chalk Ceramic Lamp",
+    category: "lighting",
+    description:
+      "An unglazed ceramic lamp in chalk white with a linen flex and a small cone shade, warm without being dim.",
+    priceCentavos: 245_000,
+    stock: 8,
+    isActive: true,
+    views: views("chalk-ceramic-lamp", [
+      "Chalk white ceramic desk lamp with a cone shade",
+      "Close view of the unglazed shade and the flex",
+      "The lamp lit on a desk beside a notebook",
+    ]),
+  },
+  {
+    slug: "brass-bedside-lamp",
+    name: "Brass Bedside Lamp",
+    category: "lighting",
+    description:
+      "A small brass lamp with a domed shade and a weighted base, sized for a bedside table rather than a desk.",
+    priceCentavos: 365_000,
+    stock: 7,
+    isActive: true,
+    views: views("brass-bedside-lamp", [
+      "Small brass bedside lamp with a domed shade",
+      "Close view of the domed shade and the brass base",
+      "The lamp lit beside a cup on a table",
+    ]),
+  },
+  {
+    slug: "oak-lantern",
+    name: "Oak Lantern",
+    category: "lighting",
+    description:
+      "An oak-framed lantern with a glass chimney and a brass ring handle, for a candle that stays lit outdoors.",
+    priceCentavos: 285_000,
+    stock: 6,
+    isActive: true,
+    views: views("oak-lantern", [
+      "Oak-framed lantern with a chimney candle and a ring handle",
+      "Close view of the oak frame and the brass ring",
+      "The lantern lit on a desk beside a cup",
+    ]),
+  },
+  {
+    slug: "brass-lantern-tall",
+    name: "Tall Brass Lantern",
+    category: "lighting",
+    description:
+      "A taller brass lantern with a glass chimney and a wooden handle, throwing a column of light across a table.",
+    priceCentavos: 340_000,
+    stock: 5,
+    isActive: true,
+    views: views("brass-lantern-tall", [
+      "Tall brass lantern with a glass chimney and a heavy base",
+      "Close view of the brass frame and the chimney",
+      "The lantern lit on a table beside a cup",
+    ]),
+  },
+  {
+    slug: "amber-pendant-bulb",
+    name: "Amber Pendant Bulb",
+    category: "lighting",
+    description:
+      "A long amber glass bulb on an E27 base, rated 2200K, hanging low over a reading chair on a fabric flex.",
+    priceCentavos: 68_000,
+    stock: 24,
+    isActive: true,
+    views: views("amber-pendant-bulb", [
+      "Long amber glass pendant bulb glowing warm",
+      "Close view of the filament and the E27 base",
+      "The bulb hanging over a desk",
+    ]),
+  },
+  {
+    slug: "globe-filament-bulb",
+    name: "Globe Filament Bulb",
+    category: "lighting",
+    description:
+      "A round filament bulb with an exposed spiral, dimmable down to a glow that still reads on paper.",
+    priceCentavos: 64_000,
+    stock: 26,
+    isActive: true,
+    views: views("globe-filament-bulb", [
+      "Round glass filament bulb with a visible spiral filament",
+      "Close view of the filament and the base",
+      "The bulb fitted in a desk lamp",
+    ]),
+  },
+  {
+    slug: "brass-candle-stand",
+    name: "Brass Candle Stand",
+    category: "lighting",
+    description:
+      "A turned brass stand for one taper candle, with a drip cup that keeps the wax off the desk.",
+    priceCentavos: 92_000,
+    stock: 20,
+    isActive: true,
+    views: views("brass-candle-stand", [
+      "Turned brass candle stand with one lit taper candle",
+      "Close view of the drip cup and the brass stem",
+      "The stand lit on a desk beside a cup",
+    ]),
+  },
+  {
+    slug: "cork-tealight-set",
+    name: "Cork Tealight Set",
+    category: "lighting",
+    description:
+      "Three cork holders for tealights, cut from one block, warm to the touch and cool enough to move while lit.",
+    priceCentavos: 58_000,
+    stock: 28,
+    isActive: true,
+    views: views("cork-tealight-set", [
+      "Three cork tealight holders with lit candles",
+      "Close view of the cork rim and the candle cup",
+      "The holders lit on a desk beside a notebook",
+    ]),
+  },
+  {
+    slug: "brass-clip-light",
+    name: "Brass Clip Light",
+    category: "lighting",
+    description:
+      "A brass clip light with a flexible neck and three brightness levels, clamping to a shelf and pointing where you need it.",
+    priceCentavos: 105_000,
+    stock: 15,
+    isActive: true,
+    views: views("brass-clip-light", [
+      "Brass clip light with a flexible neck on a shelf edge",
+      "Close view of the clamp and the LED head",
+      "The light lit on a desk beside a notebook",
+    ]),
+  },
 ];

@@ -142,7 +142,7 @@ export function ProductPage() {
 
       <div className="grid gap-10 lg:grid-cols-[1.1fr_0.9fr] lg:gap-14">
         <div className="lg:sticky lg:top-28 lg:self-start">
-          <div className="overflow-hidden rounded-sm border border-line bg-paper-deep">
+          <div className="overflow-hidden rounded-surface border border-line bg-paper-deep">
             <img
               key={active.url}
               src={active.url}
@@ -175,7 +175,7 @@ export function ProductPage() {
                   aria-label={"View " + (index + 1) + ": " + image.alt}
                   aria-pressed={index === activeIndex}
                   className={
-                    "shrink-0 overflow-hidden rounded-sm border bg-paper-deep " +
+                    "shrink-0 overflow-hidden rounded-surface border bg-paper-deep " +
                     (index === activeIndex
                       ? "border-ink"
                       : "border-line hover:border-line-strong")

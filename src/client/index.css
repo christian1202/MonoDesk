@@ -11,8 +11,26 @@
   --color-line-strong: #cdc6b6;
   --color-accent: #a4783f;
   --color-accent-soft: #f3ebdd;
-  --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --color-danger: #7c3a34;
+  --color-danger-border: #e0c4bf;
+  --color-success: #3a6335;
+  --color-warning: #7a5a20;
+
+  /* Four radii, three of them for boxes. Anything else is a bug: the site used five
+     before this, which is why two cards side by side could look like different products. */
+  --radius-control: 10px; /* inputs, selects, textareas, buttons, steppers, radio cards */
+  --radius-surface: 14px; /* cards, tiles, alerts, thumbnails, dropdowns, admin cards */
+  --radius-panel: 20px; /* page-level panels: auth card, cart summary, info article */
+  --radius-pill: 9999px; /* badges, avatars, count chips, progress dots only */
+
+  --shadow-card: 0 1px 2px rgba(23, 24, 26, 0.04);
+  --shadow-panel: 0 18px 50px -30px rgba(23, 24, 26, 0.45);
+  --shadow-pop: 0 24px 60px -32px rgba(23, 24, 26, 0.5);
+
+  --breakpoint-xs: 26rem; /* 416px, so 430px phones are not treated as tablets */
+
+  --font-display: Georgia, "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", "Noto Serif", serif;
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
 }
 
 @layer base {

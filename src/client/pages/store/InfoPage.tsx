@@ -41,7 +41,7 @@ export function InfoPage() {
               <ul className="mt-4 space-y-2">
                 {section.list.map((entry) => (
                   <li key={entry} className="flex gap-3 text-sm leading-relaxed text-muted">
-                    <span className="mt-2 size-1 shrink-0 rounded-full bg-accent" />
+                    <span className="mt-2 size-1 shrink-0 rounded-pill bg-accent" />
                     {entry}
                   </li>
                 ))}
@@ -51,7 +51,7 @@ export function InfoPage() {
         ))}
       </div>
 
-      <div className="mt-12 rounded-3xl border border-line bg-surface p-6">
+      <div className="mt-12 rounded-panel border border-line bg-surface p-6">
         <p className="font-display text-lg">Still stuck?</p>
         <p className="mt-2 text-sm text-muted">
           Write to{" "}

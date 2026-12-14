@@ -446,7 +446,7 @@ async function main(): Promise<void> {
   console.log("\nCustomer accounts");
   const unique = Date.now().toString(36);
   const accountEmail = "qa." + unique + "@example.com";
-  const accountPassword = "DeskQa2026pass";
+  const accountPassword = "DeskQa2026pass!";
 
   const register = await call("POST", "/api/auth/register", {
     body: { name: "QA Customer", email: accountEmail, password: accountPassword, contactNumber: "+63 917 000 0001", remember: true },
@@ -504,15 +504,84 @@ async function main(): Promise<void> {
   check("local environment returns a reset link", typeof resetUrl === "string" && resetUrl.includes("token="), resetUrl);
 
   const resetToken = resetUrl ? new URL(resetUrl).searchParams.get("token") ?? "" : "";
-  const reset = await call("POST", "/api/auth/reset", { body: { token: resetToken, password: "DeskQa2027pass" } });
+  const reset = await call("POST", "/api/auth/reset", { body: { token: resetToken, password: "DeskQa2027pass!" } });
   check("reset password with a valid token succeeds", reset.status === 200, reset.body);
-  const reuseReset = await call("POST", "/api/auth/reset", { body: { token: resetToken, password: "DeskQa2028pass" } });
+  const reuseReset = await call("POST", "/api/auth/reset", { body: { token: resetToken, password: "DeskQa2028pass!" } });
   check("a reset token cannot be reused", reuseReset.status === 400, reuseReset.status);
 
-  const newLogin = await call("POST", "/api/auth/login", { body: { email: accountEmail, password: "DeskQa2027pass" } });
+  const newLogin = await call("POST", "/api/auth/login", { body: { email: accountEmail, password: "DeskQa2027pass!" } });
   check("login works with the new password", newLogin.status === 200, newLogin.body);
   const oldLogin = await call("POST", "/api/auth/login", { body: { email: accountEmail, password: accountPassword } });
   check("the old password no longer works", oldLogin.status === 401, oldLogin.status);
+
+  console.log("\nInternational customers");
+  const usEmail = "qa.us." + unique + "@example.com";
+  const usRegister = await call("POST", "/api/auth/register", {
+    body: {
+      name: "Dana Whitfield",
+      email: usEmail,
+      password: "DeskQa2026pass!",
+      contactNumber: "+1 415 555 0132",
+      deliveryCountry: "US",
+      remember: true,
+    },
+  });
+  check(
+    "register stores a US number as E.164 and keeps the country",
+    usRegister.status === 201 && usRegister.body?.user?.contactNumber === "+14155550132" && usRegister.body?.user?.deliveryCountry === "US",
+    usRegister.body,
+  );
+
+  const gbRegister = await call("POST", "/api/auth/register", {
+    body: {
+      name: "Harriet Bell",
+      email: "qa.gb." + unique + "@example.com",
+      password: "DeskQa2026pass!",
+      contactNumber: "+44 7700 900123",
+      deliveryCountry: "GB",
+    },
+  });
+  check(
+    "register stores a GB number as E.164",
+    gbRegister.status === 201 && gbRegister.body?.user?.contactNumber === "+447700900123" && gbRegister.body?.user?.deliveryCountry === "GB",
+    gbRegister.body,
+  );
+
+  const shortUsPhone = await call("POST", "/api/auth/register", {
+    body: { name: "Too Short", email: "qa.short." + unique + "@example.com", password: "DeskQa2026pass!", contactNumber: "+1 415", deliveryCountry: "US" },
+  });
+  check("a US number with too few digits is rejected with 400", shortUsPhone.status === 400, shortUsPhone.body);
+
+  const usCodOrder = await call("POST", "/api/store/orders", {
+    body: {
+      customerName: "Dana Whitfield",
+      customerEmail: usEmail,
+      contactNumber: "+1 212 555 0198",
+      deliveryAddress: "441 West 21st Street, New York, NY 10011",
+      deliveryCountry: "US",
+      paymentMethod: "Cash on Delivery",
+      items: [{ productId: pen.id, quantity: 1, seenPriceCentavos: pen.priceCentavos }],
+    },
+  });
+  check(
+    "an international order cannot pay cash on delivery",
+    usCodOrder.status === 422 && usCodOrder.body?.error?.code === "PAYMENT_METHOD_UNAVAILABLE",
+    usCodOrder.body,
+  );
+
+  const usOrder = await createOrder({
+    body: {
+      customerName: "Dana Whitfield",
+      customerEmail: usEmail,
+      contactNumber: "+1 212 555 0198",
+      deliveryAddress: "441 West 21st Street, New York, NY 10011",
+      deliveryCountry: "US",
+      paymentMethod: "Bank Transfer",
+      items: [{ productId: pen.id, quantity: 1, seenPriceCentavos: pen.priceCentavos }],
+    },
+  });
+  check("a US bank-transfer order is created with 201", usOrder.status === 201, usOrder.body);
+  check("the order records its delivery country", usOrder.body?.order?.deliveryCountry === "US", usOrder.body?.order?.deliveryCountry);
 
   console.log("\nGuest order tracking");
   const tracked = await call("POST", "/api/store/orders/track", {

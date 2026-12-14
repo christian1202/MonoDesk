@@ -126,7 +126,7 @@ export default function AdminCategoriesPage() {
               maxLength={60}
               onChange={(event) => setNewName(event.target.value)}
               placeholder="e.g. Archive and storage"
-              className="h-10 w-full rounded-sm border border-line-strong bg-surface px-3 text-sm outline-none focus:border-accent"
+              className="h-11 w-full rounded-control border border-line-strong bg-surface px-3 text-base outline-none focus:border-accent sm:h-10 sm:text-sm"
             />
           </label>
           <Button type="submit" loading={creating} disabled={!newName.trim()}>
@@ -164,7 +164,7 @@ export default function AdminCategoriesPage() {
                           maxLength={60}
                           autoFocus
                           onChange={(event) => setEditName(event.target.value)}
-                          className="h-9 w-56 rounded-sm border border-line-strong bg-surface px-2 text-sm outline-none focus:border-accent"
+                          className="h-11 w-56 rounded-control border border-line-strong bg-surface px-2 text-base outline-none focus:border-accent sm:h-9 sm:text-sm"
                           aria-label={"Rename " + category.name}
                         />
                       ) : (
@@ -184,14 +184,14 @@ export default function AdminCategoriesPage() {
                               type="button"
                               onClick={() => handleRename(category)}
                               disabled={savingEdit}
-                              className="text-xs uppercase tracking-[0.14em] text-ink underline underline-offset-4 disabled:opacity-50"
+                              className="inline-flex min-h-11 items-center text-xs uppercase tracking-[0.14em] text-ink underline underline-offset-4 disabled:opacity-50 sm:min-h-0"
                             >
                               Save
                             </button>
                             <button
                               type="button"
                               onClick={() => setEditingId(null)}
-                              className="text-xs uppercase tracking-[0.14em] text-muted underline underline-offset-4"
+                              className="inline-flex min-h-11 items-center text-xs uppercase tracking-[0.14em] text-muted underline underline-offset-4 sm:min-h-0"
                             >
                               Cancel
                             </button>
@@ -203,7 +203,7 @@ export default function AdminCategoriesPage() {
                               setEditingId(category.id);
                               setEditName(category.name);
                             }}
-                            className="text-xs uppercase tracking-[0.14em] text-ink-soft underline underline-offset-4 hover:text-ink"
+                            className="inline-flex min-h-11 items-center text-xs uppercase tracking-[0.14em] text-ink-soft underline underline-offset-4 hover:text-ink sm:min-h-0"
                           >
                             Rename
                           </button>
@@ -225,13 +225,13 @@ export default function AdminCategoriesPage() {
 
           <ul className="space-y-3 md:hidden">
             {categories.map((category) => (
-              <li key={category.id} className="space-y-3 rounded-sm border border-line bg-surface p-4">
+              <li key={category.id} className="space-y-3 rounded-surface border border-line bg-surface p-4">
                 {editingId === category.id ? (
                   <input
                     value={editName}
                     maxLength={60}
                     onChange={(event) => setEditName(event.target.value)}
-                    className="h-9 w-full rounded-sm border border-line-strong bg-surface px-2 text-sm outline-none focus:border-accent"
+                    className="h-11 w-full rounded-control border border-line-strong bg-surface px-2 text-base outline-none focus:border-accent sm:h-9 sm:text-sm"
                     aria-label={"Rename " + category.name}
                   />
                 ) : (
@@ -250,14 +250,14 @@ export default function AdminCategoriesPage() {
                         type="button"
                         onClick={() => handleRename(category)}
                         disabled={savingEdit}
-                        className="text-xs uppercase tracking-[0.14em] text-ink underline underline-offset-4 disabled:opacity-50"
+                        className="inline-flex min-h-11 items-center text-xs uppercase tracking-[0.14em] text-ink underline underline-offset-4 disabled:opacity-50 sm:min-h-0"
                       >
                         Save
                       </button>
                       <button
                         type="button"
                         onClick={() => setEditingId(null)}
-                        className="text-xs uppercase tracking-[0.14em] text-muted underline underline-offset-4"
+                        className="inline-flex min-h-11 items-center text-xs uppercase tracking-[0.14em] text-muted underline underline-offset-4 sm:min-h-0"
                       >
                         Cancel
                       </button>
@@ -269,7 +269,7 @@ export default function AdminCategoriesPage() {
                         setEditingId(category.id);
                         setEditName(category.name);
                       }}
-                      className="text-xs uppercase tracking-[0.14em] text-ink underline underline-offset-4"
+                      className="inline-flex min-h-11 items-center text-xs uppercase tracking-[0.14em] text-ink underline underline-offset-4 sm:min-h-0"
                     >
                       Rename
                     </button>

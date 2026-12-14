@@ -1,93 +1,115 @@
 {
   "viewports": {
-    "375": [
+    "360": [
       {
         "route": "/",
         "title": "MonoDesk — Workspace essentials, thoughtfully made",
         "h1": "A quieter desk, assembled from better parts.",
         "overflowX": -15,
-        "pageHeight": 5898,
-        "clipped": []
+        "pageHeight": 5877,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
       },
       {
         "route": "/products",
         "title": "MonoDesk — Workspace essentials, thoughtfully made",
         "h1": "Every object we make",
         "overflowX": -15,
-        "pageHeight": 3976,
-        "clipped": []
+        "pageHeight": 17533,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
       },
       {
         "route": "/products?q=pen&sort=price_asc",
         "title": "MonoDesk — Workspace essentials, thoughtfully made",
         "h1": "Every object we make",
         "overflowX": -15,
-        "pageHeight": 2336,
-        "clipped": []
+        "pageHeight": 6659,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
       },
       {
         "route": "/products/brass-task-lamp",
         "title": "MonoDesk — Workspace essentials, thoughtfully made",
         "h1": "Brass Task Lamp",
         "overflowX": -15,
-        "pageHeight": 2716,
-        "clipped": []
+        "pageHeight": 3174,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
       },
       {
         "route": "/cart",
         "title": "MonoDesk — Workspace essentials, thoughtfully made",
         "h1": "Review your desk",
         "overflowX": -15,
-        "pageHeight": 2427,
-        "clipped": []
+        "pageHeight": 2480,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
       },
       {
         "route": "/checkout",
         "title": "MonoDesk — Workspace essentials, thoughtfully made",
         "h1": "Where should it go?",
-        "overflowX": -15,
-        "pageHeight": 3000,
-        "clipped": []
+        "overflowX": -1,
+        "pageHeight": 3276,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
       },
       {
         "route": "/login",
         "title": "MonoDesk — Workspace essentials, thoughtfully made",
         "h1": "Your desk, on file.",
         "overflowX": -15,
-        "pageHeight": 2343,
-        "clipped": []
+        "pageHeight": 1846,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
       },
       {
         "route": "/register",
         "title": "MonoDesk — Workspace essentials, thoughtfully made",
         "h1": "Two minutes, then it is yours.",
         "overflowX": -15,
-        "pageHeight": 2537,
-        "clipped": []
+        "pageHeight": 2127,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
       },
       {
         "route": "/forgot-password",
         "title": "MonoDesk — Workspace essentials, thoughtfully made",
         "h1": "A reset link, not a security question.",
         "overflowX": -15,
-        "pageHeight": 2163,
-        "clipped": []
+        "pageHeight": 1606,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
       },
       {
         "route": "/track-order",
         "title": "MonoDesk — Workspace essentials, thoughtfully made",
         "h1": "Track an order",
         "overflowX": -15,
-        "pageHeight": 1766,
-        "clipped": []
+        "pageHeight": 1794,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
       },
       {
         "route": "/support/shipping-returns",
         "title": "MonoDesk — Workspace essentials, thoughtfully made",
         "h1": "Shipping and returns",
         "overflowX": -15,
-        "pageHeight": 2480,
-        "clipped": []
+        "pageHeight": 2506,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
       },
       {
         "route": "/studio/materials",
@@ -95,75 +117,1108 @@
         "h1": "Materials",
         "overflowX": -15,
         "pageHeight": 2209,
-        "clipped": []
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
       },
       {
         "route": "/admin-login",
         "title": "MonoDesk — Workspace essentials, thoughtfully made",
         "h1": "The back room: stock, orders and the numbers behind them.",
         "overflowX": -15,
-        "pageHeight": 812,
-        "clipped": []
+        "pageHeight": 780,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
       },
       {
         "route": "/admin/overview",
         "title": "MonoDesk — Workspace essentials, thoughtfully made",
         "h1": "Overview",
         "overflowX": -15,
-        "pageHeight": 1929,
+        "pageHeight": 1973,
         "clipped": [
           "Customers"
-        ]
+        ],
+        "smallInputs": 0,
+        "smallTargets": 0
       },
       {
-        "route": "/admin/orders/22",
+        "route": "/admin/orders/21",
         "title": "MonoDesk — Workspace essentials, thoughtfully made",
-        "h1": "ORD-20261214-DMX4",
+        "h1": "ORD-20261214-MH6X",
         "overflowX": -15,
-        "pageHeight": 1549,
+        "pageHeight": 1533,
         "clipped": [
           "Customers"
-        ]
+        ],
+        "smallInputs": 0,
+        "smallTargets": 0
       },
       {
         "route": "/admin/products",
         "title": "MonoDesk — Workspace essentials, thoughtfully made",
         "h1": "Products",
         "overflowX": -15,
-        "pageHeight": 2797,
+        "pageHeight": 18905,
         "clipped": [
           "Customers"
-        ]
+        ],
+        "smallInputs": 0,
+        "smallTargets": 0
       },
       {
         "route": "/admin/categories",
         "title": "MonoDesk — Workspace essentials, thoughtfully made",
         "h1": "Categories",
         "overflowX": -15,
-        "pageHeight": 1214,
+        "pageHeight": 1362,
         "clipped": [
           "Customers"
-        ]
+        ],
+        "smallInputs": 0,
+        "smallTargets": 0
       },
       {
         "route": "/admin/orders",
         "title": "MonoDesk — Workspace essentials, thoughtfully made",
         "h1": "Orders",
         "overflowX": -15,
-        "pageHeight": 4003,
+        "pageHeight": 3884,
         "clipped": [
           "Customers"
-        ]
+        ],
+        "smallInputs": 0,
+        "smallTargets": 0
       },
       {
         "route": "/admin/customers",
         "title": "MonoDesk — Workspace essentials, thoughtfully made",
         "h1": "Customers",
         "overflowX": -15,
-        "pageHeight": 946,
+        "pageHeight": 1689,
         "clipped": [
           "Customers"
-        ]
+        ],
+        "smallInputs": 0,
+        "smallTargets": 0
+      }
+    ],
+    "390": [
+      {
+        "route": "/",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "A quieter desk, assembled from better parts.",
+        "overflowX": -15,
+        "pageHeight": 5916,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/products",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Every object we make",
+        "overflowX": -15,
+        "pageHeight": 17480,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/products?q=pen&sort=price_asc",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Every object we make",
+        "overflowX": -15,
+        "pageHeight": 6694,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/products/brass-task-lamp",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Brass Task Lamp",
+        "overflowX": -15,
+        "pageHeight": 3182,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/cart",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Review your desk",
+        "overflowX": -15,
+        "pageHeight": 2448,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/checkout",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Where should it go?",
+        "overflowX": -1,
+        "pageHeight": 3237,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/login",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Your desk, on file.",
+        "overflowX": -15,
+        "pageHeight": 1826,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/register",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Two minutes, then it is yours.",
+        "overflowX": -15,
+        "pageHeight": 2127,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/forgot-password",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "A reset link, not a security question.",
+        "overflowX": -15,
+        "pageHeight": 1606,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/track-order",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Track an order",
+        "overflowX": -15,
+        "pageHeight": 1772,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/support/shipping-returns",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Shipping and returns",
+        "overflowX": -15,
+        "pageHeight": 2457,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/studio/materials",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Materials",
+        "overflowX": -15,
+        "pageHeight": 2209,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/admin-login",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "The back room: stock, orders and the numbers behind them.",
+        "overflowX": -15,
+        "pageHeight": 844,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/admin/overview",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Overview",
+        "overflowX": -15,
+        "pageHeight": 1973,
+        "clipped": [
+          "Customers"
+        ],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/admin/orders/21",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "ORD-20261214-MH6X",
+        "overflowX": -15,
+        "pageHeight": 1477,
+        "clipped": [
+          "Customers"
+        ],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/admin/products",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Products",
+        "overflowX": -15,
+        "pageHeight": 18905,
+        "clipped": [
+          "Customers"
+        ],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/admin/categories",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Categories",
+        "overflowX": -15,
+        "pageHeight": 1339,
+        "clipped": [
+          "Customers"
+        ],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/admin/orders",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Orders",
+        "overflowX": -15,
+        "pageHeight": 3884,
+        "clipped": [
+          "Customers"
+        ],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/admin/customers",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Customers",
+        "overflowX": -15,
+        "pageHeight": 1689,
+        "clipped": [
+          "Customers"
+        ],
+        "smallInputs": 0,
+        "smallTargets": 0
+      }
+    ],
+    "430": [
+      {
+        "route": "/",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "A quieter desk, assembled from better parts.",
+        "overflowX": -15,
+        "pageHeight": 5958,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/products",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Every object we make",
+        "overflowX": -15,
+        "pageHeight": 17893,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/products?q=pen&sort=price_asc",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Every object we make",
+        "overflowX": -15,
+        "pageHeight": 6790,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/products/brass-task-lamp",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Brass Task Lamp",
+        "overflowX": -15,
+        "pageHeight": 3242,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/cart",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Review your desk",
+        "overflowX": -15,
+        "pageHeight": 2429,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/checkout",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Where should it go?",
+        "overflowX": -1,
+        "pageHeight": 3218,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/login",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Your desk, on file.",
+        "overflowX": -15,
+        "pageHeight": 1794,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/register",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Two minutes, then it is yours.",
+        "overflowX": -15,
+        "pageHeight": 2127,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/forgot-password",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "A reset link, not a security question.",
+        "overflowX": -15,
+        "pageHeight": 1606,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/track-order",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Track an order",
+        "overflowX": -15,
+        "pageHeight": 1772,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/support/shipping-returns",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Shipping and returns",
+        "overflowX": -15,
+        "pageHeight": 2366,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/studio/materials",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Materials",
+        "overflowX": -15,
+        "pageHeight": 2209,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/admin-login",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "The back room: stock, orders and the numbers behind them.",
+        "overflowX": -15,
+        "pageHeight": 932,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/admin/overview",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Overview",
+        "overflowX": -15,
+        "pageHeight": 1973,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/admin/orders/21",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "ORD-20261214-MH6X",
+        "overflowX": -15,
+        "pageHeight": 1477,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/admin/products",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Products",
+        "overflowX": -15,
+        "pageHeight": 18883,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/admin/categories",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Categories",
+        "overflowX": -15,
+        "pageHeight": 1339,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/admin/orders",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Orders",
+        "overflowX": -15,
+        "pageHeight": 3862,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/admin/customers",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Customers",
+        "overflowX": -15,
+        "pageHeight": 1689,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      }
+    ],
+    "768": [
+      {
+        "route": "/",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "A quieter desk, assembled from better parts.",
+        "overflowX": -15,
+        "pageHeight": 4860,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/products",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Every object we make",
+        "overflowX": -15,
+        "pageHeight": 22351,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/products?q=pen&sort=price_asc",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Every object we make",
+        "overflowX": -15,
+        "pageHeight": 7976,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/products/brass-task-lamp",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Brass Task Lamp",
+        "overflowX": -15,
+        "pageHeight": 3508,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/cart",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Review your desk",
+        "overflowX": -15,
+        "pageHeight": 2106,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/checkout",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Where should it go?",
+        "overflowX": -15,
+        "pageHeight": 2512,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/login",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Your desk, on file.",
+        "overflowX": -15,
+        "pageHeight": 1811,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/register",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Two minutes, then it is yours.",
+        "overflowX": -15,
+        "pageHeight": 2111,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/forgot-password",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "A reset link, not a security question.",
+        "overflowX": -15,
+        "pageHeight": 1571,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/track-order",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Track an order",
+        "overflowX": -15,
+        "pageHeight": 1560,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/support/shipping-returns",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Shipping and returns",
+        "overflowX": -15,
+        "pageHeight": 2155,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/studio/materials",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Materials",
+        "overflowX": -15,
+        "pageHeight": 2021,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/admin-login",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "The back room: stock, orders and the numbers behind them.",
+        "overflowX": -15,
+        "pageHeight": 1024,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/admin/overview",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Overview",
+        "overflowX": -15,
+        "pageHeight": 1142,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/admin/orders/21",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "ORD-20261214-MH6X",
+        "overflowX": -15,
+        "pageHeight": 1174,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/admin/products",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Products",
+        "overflowX": -15,
+        "pageHeight": 7960,
+        "clipped": [
+          "Edit",
+          "Hide",
+          "Delete",
+          "Edit",
+          "Hide",
+          "Delete",
+          "Edit",
+          "Hide"
+        ],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/admin/categories",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Categories",
+        "overflowX": -15,
+        "pageHeight": 1024,
+        "clipped": [
+          "Rename",
+          "Delete",
+          "Rename",
+          "Delete",
+          "Rename",
+          "Delete",
+          "Rename",
+          "Delete"
+        ],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/admin/orders",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Orders",
+        "overflowX": -15,
+        "pageHeight": 2209,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/admin/customers",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Customers",
+        "overflowX": -15,
+        "pageHeight": 1024,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      }
+    ],
+    "834": [
+      {
+        "route": "/",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "A quieter desk, assembled from better parts.",
+        "overflowX": -15,
+        "pageHeight": 4936,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/products",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Every object we make",
+        "overflowX": -15,
+        "pageHeight": 23440,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/products?q=pen&sort=price_asc",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Every object we make",
+        "overflowX": -15,
+        "pageHeight": 8298,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/products/brass-task-lamp",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Brass Task Lamp",
+        "overflowX": -15,
+        "pageHeight": 3607,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/cart",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Review your desk",
+        "overflowX": -15,
+        "pageHeight": 2106,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/checkout",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Where should it go?",
+        "overflowX": -15,
+        "pageHeight": 2493,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/login",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Your desk, on file.",
+        "overflowX": -15,
+        "pageHeight": 1791,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/register",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Two minutes, then it is yours.",
+        "overflowX": -15,
+        "pageHeight": 2092,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/forgot-password",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "A reset link, not a security question.",
+        "overflowX": -15,
+        "pageHeight": 1571,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/track-order",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Track an order",
+        "overflowX": -15,
+        "pageHeight": 1560,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/support/shipping-returns",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Shipping and returns",
+        "overflowX": -15,
+        "pageHeight": 2155,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/studio/materials",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Materials",
+        "overflowX": -15,
+        "pageHeight": 1998,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/admin-login",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "The back room: stock, orders and the numbers behind them.",
+        "overflowX": -15,
+        "pageHeight": 1112,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/admin/overview",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Overview",
+        "overflowX": -15,
+        "pageHeight": 1120,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/admin/orders/21",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "ORD-20261214-MH6X",
+        "overflowX": -15,
+        "pageHeight": 1135,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/admin/products",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Products",
+        "overflowX": -15,
+        "pageHeight": 7960,
+        "clipped": [
+          "Edit",
+          "Hide",
+          "Delete",
+          "Edit",
+          "Hide",
+          "Delete",
+          "Edit",
+          "Hide"
+        ],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/admin/categories",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Categories",
+        "overflowX": -15,
+        "pageHeight": 1112,
+        "clipped": [
+          "Rename",
+          "Delete",
+          "Rename",
+          "Delete",
+          "Rename",
+          "Delete",
+          "Rename",
+          "Delete"
+        ],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/admin/orders",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Orders",
+        "overflowX": -15,
+        "pageHeight": 2181,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/admin/customers",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Customers",
+        "overflowX": -15,
+        "pageHeight": 1112,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      }
+    ],
+    "1024": [
+      {
+        "route": "/",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "A quieter desk, assembled from better parts.",
+        "overflowX": -15,
+        "pageHeight": 2800,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/products",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Every object we make",
+        "overflowX": -15,
+        "pageHeight": 11892,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/products?q=pen&sort=price_asc",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Every object we make",
+        "overflowX": -15,
+        "pageHeight": 4288,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/products/brass-task-lamp",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Brass Task Lamp",
+        "overflowX": -15,
+        "pageHeight": 1833,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/cart",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Review your desk",
+        "overflowX": -15,
+        "pageHeight": 1219,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/checkout",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Where should it go?",
+        "overflowX": -15,
+        "pageHeight": 1787,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/login",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Your desk, on file.",
+        "overflowX": -15,
+        "pageHeight": 1289,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/register",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Two minutes, then it is yours.",
+        "overflowX": -15,
+        "pageHeight": 1582,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/forgot-password",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "A reset link, not a security question.",
+        "overflowX": -15,
+        "pageHeight": 1257,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/track-order",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Track an order",
+        "overflowX": -15,
+        "pageHeight": 1042,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/support/shipping-returns",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Shipping and returns",
+        "overflowX": -15,
+        "pageHeight": 1636,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/studio/materials",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Materials",
+        "overflowX": -15,
+        "pageHeight": 1479,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/admin-login",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "The back room: stock, orders and the numbers behind them.",
+        "overflowX": -15,
+        "pageHeight": 768,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/admin/overview",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Overview",
+        "overflowX": -15,
+        "pageHeight": 932,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/admin/orders/21",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "ORD-20261214-MH6X",
+        "overflowX": -15,
+        "pageHeight": 817,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/admin/products",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Products",
+        "overflowX": -15,
+        "pageHeight": 7932,
+        "clipped": [
+          "Edit",
+          "Hide",
+          "Delete",
+          "Edit",
+          "Hide",
+          "Delete",
+          "Edit",
+          "Hide"
+        ],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/admin/categories",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Categories",
+        "overflowX": -15,
+        "pageHeight": 768,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/admin/orders",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Orders",
+        "overflowX": -15,
+        "pageHeight": 2181,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
+      },
+      {
+        "route": "/admin/customers",
+        "title": "MonoDesk — Workspace essentials, thoughtfully made",
+        "h1": "Customers",
+        "overflowX": -15,
+        "pageHeight": 956,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
       }
     ],
     "1280": [
@@ -172,80 +1227,100 @@
         "title": "MonoDesk — Workspace essentials, thoughtfully made",
         "h1": "A quieter desk, assembled from better parts.",
         "overflowX": -15,
-        "pageHeight": 2753,
-        "clipped": []
+        "pageHeight": 2813,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
       },
       {
         "route": "/products",
         "title": "MonoDesk — Workspace essentials, thoughtfully made",
         "h1": "Every object we make",
         "overflowX": -15,
-        "pageHeight": 2547,
-        "clipped": []
+        "pageHeight": 13155,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
       },
       {
         "route": "/products?q=pen&sort=price_asc",
         "title": "MonoDesk — Workspace essentials, thoughtfully made",
         "h1": "Every object we make",
         "overflowX": -15,
-        "pageHeight": 1275,
-        "clipped": []
+        "pageHeight": 4670,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
       },
       {
         "route": "/products/brass-task-lamp",
         "title": "MonoDesk — Workspace essentials, thoughtfully made",
         "h1": "Brass Task Lamp",
         "overflowX": -15,
-        "pageHeight": 1835,
-        "clipped": []
+        "pageHeight": 1912,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
       },
       {
         "route": "/cart",
         "title": "MonoDesk — Workspace essentials, thoughtfully made",
         "h1": "Review your desk",
         "overflowX": -15,
-        "pageHeight": 1176,
-        "clipped": []
+        "pageHeight": 1177,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
       },
       {
         "route": "/checkout",
         "title": "MonoDesk — Workspace essentials, thoughtfully made",
         "h1": "Where should it go?",
         "overflowX": -15,
-        "pageHeight": 1602,
-        "clipped": []
+        "pageHeight": 1745,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
       },
       {
         "route": "/login",
         "title": "MonoDesk — Workspace essentials, thoughtfully made",
         "h1": "Your desk, on file.",
         "overflowX": -15,
-        "pageHeight": 1276,
-        "clipped": []
+        "pageHeight": 1266,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
       },
       {
         "route": "/register",
         "title": "MonoDesk — Workspace essentials, thoughtfully made",
         "h1": "Two minutes, then it is yours.",
         "overflowX": -15,
-        "pageHeight": 1445,
-        "clipped": []
+        "pageHeight": 1559,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
       },
       {
         "route": "/forgot-password",
         "title": "MonoDesk — Workspace essentials, thoughtfully made",
         "h1": "A reset link, not a security question.",
         "overflowX": -15,
-        "pageHeight": 1225,
-        "clipped": []
+        "pageHeight": 1214,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
       },
       {
         "route": "/track-order",
         "title": "MonoDesk — Workspace essentials, thoughtfully made",
         "h1": "Track an order",
         "overflowX": -15,
-        "pageHeight": 1016,
-        "clipped": []
+        "pageHeight": 1019,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
       },
       {
         "route": "/support/shipping-returns",
@@ -253,7 +1328,9 @@
         "h1": "Shipping and returns",
         "overflowX": -15,
         "pageHeight": 1614,
-        "clipped": []
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
       },
       {
         "route": "/studio/materials",
@@ -261,7 +1338,9 @@
         "h1": "Materials",
         "overflowX": -15,
         "pageHeight": 1457,
-        "clipped": []
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
       },
       {
         "route": "/admin-login",
@@ -269,7 +1348,9 @@
         "h1": "The back room: stock, orders and the numbers behind them.",
         "overflowX": -15,
         "pageHeight": 900,
-        "clipped": []
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
       },
       {
         "route": "/admin/overview",
@@ -277,23 +1358,29 @@
         "h1": "Overview",
         "overflowX": -15,
         "pageHeight": 912,
-        "clipped": []
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
       },
       {
         "route": "/admin/orders/21",
         "title": "MonoDesk — Workspace essentials, thoughtfully made",
-        "h1": "ORD-20261214-JYNJ",
+        "h1": "ORD-20261214-MH6X",
         "overflowX": -15,
         "pageHeight": 900,
-        "clipped": []
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
       },
       {
         "route": "/admin/products",
         "title": "MonoDesk — Workspace essentials, thoughtfully made",
         "h1": "Products",
         "overflowX": -15,
-        "pageHeight": 1416,
-        "clipped": []
+        "pageHeight": 7876,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
       },
       {
         "route": "/admin/categories",
@@ -301,7 +1388,9 @@
         "h1": "Categories",
         "overflowX": -15,
         "pageHeight": 900,
-        "clipped": []
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
       },
       {
         "route": "/admin/orders",
@@ -309,147 +1398,186 @@
         "h1": "Orders",
         "overflowX": -15,
         "pageHeight": 1677,
-        "clipped": []
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
       },
       {
         "route": "/admin/customers",
         "title": "MonoDesk — Workspace essentials, thoughtfully made",
         "h1": "Customers",
         "overflowX": -15,
-        "pageHeight": 900,
-        "clipped": []
+        "pageHeight": 956,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
       },
       {
         "route": "/account",
         "title": "MonoDesk — Workspace essentials, thoughtfully made",
         "h1": "QA Customer",
         "overflowX": -15,
-        "pageHeight": 1599,
-        "clipped": []
+        "pageHeight": 1748,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
       },
       {
         "route": "/checkout-prefilled",
         "title": "MonoDesk — Workspace essentials, thoughtfully made",
         "h1": "Where should it go?",
         "overflowX": -15,
-        "pageHeight": 1602,
-        "clipped": []
-      },
-      {
-        "route": "/track-order-result",
-        "title": "MonoDesk — Workspace essentials, thoughtfully made",
-        "h1": "Track an order",
-        "overflowX": -15,
-        "pageHeight": 1420,
-        "clipped": []
+        "pageHeight": 1723,
+        "clipped": [],
+        "smallInputs": 0,
+        "smallTargets": 0
       }
     ]
   },
   "consoleErrors": [],
+  "authNoise": [],
   "pageErrors": [],
   "failedRequests": [
     {
-      "viewport": 1280,
+      "viewport": 360,
       "url": "http://localhost:5173/api/store/categories",
       "why": "net::ERR_ABORTED"
     },
     {
-      "viewport": 1280,
+      "viewport": 360,
       "url": "http://localhost:5173/api/store/categories",
       "why": "net::ERR_ABORTED"
     },
     {
-      "viewport": 1280,
+      "viewport": 360,
       "url": "http://localhost:5173/api/store/products",
       "why": "net::ERR_ABORTED"
     },
     {
-      "viewport": 1280,
+      "viewport": 360,
       "url": "http://localhost:5173/api/store/categories",
       "why": "net::ERR_ABORTED"
     },
     {
-      "viewport": 1280,
+      "viewport": 360,
       "url": "http://localhost:5173/api/store/categories",
       "why": "net::ERR_ABORTED"
     },
     {
-      "viewport": 1280,
+      "viewport": 360,
       "url": "http://localhost:5173/api/store/products",
       "why": "net::ERR_ABORTED"
     },
     {
-      "viewport": 1280,
+      "viewport": 360,
       "url": "http://localhost:5173/api/store/categories",
       "why": "net::ERR_ABORTED"
     },
     {
-      "viewport": 1280,
+      "viewport": 360,
       "url": "http://localhost:5173/api/store/categories",
       "why": "net::ERR_ABORTED"
     },
     {
-      "viewport": 1280,
+      "viewport": 360,
       "url": "http://localhost:5173/api/store/products?q=pen&sort=price_asc",
       "why": "net::ERR_ABORTED"
     },
     {
-      "viewport": 1280,
+      "viewport": 360,
       "url": "http://localhost:5173/api/store/categories",
       "why": "net::ERR_ABORTED"
     },
     {
-      "viewport": 1280,
+      "viewport": 360,
       "url": "http://localhost:5173/api/store/products/brass-task-lamp",
       "why": "net::ERR_ABORTED"
     },
     {
-      "viewport": 1280,
+      "viewport": 360,
       "url": "http://localhost:5173/api/store/categories",
       "why": "net::ERR_ABORTED"
     },
     {
-      "viewport": 1280,
+      "viewport": 360,
       "url": "http://localhost:5173/api/store/cart/preview",
       "why": "net::ERR_ABORTED"
     },
     {
-      "viewport": 1280,
+      "viewport": 360,
       "url": "http://localhost:5173/api/store/categories",
       "why": "net::ERR_ABORTED"
     },
     {
-      "viewport": 1280,
+      "viewport": 360,
       "url": "http://localhost:5173/api/store/categories",
       "why": "net::ERR_ABORTED"
     },
     {
-      "viewport": 1280,
+      "viewport": 360,
       "url": "http://localhost:5173/api/store/categories",
       "why": "net::ERR_ABORTED"
     },
     {
-      "viewport": 1280,
+      "viewport": 360,
       "url": "http://localhost:5173/api/store/categories",
       "why": "net::ERR_ABORTED"
     },
     {
-      "viewport": 1280,
+      "viewport": 360,
       "url": "http://localhost:5173/api/store/categories",
       "why": "net::ERR_ABORTED"
     },
     {
-      "viewport": 1280,
+      "viewport": 360,
       "url": "http://localhost:5173/api/store/categories",
       "why": "net::ERR_ABORTED"
     },
     {
-      "viewport": 1280,
+      "viewport": 360,
       "url": "http://localhost:5173/api/store/categories",
       "why": "net::ERR_ABORTED"
     }
   ],
   "shots": [
+    "docs/evidence/screenshots/390-home.png",
+    "docs/evidence/screenshots/390-products.png",
+    "docs/evidence/screenshots/390-products-q-pen-sort-price-asc.png",
+    "docs/evidence/screenshots/390-products-brass-task-lamp.png",
+    "docs/evidence/screenshots/390-cart.png",
+    "docs/evidence/screenshots/390-checkout.png",
+    "docs/evidence/screenshots/390-login.png",
+    "docs/evidence/screenshots/390-register.png",
+    "docs/evidence/screenshots/390-forgot-password.png",
+    "docs/evidence/screenshots/390-track-order.png",
+    "docs/evidence/screenshots/390-support-shipping-returns.png",
+    "docs/evidence/screenshots/390-studio-materials.png",
+    "docs/evidence/screenshots/390-admin-login.png",
+    "docs/evidence/screenshots/390-admin-overview.png",
+    "docs/evidence/screenshots/390-admin-orders-21.png",
+    "docs/evidence/screenshots/390-admin-products.png",
+    "docs/evidence/screenshots/390-admin-categories.png",
+    "docs/evidence/screenshots/390-admin-orders.png",
+    "docs/evidence/screenshots/390-admin-customers.png",
+    "docs/evidence/screenshots/768-home.png",
+    "docs/evidence/screenshots/768-products.png",
+    "docs/evidence/screenshots/768-products-q-pen-sort-price-asc.png",
+    "docs/evidence/screenshots/768-products-brass-task-lamp.png",
+    "docs/evidence/screenshots/768-cart.png",
+    "docs/evidence/screenshots/768-checkout.png",
+    "docs/evidence/screenshots/768-login.png",
+    "docs/evidence/screenshots/768-register.png",
+    "docs/evidence/screenshots/768-forgot-password.png",
+    "docs/evidence/screenshots/768-track-order.png",
+    "docs/evidence/screenshots/768-support-shipping-returns.png",
+    "docs/evidence/screenshots/768-studio-materials.png",
+    "docs/evidence/screenshots/768-admin-login.png",
+    "docs/evidence/screenshots/768-admin-overview.png",
+    "docs/evidence/screenshots/768-admin-orders-21.png",
+    "docs/evidence/screenshots/768-admin-products.png",
+    "docs/evidence/screenshots/768-admin-categories.png",
+    "docs/evidence/screenshots/768-admin-orders.png",
+    "docs/evidence/screenshots/768-admin-customers.png",
     "docs/evidence/screenshots/1280-home.png",
     "docs/evidence/screenshots/1280-products.png",
     "docs/evidence/screenshots/1280-products-q-pen-sort-price-asc.png",
@@ -473,26 +1601,7 @@
     "docs/evidence/screenshots/1280-order-confirmation.png",
     "docs/evidence/screenshots/1280-account.png",
     "docs/evidence/screenshots/1280-checkout-prefilled.png",
-    "docs/evidence/screenshots/1280-track-order-result.png",
-    "docs/evidence/screenshots/375-home.png",
-    "docs/evidence/screenshots/375-products.png",
-    "docs/evidence/screenshots/375-products-q-pen-sort-price-asc.png",
-    "docs/evidence/screenshots/375-products-brass-task-lamp.png",
-    "docs/evidence/screenshots/375-cart.png",
-    "docs/evidence/screenshots/375-checkout.png",
-    "docs/evidence/screenshots/375-login.png",
-    "docs/evidence/screenshots/375-register.png",
-    "docs/evidence/screenshots/375-forgot-password.png",
-    "docs/evidence/screenshots/375-track-order.png",
-    "docs/evidence/screenshots/375-support-shipping-returns.png",
-    "docs/evidence/screenshots/375-studio-materials.png",
-    "docs/evidence/screenshots/375-admin-login.png",
-    "docs/evidence/screenshots/375-admin-overview.png",
-    "docs/evidence/screenshots/375-admin-orders-22.png",
-    "docs/evidence/screenshots/375-admin-products.png",
-    "docs/evidence/screenshots/375-admin-categories.png",
-    "docs/evidence/screenshots/375-admin-orders.png",
-    "docs/evidence/screenshots/375-admin-customers.png"
+    "docs/evidence/screenshots/1280-order-confirmation-international.png"
   ],
   "flow": [
     {
@@ -500,28 +1609,86 @@
       "title": "MonoDesk — Workspace essentials, thoughtfully made",
       "h1": "Review your desk",
       "overflowX": -15,
-      "pageHeight": 1176,
-      "clipped": []
+      "pageHeight": 1177,
+      "clipped": [],
+      "smallInputs": 0,
+      "smallTargets": 0
     },
     {
-      "url": "http://localhost:5173/order/ORD-20261214-DMX4"
+      "url": "http://localhost:5173/checkout"
     },
     {
       "route": "/order-confirmation",
       "title": "MonoDesk — Workspace essentials, thoughtfully made",
-      "h1": "Thank you, Marisol.",
+      "h1": "Where should it go?",
       "overflowX": -15,
-      "pageHeight": 1334,
-      "clipped": []
+      "pageHeight": 1852,
+      "clipped": [],
+      "smallInputs": 0,
+      "smallTargets": 0
     }
   ],
+  "checks": {
+    "smallInputs": [],
+    "smallTargets": [],
+    "password": {
+      "mismatchShown": true,
+      "meterLabels": [
+        "Very strong"
+      ],
+      "weakLabels": [
+        "Weak"
+      ],
+      "strongLabels": [
+        "Very strong"
+      ]
+    },
+    "registration": {
+      "us": {
+        "url": "http://localhost:5173/account",
+        "placeholder": "415 555 0132",
+        "contactNumber": "+14155550132",
+        "country": "US",
+        "email": "qa.mismatch.1797237002811@monodesk.demo"
+      },
+      "gb": {
+        "url": "http://localhost:5173/account",
+        "placeholder": "7400 123456",
+        "contactNumber": "+447700900123",
+        "country": "GB"
+      }
+    },
+    "usCheckout": {
+      "payments": [
+        "Bank Transfer"
+      ],
+      "url": "http://localhost:5173/order/ORD-20261214-D3EN",
+      "body": "Skip to content\nFREE METRO MANILA DELIVERY OVER PHP 2,000 · SHIPS IN TWO WORKING DAYS\nMonoDesk.\nSHOP ALL\nDESK ACCESSORIES\nLIGHTING\nPAPER GOODS\nWRITING TOOLS\nSIGN IN\nCART\n0\n\nCHECKOUT\n\nWhere should it go?\n\nWe ship worldwide. We confirm stock and pricing again the moment you place the order.\n\nCONTACT\nFull name\n*\nEmail\n*\n\nOrder receipt goes here.\n\nPhone number\n*\nAE +971\nAR +54\nAT +43\nAU +61\nBD +880\nBE +32\nBH +973\nBR +55\nCA +1\nCH +41\nCL +56\nCN +86\nCO +57\nCZ +420\nDE +49\nDK +45\nEG +20\nES +34\nFI +358\nFR +33\nGB +44\nGH +233\nGR +30\nHK +852\nHU +36\nID +62\nIE +353\nIL +972\nIN +91\nIT +39\nJP +81\nKE +254\nKR +82"
+    },
+    "gbCheckout": {}
+  },
+  "violations": [],
   "checkoutPrefill": {
     "name": "QA Customer",
     "email": "qa.customer@monodesk.demo",
-    "address": "Unit 12C The Lerato Tower, Makati"
+    "address": "Unit 12C The Lerato Tower, 118 Dela Rosa Street, Legazpi Village, Makati City 1229"
   },
-  "tracked": {
-    "orderNumber": "ORD-20261214-DMX4",
-    "url": "http://localhost:5173/track-order"
+  "summary": {
+    "auditedPages": 135,
+    "viewports": [
+      360,
+      390,
+      430,
+      768,
+      834,
+      1024,
+      1280
+    ],
+    "screenshots": 62,
+    "consoleErrors": 0,
+    "pageErrors": 0,
+    "overflow": [],
+    "mobilePagesWithSmallInputs": 0,
+    "mobilePagesWithSmallTargets": 0
   }
 }

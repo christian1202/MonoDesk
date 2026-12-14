@@ -7,7 +7,7 @@ const DIR = resolve("docs/evidence/video");
 mkdirSync(DIR, { recursive: true });
 
 const ADMIN = { email: "admin@monodesk.demo", password: "MonoDeskDemo2026" };
-const CUSTOMER = { email: "qa.customer@monodesk.demo", password: "DeskCustomer2026" };
+const CUSTOMER = { email: "qa.customer@monodesk.demo", password: "DeskCustomer2026!" };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function cardHtml(title, lines) {
@@ -67,7 +67,7 @@ async function recordDesktop(browser) {
   await scrollThrough(page, 620);
 
   await showCard(
-    "1 - Browsing 27 products",
+    "1 - Browsing 88 products",
     "Search, category filter and price sort across four shelves. Filtering and aggregation run in SQL, not in the browser.",
     2400,
   );
@@ -140,6 +140,11 @@ async function recordDesktop(browser) {
   );
   await page.goto(BASE + "/checkout", { waitUntil: "networkidle" });
   await wait(2200);
+  // Show the international rule: a US delivery offers bank transfer only.
+  await page.selectOption('select[name="deliveryCountry"]', "US").catch(() => {});
+  await wait(2200);
+  await page.selectOption('select[name="deliveryCountry"]', "PH").catch(() => {});
+  await wait(1400);
   await page.getByText("E-Wallet", { exact: false }).first().click().catch(() => {});
   await wait(900);
   await page.getByRole("button", { name: /place order/i }).first().click();
@@ -262,18 +267,20 @@ async function recordDesktop(browser) {
   await scrollThrough(page, 460);
 
   await showCard(
-    "12 - Responsive at 375 and 1280",
+    "12 - Responsive at phone, tablet and desktop",
     "Desktop tables become stacked cards on phones; nothing overflows or clips.",
     2400,
   );
   await page.goto(BASE + "/", { waitUntil: "networkidle" });
   await wait(2200);
-  await page.setViewportSize({ width: 700, height: 800 });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await wait(1800);
+  await page.setViewportSize({ width: 768, height: 1024 });
   await wait(1800);
 
   await showCard(
     "MonoDesk - built for the CubeTech assessment",
-    "React + Vite + Tailwind on the client, Hono + Drizzle + D1 on the server, one Worker serving both.<br/>100 API acceptance checks pass; the UI sweep reports zero console errors.",
+    "React + Vite + Tailwind on the client, Hono + Drizzle + D1 on the server, one Worker serving both.<br/>107 API acceptance checks pass; the UI sweep reports zero console errors.",
     4200,
   );
 
@@ -283,11 +290,11 @@ async function recordDesktop(browser) {
 
 async function recordMobile(browser) {
   const context = await browser.newContext({
-    viewport: { width: 375, height: 812 },
+    viewport: { width: 390, height: 844 },
     isMobile: true,
     hasTouch: true,
     deviceScaleFactor: 2,
-    recordVideo: { dir: DIR, size: { width: 375, height: 812 } },
+    recordVideo: { dir: DIR, size: { width: 390, height: 844 } },
   });
   const page = await context.newPage();
   const video = page.video();

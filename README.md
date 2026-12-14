@@ -4,8 +4,9 @@ A single-origin e-commerce application for a fictional Manila desk-goods studio,
 
 One Cloudflare Worker serves both the React storefront and the JSON API from the same origin. There is no separate backend, no second deployment and no CORS layer: `/api/*` runs in the Worker, everything else is served from Static Assets with SPA fallback.
 
-- **Storefront:** catalogue with SQL-backed search / category filter / price sort, product pages with related items, a server-price-checked cart, guest or signed-in checkout, an order confirmation, guest order tracking, and seven storefront content pages.
-- **Customer accounts:** register, sign in, "remember me for 30 days", forgot/reset password, a profile page with saved delivery details, password change, and order history. Checkout works without an account; signing in only saves details and history.
+- **Storefront:** an 88-product catalogue with SQL-backed search / category filter / price sort, product pages with a three-view photograph gallery and related items, a server-price-checked cart, guest or signed-in checkout, an order confirmation, guest order tracking, and seven storefront content pages.
+- **Customer accounts:** register with a password rule set and a live strength meter, sign in, "remember me for 30 days", forgot/reset password, a profile page with saved delivery details and a country calling code, password change, and order history. Checkout works without an account; signing in only saves details and history.
+- **International delivery:** 61 destination countries, phone numbers stored as E.164 with per-country length checks, and cash on delivery restricted to the Philippines (everything else pays by bank transfer).
 - **Admin console:** cookie-authenticated dashboard with six KPIs, product and category CRUD, an order lifecycle with a real status machine, one-time stock restoration on cancellation, and a customer list derived from orders.
 
 > **Live deployment:** <https://monodesk.flowcheck.workers.dev> - the same Worker build, backed by a Cloudflare D1 database created for this assessment and seeded with the catalogue below. The admin console is at `/admin`; both demo logins are under [Demo credentials](#demo-credentials).
@@ -46,13 +47,17 @@ One Cloudflare Worker serves both the React storefront and the JSON API from the
 | Client | React 19 + Vite + TypeScript | Fast HMR, route-level code splitting |
 | Styling | Tailwind CSS v4 (`theme` tokens) | Plain CSS output, no component library |
 | Routing | React Router 7 | Storefront and lazy-loaded admin bundle |
-| Passwords | Web Crypto PBKDF2-SHA256, 150,000 iterations | No native dependencies in the Workers runtime |
+| Passwords | Web Crypto PBKDF2-SHA256, 100,000 iterations | The brief's floor and the Workers runtime's ceiling - no native dependencies |
 | Admin sessions | HMAC-SHA256 signed stateless cookie | HttpOnly, Secure, SameSite=Lax, 4 hour expiry |
 | Customer sessions | Random 256-bit token, SHA-256 hashed at rest | Revocable server-side; 12 hours, or 30 days with "remember me" |
 | Images | Local WebP, 1200x900, three views per product, 7-46 KB | Explicit dimensions, lazy loading, thumbnail gallery, no external image host |
 | Tests | Node + tsx acceptance harness, Playwright for UI evidence | No test framework overhead |
 
 No UI kit, no animation library, no lodash, no CSS-in-JS. Everything is hand-built from Tailwind tokens in `src/client/index.css`.
+
+**One visual system.** Three radius roles and one border colour are tokens, not per-component choices: `--radius-control` (10 px) for inputs, selects, textareas and buttons; `--radius-surface` (14 px) for cards, tiles, alerts and thumbnails; `--radius-panel` (20 px) for page-level panels such as the auth card and the cart summary. `--radius-pill` is reserved for badges, avatars and counters. Every control shares `border-line-strong` and the same 3 px accent focus ring, so a login field and an admin filter are drawn by one rule.
+
+**Two typefaces.** A serif (`--font-display`, Georgia and the Iowan/Palatino/Noto Serif stack) for headings and display numbers, and the platform UI sans (`--font-sans`) for everything else, including form controls and tabular figures. No webfont is downloaded, so there is no font-swap flicker and no third-party connection on first paint.
 
 ## Architecture
 
@@ -84,16 +89,16 @@ The admin bundle is loaded with `React.lazy` plus a single `Suspense` boundary i
 
 ## Data model
 
-Eight tables. Catalog and orders live in `migrations/0001_init.sql`, accounts in `migrations/0002_accounts.sql` and product galleries in `migrations/0003_product_images.sql`. All are mirrored in `src/server/db/schema.ts`.
+Eight tables. Catalog and orders live in `migrations/0001_init.sql`, accounts in `migrations/0002_accounts.sql`, product galleries in `migrations/0003_product_images.sql` and international delivery in `migrations/0004_international.sql`. All are mirrored in `src/server/db/schema.ts`.
 
 | Table | Key columns | Integrity |
 | --- | --- | --- |
 | `categories` | `id`, `name` (UNIQUE COLLATE NOCASE), `slug` (UNIQUE), `created_at` | Case-insensitive duplicate names impossible |
 | `products` | `id`, `category_id` FK, `name`, `slug` UNIQUE, `description`, `image_url`, `price_centavos`, `stock`, `is_active`, timestamps | `CHECK price_centavos > 0`, `CHECK stock >= 0`, `CHECK is_active IN (0,1)`, FK `ON DELETE RESTRICT`, index `(is_active, category_id, price_centavos)` |
 | `product_images` | `id`, `product_id` FK CASCADE, `image_url`, `alt_text`, `position`, `created_at` | `CHECK position >= 0`, UNIQUE `(product_id, position)`, deleted with its product |
-| `orders` | `id`, `order_number` UNIQUE, customer fields, `customer_email_normalized`, `payment_method`, `notes`, `status`, `total_centavos`, `user_id` FK SET NULL, timestamps | `CHECK payment_method IN (...)`, `CHECK status IN (...)` with `DEFAULT 'Pending'`, `CHECK total_centavos > 0`, indexes on `created_at DESC`, `status`, `customer_email_normalized`, `user_id` |
+| `orders` | `id`, `order_number` UNIQUE, customer fields, `delivery_country` (ISO-3166 alpha-2, `NOT NULL DEFAULT 'PH'`), `customer_email_normalized`, `payment_method`, `notes`, `status`, `total_centavos`, `user_id` FK SET NULL, timestamps | `CHECK payment_method IN (...)`, `CHECK status IN (...)` with `DEFAULT 'Pending'`, `CHECK total_centavos > 0`, indexes on `created_at DESC`, `status`, `customer_email_normalized`, `delivery_country`, `user_id` |
 | `order_items` | `id`, `order_id` FK CASCADE, `product_id` FK RESTRICT, `product_name_snapshot`, `unit_price_centavos`, `quantity`, `line_total_centavos` | `CHECK` on every money and quantity column |
-| `users` | `id`, `name`, `email`, `email_normalized` UNIQUE, `password_hash`, `contact_number`, `delivery_address`, timestamps | Case-insensitive email uniqueness, PBKDF2 hash string only |
+| `users` | `id`, `name`, `email`, `email_normalized` UNIQUE, `password_hash`, `contact_number` (stored E.164), `delivery_country`, `delivery_address`, timestamps | Case-insensitive email uniqueness, PBKDF2 hash string only |
 | `user_sessions` | `id` (SHA-256 of the cookie token), `user_id` FK CASCADE, `expires_at`, `remember`, `created_at` | Delete cascade on user; index on `user_id` and `expires_at` |
 | `password_resets` | `token_hash` PK, `user_id` FK CASCADE, `expires_at`, `used_at`, `created_at` | Single-use, 30 minute lifetime |
 
@@ -136,6 +141,10 @@ Invalid or backward transitions return `409 INVALID_TRANSITION` with `details.al
 
 **Accounts are additive.** Guest checkout stays the default path. A signed-in checkout stores `user_id` on the order, which is what makes order history work. Sessions live in `user_sessions` keyed by the SHA-256 of the cookie token, so signing out (or changing the password) revokes them server-side. "Remember me" switches the cookie and row lifetime from 12 hours to 30 days. Password reset tokens are random, stored hashed, single-use, valid for 30 minutes, and resetting a password deletes every session for that user.
 
+**Passwords are checked by rule, on both sides.** `src/shared/password.ts` holds the single rule set - at least 8 characters with a lowercase letter, an uppercase letter, a digit and a symbol - and both the Zod schema and the React form read it. The account and registration forms show a live strength meter, ask for the password twice, and only report "Passwords do not match." once the confirmation is at least as long as the password, so the message never fires on a half-typed field. Submit is never disabled: pressing it surfaces exactly which rule failed, which is friendlier than a dead button.
+
+**International delivery is data, not a branch in the form.** `src/shared/countries.ts` lists 61 destination countries with their dial code, the minimum and maximum national-number length, and an example number. `src/shared/phone.ts` validates on digit count rather than on a per-country pattern and stores E.164 (`+14155550132`), which is what makes the number usable on a label later. Payment follows the destination: cash on delivery is Philippines-only, so a non-PH order that asks for it is rejected server-side with `422 PAYMENT_METHOD_UNAVAILABLE` and the checkout radio list only offers bank transfer.
+
 **Order tracking is a two-factor lookup.** `POST /api/store/orders/track` requires the exact order number and the email used at checkout; either one alone returns `404 ORDER_NOT_FOUND`. The signed-in account route (`GET /api/account/orders/:orderNumber`) is scoped by `user_id` instead.
 
 ## Project structure
@@ -147,13 +156,14 @@ scripts/seed.ts                 Idempotent seed (catalog + demo customer), local
 scripts/reset-db.ts             Wipes local D1 state, then re-migrate and re-seed
 scripts/hash-password.ts        PBKDF2 hash generator for ADMIN_PASSWORD_HASH
 migrations/0003_product_images.sql  product_images: one row per gallery view
-scripts/catalog-data.ts         The 27-product catalogue: names, prices, stock, alt text
+migrations/0004_international.sql    orders.delivery_country, users.delivery_country, index
+scripts/catalog-data.ts         The 88-product catalogue: names, prices, stock, alt text
 scripts/render-products.py      Renders the three gallery views per product to WebP
-scripts/test-api.ts             101-check acceptance suite against a running dev server
-scripts/ui-check.mjs            Playwright sweep: screenshots, console errors, overflow
+scripts/test-api.ts             107-check acceptance suite against a running dev server
+scripts/ui-check.mjs            Playwright sweep: 7 viewports, screenshots, console errors, overflow, iOS-zoom and touch-target checks
 scripts/record-demo.mjs         Playwright screen recording of the walkthrough
 scripts/assemble-video.mjs      Concatenates the recordings into docs/evidence/video/monodesk-demo.mp4
-src/shared/                     money.ts, order-rules.ts, schemas.ts, dto.ts (no dependencies)
+src/shared/                     money.ts, order-rules.ts, password.ts, phone.ts, countries.ts, schemas.ts, dto.ts (no dependencies)
 src/server/index.ts             Worker entry: middleware, route mounts, error mapping
 src/server/routes/              store.ts, admin.ts, auth.ts, account.ts - thin HTTP adapters
 src/server/services/            catalog.ts, orders.ts, metrics.ts, accounts.ts, mail.ts
@@ -161,7 +171,7 @@ src/server/db/                  schema.ts, client.ts
 src/server/lib/                 errors, crypto, password, session, user-session, rate-limit, slug, time, http
 src/server/middleware/          security.ts, admin-auth.ts, session.ts, db.ts
 src/client/                     main.tsx, App.tsx, components/, lib/, pages/store/, pages/admin/
-public/images/products/         81 rendered WebP images (27 products x 3 views, 1200x900, 7-46 KB)
+public/images/products/         264 rendered WebP images (88 products x 3 views, 1200x900, 7-46 KB)
 docs/evidence/                  screenshots, test log, video, sweep report
 `@
 
@@ -179,7 +189,7 @@ openssl rand -base64 32                       # paste into SESSION_SECRET
 
 # 2. database
 npm run db:migrate                            # applies migrations/ to local D1
-npm run db:seed                               # 4 categories, 27 products with galleries, 1 demo customer
+npm run db:seed                               # 4 categories, 88 products with galleries, 1 demo customer
 
 # 3. dev server (Worker + Vite in one process, http://localhost:5173)
 npm run dev
@@ -197,7 +207,7 @@ npm run deploy           # build + wrangler deploy
 
 npm run db:migrate:remote   # apply migrations to the remote D1
 npm run db:seed:remote      # seed the remote D1
-npm run test:api            # 101 acceptance checks against the running dev server
+npm run test:api            # 107 acceptance checks against the running dev server
 npm run test:ui             # screenshots plus console/overflow audit (Playwright)
 npm run evidence:video      # records the demo walkthrough (desktop + mobile)
 npm run evidence:mp4        # assembles those recordings into the demo MP4
@@ -214,7 +224,7 @@ Secrets live in `.dev.vars` locally (git-ignored) and in `wrangler secret put` i
 | Variable | Purpose | Notes |
 | --- | --- | --- |
 | `ADMIN_EMAIL` | The single admin account | Compared to the session payload |
-| `ADMIN_PASSWORD_HASH` | PBKDF2 string `pbkdf2-sha256$iterations$saltB64$hashB64` | 150,000 iterations, 256-bit output |
+| `ADMIN_PASSWORD_HASH` | PBKDF2 string `pbkdf2-sha256$iterations$saltB64$hashB64` | 100,000 iterations, 256-bit output |
 | `SESSION_SECRET` | HMAC-SHA256 key for the admin cookie | 32+ random bytes, base64 |
 | `APP_ENV` | `development` or `production` | In production the forgot-password response never echoes a reset link |
 | `APP_ORIGIN` | Public origin, e.g. `https://monodesk.example` | Used to build reset links |
@@ -230,8 +240,9 @@ These values are already set as Worker secrets on the live deployment. Locally t
 `npm run db:seed` is idempotent (`ON CONFLICT (slug) DO UPDATE` for catalog rows, `ON CONFLICT DO NOTHING` for the demo user) and inserts:
 
 - **4 categories:** Desk Accessories, Writing Tools, Paper Goods, Lighting.
-- **27 products**, each with three rendered gallery views, alt text, a description and a price in centavos.
+- **88 products** across four shelves (28 desk accessories, 22 writing tools, 21 paper goods, 17 lighting), each with three rendered gallery views, alt text, a description and a price in centavos.
 - **1 inactive product:** Oak Pen Tray (hidden from the storefront, visible in the admin console).
+- **Re-seeding refreshes the demo customer.** The account row is upserted, so a password-policy change can rotate the demo hash without a manual `DELETE`.
 - **1 active product with zero stock:** Walnut Monitor Riser - it lists on the storefront, cannot be added to the cart, and produces an `out_of_stock` preview issue.
 - **A photo gallery per product:** the product page shows a thumbnail strip (arrow-key navigable, ARIA labelled), a "1 / 3" counter and a distinct `alt` for every view; the admin form edits the set as one URL per line, cover first.
 - **1 customer account:** `qa.customer@monodesk.demo` (see demo credentials) with saved contact details.
@@ -255,7 +266,7 @@ The live instance runs at <https://monodesk.flowcheck.workers.dev>, Worker name 
 ```bash
 npx wrangler d1 create monodesk-db          # once: prints the database_id for wrangler.jsonc
 npm run db:migrate:remote                   # 0001_init, 0002_accounts, 0003_product_images
-npm run db:seed:remote                      # 4 categories, 27 products with galleries, demo customer
+npm run db:seed:remote                      # 4 categories, 88 products with galleries, demo customer
 printf '%s' "$ADMIN_EMAIL"          | npx wrangler secret put ADMIN_EMAIL
 printf '%s' "$ADMIN_PASSWORD_HASH"  | npx wrangler secret put ADMIN_PASSWORD_HASH
 printf '%s' "$SESSION_SECRET"       | npx wrangler secret put SESSION_SECRET
@@ -292,7 +303,7 @@ The orders created by that smoke test were cancelled and then deleted, so the li
 
 `@
 Email:    qa.customer@monodesk.demo
-Password: DeskCustomer2026
+Password: DeskCustomer2026!
 `@
 
 Registration, "remember me", forgot password and password reset are all real flows. Without `RESEND_API_KEY` the reset flow cannot send email, so in development `POST /api/auth/forgot` returns the reset link in the response and the UI shows it as a "Local development link". With a key, the link is emailed instead and never returned to the browser.
@@ -318,7 +329,7 @@ All endpoints are JSON. Errors share one shape: `{ "error": { "code", "message",
 | GET | `/api/store/products` | `?q=&category=&sort=price_asc|price_desc` - active products only, all filters combine in one query |
 | GET | `/api/store/products/:slug` | Product plus up to 3 related active products from the same category |
 | POST | `/api/store/cart/preview` | Merges duplicates, re-checks stock/active/price, returns per-line issues |
-| POST | `/api/store/orders` | Creates the order atomically; `409` with `details.changes` when the cart moved |
+| POST | `/api/store/orders` | Creates the order atomically; `409` with `details.changes` when the cart moved. Takes `deliveryCountry` (default `PH`); a non-PH order paying cash on delivery gets `422 PAYMENT_METHOD_UNAVAILABLE` |
 | POST | `/api/store/orders/track` | `{orderNumber, email}`; `404` unless both match |
 | GET | `/api/health` | Liveness for the test harness |
 
@@ -326,11 +337,11 @@ All endpoints are JSON. Errors share one shape: `{ "error": { "code", "message",
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| POST | `/api/auth/register` | `201` with the session cookie set; `409 EMAIL_TAKEN` on a duplicate |
+| POST | `/api/auth/register` | `201` with the session cookie set; `409 EMAIL_TAKEN` on a duplicate; `400` when the password misses a rule or the number does not fit its country |
 | POST | `/api/auth/login` | `{email, password, remember}`; rate limited per IP |
 | POST | `/api/auth/logout` | Deletes the session row and clears the cookie |
 | GET | `/api/auth/me` | `200 {user}` or `200 {user: null}` - never a 401 on page load |
-| PATCH | `/api/auth/profile` | Name, contact number, delivery address |
+| PATCH | `/api/auth/profile` | Name, contact number (stored E.164), delivery country and address |
 | POST | `/api/auth/password` | Change password; requires the current one, revokes other sessions |
 | POST | `/api/auth/forgot` | Always `200`; returns `resetUrl` only when no mail provider is configured |
 | POST | `/api/auth/reset` | `{token, password}`; single-use, 30 minutes |
@@ -356,7 +367,7 @@ All endpoints are JSON. Errors share one shape: `{ "error": { "code", "message",
 
 ## Testing and evidence
 
-**API acceptance suite - `npm run test:api`, 101 checks, all passing.**
+**API acceptance suite - `npm run test:api`, 107 checks, all passing.**
 
 `@
 Store catalogue        combined q + category + sort, inactive hidden, invalid sort 400, empty result
@@ -376,20 +387,22 @@ Tracking               matching details 200, wrong email 404, another customer 4
 Security               cross-origin POST 403, 429 with retry-after on brute force, JSON 404, CSP/XFO headers
 `@
 
-**UI sweep - `npm run test:ui`.** Drives real Chromium at 1280x900 and 375x812 across every storefront, account and admin route, then asserts: zero console errors, zero uncaught page errors, no horizontal overflow, no controls clipped outside the viewport, one `h1` per page. It registers a customer, walks a real purchase (product -> cart -> checkout -> confirmation), verifies checkout pre-fill from the saved profile, tracks the guest order on `/track-order`, and signs in to the console. Last run: 43 audited pages (43 screenshot files at 1280 px and 375 px), 0 console errors, 0 page errors, no layout issues.
+**UI sweep - `npm run test:ui`.** Drives real Chromium at seven viewports - 360x780, 390x844, 430x932, 768x1024, 834x1112, 1024x768 and 1280x900 - across every storefront, account and admin route, then asserts per page: zero console errors, zero uncaught page errors, no horizontal overflow, no controls clipped outside the viewport, one `h1`, and on phones that no text field computes below 16 px (the iOS focus-zoom threshold) and no tap target is under 44 px. It registers a customer with a mismatched confirmation, checks the strength meter, registers a US and a GB phone number and confirms both are stored as E.164, walks a real purchase (product -> cart -> checkout -> confirmation), verifies checkout pre-fill from the saved profile, places an international order and confirms only Bank Transfer is offered, tracks the guest order on `/track-order`, and signs in to the console. Last run: 135 audited pages at seven widths, 63 screenshot files at 390, 768 and 1280 px, 0 console errors, 0 page errors, no layout issues, 0 fields under 16 px on a phone.
 
 **Evidence folder - `docs/evidence/`:**
 
-- `api-test-log.txt` - full output of the last passing suite (101/101).
+- `api-test-log.txt` - full output of the last passing suite (107/107).
 - `ui-report.json` and `test-log.txt` - the UI sweep summary and the verification transcript.
 - `screenshots/` - every storefront, account and admin page at desktop and mobile width, plus the order confirmation from a live checkout.
-- `video/monodesk-demo.mp4` - the recorded walkthrough (a desktop pass and a mobile pass), assembled into one 3 min 38 s MP4.
+- `video/monodesk-demo.mp4` - the recorded walkthrough (a desktop pass and a mobile pass), assembled into one 3 min 52 s MP4.
 - `live/` - four captures of the deployed origin (home, catalogue, product gallery, mobile home), 0 console errors and no horizontal overflow.
 - `README.md` - the index that maps each check in the brief to its evidence file.
 
 ## Responsive and accessibility notes
 
-- Breakpoints are exercised at exactly 375 px and 1280 px. Admin tables become stacked cards below `md`; there is no horizontal page scroll at either width.
+- Seven widths are exercised at runtime: 360, 390 and 430 px (phones), 768 and 834 px (tablets), 1024 and 1280 px (desktop). Admin tables become stacked cards below `md`; there is no horizontal page scroll at any width.
+- On phones every text field computes at least 16 px, so iOS Safari does not zoom a focused input, and every control is at least 44 px tall. Buttons, steppers and filter pills all grow on small screens and shrink from `sm` up.
+- The type system is two families and no webfont: a serif display face for headings and a system sans for interface text, so nothing waits on a font download.
 - Every product image carries `width`/`height` (1200x900), `loading="lazy"` below the fold and a real `alt`.
 - One `h1` per page, labelled form fields, `aria-label` on icon buttons, a visible skip link, and a 2 px accent `focus-visible` outline.
 - Errors are announced with `role="alert"`; buttons expose a disabled/loading state instead of silently ignoring clicks.
@@ -399,7 +412,7 @@ Security               cross-origin POST 403, 429 with retry-after on brute forc
 ## Security notes
 
 - Admin session cookies are signed with HMAC-SHA256, `HttpOnly`, `Secure`, `SameSite=Lax`, scoped to `/api/admin`, 4 hour expiry. Customer cookies use a separate name, `/` path and random server-side sessions.
-- Passwords are PBKDF2-SHA256 with a random 16-byte salt and 150,000 iterations, compared in constant time. Admin login checks both email and password unconditionally, so timing does not reveal which one was wrong.
+- Passwords are PBKDF2-SHA256 with a random 16-byte salt and 100,000 iterations (Cloudflare's Web Crypto rejects anything above 100,000, and the brief's floor is exactly that), compared in constant time. Admin login checks both email and password unconditionally, so timing does not reveal which one was wrong.
 - Password reset tokens are 256-bit random values stored only as SHA-256 hashes, single-use and time-limited; changing a password revokes every other session.
 - Rate limits: admin login 5/min, customer auth 20/min, order creation and tracking 10/min per IP, all via Cloudflare rate-limit bindings, returning `429` with `Retry-After`.
 - Every state-changing `/api/*` request is origin-guarded: cross-site `Sec-Fetch-Site` or a mismatched `Origin` is rejected with `403`.
@@ -410,13 +423,13 @@ Security               cross-origin POST 403, 429 with retry-after on brute forc
 ## Limitations and deliberate deviations
 
 - **Rate-limit windows are burst, not long.** The brief asked for 5 logins per 15 minutes and 10 orders per 10 minutes. Cloudflare's rate-limit binding only accepts 10 s or 60 s periods, so the app enforces 5/min and 10/min and leaves the longer windows to a WAF rule - documented here rather than faked with a counter table, which would add a write to every login.
-- **Deployed, but to a `workers.dev` subdomain.** The live instance is <https://monodesk.flowcheck.workers.dev> on Cloudflare's free plan; no custom domain was attached because the studio, the brand and the contact details are fictional. Deployment packaging reports `Total Upload: 446.05 KiB / gzip: 94.63 KiB` and 94 static asset files, and the free-plan limits (100k requests/day, 5 GB D1) are far above assessment traffic.
+- **Deployed, but to a `workers.dev` subdomain.** The live instance is <https://monodesk.flowcheck.workers.dev> on Cloudflare's free plan; no custom domain was attached because the studio, the brand and the contact details are fictional. Deployment packaging reports `Total Upload: 454.23 KiB / gzip: 96.48 KiB` and 282 static asset files, and the free-plan limits (100k requests/day, 5 GB D1) are far above assessment traffic.
 - **One admin account.** No roles, no invitations - the brief asked for a single signed-cookie admin. Customer accounts are separate and self-service.
 - **No payment gateway.** Payment methods are recorded on the order; no money is charged.
 - **Email needs a provider.** With `RESEND_API_KEY` + `MAIL_FROM` password reset emails are sent through Resend. Without them, development returns the reset link in the API response and the UI labels it as a local development link.
 - **No pagination** on admin lists - the seed and assessment volumes are small, and the queries are already ordered and indexed for when it is needed.
 - **The admin mobile nav scrolls horizontally**, which is why the UI sweep reports one intentionally overflowing control there (the nav row), with no page-level overflow.
-- **Product photography is rendered, not licensed stock.** All 81 images (27 products x 3 views) are generated by `scripts/render-products.py` from the same geometry as the product copy, so a picture always matches its title, price and description. They are flat WebP renders at 1200x900 (7-46 KB each), served locally; the catalogue copy, prices and company details are fictional. Stock libraries were evaluated first and rejected: Shopify Burst (24,403 photos) carries no laptop stand, desk mat, monitor riser, clip light or bookmark, and the previous covers were regex-matched lifestyle photos that did not match their products. To switch to real photography, replace the files in `public/images/products/` with photographs of the same filenames and re-run `npm run db:seed`: no code changes are needed.
+- **Product photography is rendered, not licensed stock.** All 264 images (88 products x 3 views) are generated by `scripts/render-products.py` from the same geometry as the product copy, so a picture always matches its title, price and description. They are flat WebP renders at 1200x900 (7-46 KB each), served locally; the catalogue copy, prices and company details are fictional. Stock libraries were evaluated first and rejected: Shopify Burst (24,403 photos) carries no laptop stand, desk mat, monitor riser, clip light or bookmark, and the previous covers were regex-matched lifestyle photos that did not match their products. To switch to real photography, replace the files in `public/images/products/` with photographs of the same filenames and re-run `npm run db:seed`: no code changes are needed.
 
 ## AI tool disclosure
 

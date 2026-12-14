@@ -84,7 +84,7 @@ export function ConfirmationPage() {
         </p>
       </div>
 
-      <div className="mt-8 flex flex-wrap items-center gap-4 rounded-sm border border-line bg-surface px-5 py-4">
+      <div className="mt-8 flex flex-wrap items-center gap-4 rounded-surface border border-line bg-surface px-5 py-4">
         <div>
           <p className="text-[11px] uppercase tracking-[0.18em] text-muted">Order number</p>
           <p className="mt-1 font-display text-xl tabular-nums">{order.orderNumber}</p>

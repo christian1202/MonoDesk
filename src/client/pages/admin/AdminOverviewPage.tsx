@@ -51,7 +51,7 @@ export default function AdminOverviewPage() {
         title="Overview"
         description="Live counts from the store database. Sales only count completed orders."
         action={
-          <Link to="/admin/products" className="rounded-sm border border-line-strong bg-surface px-4 py-2 text-sm hover:bg-paper-deep">
+          <Link to="/admin/products" className="rounded-control border border-line-strong bg-surface px-4 py-2 text-sm hover:bg-paper-deep">
             Manage products
           </Link>
         }
@@ -74,7 +74,7 @@ export default function AdminOverviewPage() {
       <section className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-xl">Latest orders</h2>
-          <Link to="/admin/orders" className="text-xs uppercase tracking-[0.16em] text-muted underline underline-offset-4 hover:text-ink">
+          <Link to="/admin/orders" className="inline-flex min-h-11 items-center text-xs uppercase tracking-[0.16em] text-muted underline underline-offset-4 hover:text-ink sm:min-h-0">
             All orders
           </Link>
         </div>
@@ -124,7 +124,7 @@ export default function AdminOverviewPage() {
                 <li key={order.id}>
                   <Link
                     to={"/admin/orders/" + order.id}
-                    className="block space-y-2 rounded-sm border border-line bg-surface p-4 hover:border-line-strong"
+                    className="block space-y-2 rounded-surface border border-line bg-surface p-4 hover:border-line-strong"
                   >
                     <div className="flex items-center justify-between gap-3">
                       <span className="font-medium tabular-nums">{order.orderNumber}</span>

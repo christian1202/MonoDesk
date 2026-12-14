@@ -1,5 +1,7 @@
 import { z } from "zod";
+import { COUNTRIES, DEFAULT_COUNTRY } from "./countries";
 import { CART_MAX_DISTINCT_ITEMS, CART_MAX_QUANTITY_PER_LINE, ORDER_STATUSES, PAYMENT_METHODS } from "./order-rules";
+import { PASSWORD_RULES } from "./password";
 
 const trimmed = (min: number, max: number, message: string) =>
   z.string().trim().min(min, message).max(max, `Must be ${max} characters or fewer`);
@@ -28,13 +30,24 @@ export const customerEmailSchema = z
   .min(1, "Email address is required")
   .max(254, "Email address is too long")
   .email("Enter a valid email address");
+/**
+ * Phones arrive in whatever shape the visitor's own country uses — "+1 (415) 555-0132",
+ * "0917 555 0143", "0044 7700 900123" — so we normalise instead of rejecting punctuation.
+ * Stored value is always E.164, which is the only format that survives an international order.
+ */
 export const contactNumberSchema = z
   .string()
   .trim()
-  .min(7, "Contact number is required")
-  .max(40, "Contact number is too long")
-  .regex(/^[+()\-\s\d]+$/, "Contact number may contain digits, spaces, +, - and parentheses")
-  .refine((value) => (value.match(/\d/g) ?? []).length >= 7, "Enter a valid contact number");
+  .min(1, "Phone number is required")
+  .max(40, "Phone number is too long")
+  .transform((value) => "+" + value.replace(/\D/g, ""))
+  .refine((value) => /^\+\d{8,15}$/.test(value), "Enter a phone number with 8 to 15 digits, including the country code");
+
+export const countryCodeSchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .refine((value) => COUNTRIES.some((country) => country.code === value), "Choose a country we ship to");
 export const deliveryAddressSchema = trimmed(1, 500, "Delivery address is required");
 export const orderNotesSchema = z.string().trim().max(500, "Notes must be 500 characters or fewer").optional();
 
@@ -42,6 +55,7 @@ export const checkoutSchema = z.object({
   customerName: customerNameSchema,
   customerEmail: customerEmailSchema,
   contactNumber: contactNumberSchema,
+  deliveryCountry: countryCodeSchema.default(DEFAULT_COUNTRY),
   deliveryAddress: deliveryAddressSchema,
   paymentMethod: z.enum(PAYMENT_METHODS, "Choose a valid payment method"),
   notes: orderNotesSchema,
@@ -95,19 +109,19 @@ export const orderStatusSchema = z.object({
 });
 
 
-const passwordSchema = z
-  .string()
-  .min(8, "Use at least 8 characters")
-  .max(200, "Password is too long")
-  .regex(/[A-Za-z]/, "Include at least one letter")
-  .regex(/\d/, "Include at least one number");
+/**
+ * Built from PASSWORD_RULES so the strength meter on the client and this validator
+ * enforce exactly the same five requirements.
+ */
+const passwordSchema = PASSWORD_RULES.reduce(
+  (schema, rule) => schema.refine(rule.test, rule.label),
+  z.string().min(1, "Password is required").max(200, "Password is too long"),
+);
 
-const optionalContact = z
-  .string()
-  .trim()
-  .max(40, "Contact number is too long")
-  .regex(/^[+()\-\s\d]*$/, "Contact number may contain digits, spaces, +, - and parentheses")
-  .optional();
+const optionalContact = z.preprocess(
+  (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+  contactNumberSchema.optional(),
+);
 
 const optionalAddress = z.string().trim().max(500, "Address must be 500 characters or fewer").optional();
 
@@ -116,6 +130,7 @@ export const registerSchema = z.object({
   email: customerEmailSchema,
   password: passwordSchema,
   contactNumber: optionalContact,
+  deliveryCountry: countryCodeSchema.optional(),
   deliveryAddress: optionalAddress,
   remember: z.boolean().optional(),
 });
@@ -142,6 +157,7 @@ export const updateProfileSchema = z
   .object({
     name: customerNameSchema.optional(),
     contactNumber: optionalContact,
+    deliveryCountry: countryCodeSchema.optional(),
     deliveryAddress: optionalAddress,
   })
   .refine((value) => Object.keys(value).length > 0, "Provide at least one field to update");

@@ -31,6 +31,7 @@ function toAccountUser(row: typeof users.$inferSelect): AccountUser {
     name: row.name,
     email: row.email,
     contactNumber: row.contactNumber,
+    deliveryCountry: row.deliveryCountry,
     deliveryAddress: row.deliveryAddress,
     createdAt: row.createdAt,
   };
@@ -47,7 +48,14 @@ export async function findUserByEmail(db: Database, email: string): Promise<type
 
 export async function registerUser(
   db: Database,
-  input: { name: string; email: string; password: string; contactNumber?: string; deliveryAddress?: string },
+  input: {
+    name: string;
+    email: string;
+    password: string;
+    contactNumber?: string;
+    deliveryCountry?: string;
+    deliveryAddress?: string;
+  },
 ): Promise<AccountUser> {
   const email = input.email.trim();
   const timestamp = nowIso();
@@ -62,6 +70,7 @@ export async function registerUser(
         emailNormalized: email.toLowerCase(),
         passwordHash,
         contactNumber: input.contactNumber?.trim() || null,
+        deliveryCountry: input.deliveryCountry?.trim().toUpperCase() || null,
         deliveryAddress: input.deliveryAddress?.trim() || null,
         createdAt: timestamp,
         updatedAt: timestamp,
@@ -121,6 +130,7 @@ export async function resolveSession(db: Database, token: string | undefined): P
       name: users.name,
       email: users.email,
       contactNumber: users.contactNumber,
+      deliveryCountry: users.deliveryCountry,
       deliveryAddress: users.deliveryAddress,
       createdAt: users.createdAt,
       expiresAt: userSessions.expiresAt,
@@ -138,6 +148,7 @@ export async function resolveSession(db: Database, token: string | undefined): P
     name: row.name,
     email: row.email,
     contactNumber: row.contactNumber,
+    deliveryCountry: row.deliveryCountry,
     deliveryAddress: row.deliveryAddress,
     createdAt: row.createdAt,
   };
@@ -151,11 +162,12 @@ export async function destroySession(db: Database, token: string | undefined): P
 export async function updateProfile(
   db: Database,
   userId: number,
-  input: { name?: string; contactNumber?: string; deliveryAddress?: string },
+  input: { name?: string; contactNumber?: string; deliveryCountry?: string; deliveryAddress?: string },
 ): Promise<AccountUser> {
   const patch: Record<string, string | null> = {};
   if (input.name !== undefined) patch.name = input.name.trim();
   if (input.contactNumber !== undefined) patch.contactNumber = input.contactNumber.trim() || null;
+  if (input.deliveryCountry !== undefined) patch.deliveryCountry = input.deliveryCountry.trim().toUpperCase() || null;
   if (input.deliveryAddress !== undefined) patch.deliveryAddress = input.deliveryAddress.trim() || null;
   if (Object.keys(patch).length === 0) {
     throw new HttpError(400, "Provide at least one field to update.", { code: "NO_CHANGES" });

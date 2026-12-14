@@ -122,9 +122,17 @@ Customer accounts
   PASS  login works with the new password
   PASS  the old password no longer works
 
+International customers
+  PASS  register stores a US number as E.164 and keeps the country
+  PASS  register stores a GB number as E.164
+  PASS  a US number with too few digits is rejected with 400
+  PASS  an international order cannot pay cash on delivery
+  PASS  a US bank-transfer order is created with 201
+  PASS  the order records its delivery country
+
 Guest order tracking
   PASS  tracking returns the order for matching details
   PASS  tracking with the wrong email returns 404
   PASS  another customer cannot open that order
 
-101 passed, 0 failed
+107 passed, 0 failed

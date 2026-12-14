@@ -59,7 +59,7 @@ export function ForgotPasswordPage() {
               minutes.
             </Alert>
             {result.resetUrl ? (
-              <div className="space-y-2 rounded-2xl border border-dashed border-line-strong bg-paper-deep p-4">
+              <div className="space-y-2 rounded-surface border border-dashed border-line-strong bg-paper-deep p-4">
                 <p className="text-[11px] uppercase tracking-[0.18em] text-muted">Local development link</p>
                 <p className="text-xs leading-relaxed text-muted">
                   No mail provider is configured in this environment, so the link is shown here instead. In production

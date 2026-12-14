@@ -63,19 +63,26 @@ function buildSql(): string {
   }
 
   // A ready-made customer account so a reviewer can sign in without registering first.
+  // Upserted rather than inserted once: re-seeding after a password-policy change has to
+  // refresh the stored hash, or the advertised demo credentials stop matching.
   statements.push(
     `INSERT INTO users (name, email, email_normalized, password_hash, contact_number, delivery_address, created_at, updated_at)
      VALUES (
        'QA Customer',
        'qa.customer@monodesk.demo',
        'qa.customer@monodesk.demo',
-       'pbkdf2-sha256$150000$Fs0+syGn0dsw8c3jasgCJA==$KZIJ+y3pHIZnMRe6wsN6mPiU5wBHxMISpIdQ74Ht1qk=',
+       'pbkdf2-sha256$100000$xYJFRWYMzpRnGhvopWqhPw==$7Azyq/qJJLeWORej3qqfjOfwn8ZUk6LcsP6avVWPuPY=',
        '+63 917 555 0114',
        'Unit 12C The Lerato Tower, 118 Dela Rosa Street, Legazpi Village, Makati City 1229',
        strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
        strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
      )
-     ON CONFLICT (email_normalized) DO NOTHING;`,
+     ON CONFLICT (email_normalized) DO UPDATE SET
+       name = excluded.name,
+       password_hash = excluded.password_hash,
+       contact_number = excluded.contact_number,
+       delivery_address = excluded.delivery_address,
+       updated_at = excluded.updated_at;`,
   );
 
   return statements.join("\n");

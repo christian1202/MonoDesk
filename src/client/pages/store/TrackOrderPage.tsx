@@ -41,7 +41,7 @@ export function TrackOrderPage() {
         use the same form.
       </p>
 
-      <form onSubmit={handleSubmit} className="mt-8 grid gap-4 rounded-3xl border border-line bg-surface p-6 sm:grid-cols-[1fr_1fr_auto] sm:items-end sm:p-8">
+      <form onSubmit={handleSubmit} className="mt-8 grid gap-4 rounded-panel border border-line bg-surface p-6 sm:grid-cols-[1fr_1fr_auto] sm:items-end sm:p-8">
         <Field label="Order number" htmlFor="orderNumber" required>
           <input
             id="orderNumber"
@@ -73,7 +73,7 @@ export function TrackOrderPage() {
 
       {order ? (
         <div className="mt-8 space-y-6">
-          <div className="rounded-3xl border border-line bg-surface p-6 sm:p-8">
+          <div className="rounded-panel border border-line bg-surface p-6 sm:p-8">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p className="text-[11px] uppercase tracking-[0.18em] text-muted">Order</p>
@@ -101,7 +101,7 @@ export function TrackOrderPage() {
                 const reached = ORDER_STATUSES.indexOf(status) <= ORDER_STATUSES.indexOf(order.status);
                 return (
                   <li key={status} className="space-y-2">
-                    <span className={["block h-1 rounded-full", reached ? "bg-ink" : "bg-line"].join(" ")} />
+                    <span className={["block h-1 rounded-pill", reached ? "bg-ink" : "bg-line"].join(" ")} />
                     <span className={["text-[11px] uppercase tracking-[0.14em]", reached ? "text-ink" : "text-muted/60"].join(" ")}>
                       {status}
                     </span>

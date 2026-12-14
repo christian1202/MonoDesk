@@ -50,7 +50,10 @@ export async function verifyPassword(password: string, stored: string): Promise<
   return timingSafeEqual(new Uint8Array(derived), parsed.hash);
 }
 
-const DEFAULT_ITERATIONS = 150_000;
+// Cloudflare's Web Crypto rejects PBKDF2 above 100,000 iterations, so this is both
+// the brief's floor and the runtime's ceiling. It is written into every hash, so a
+// future runtime that raises the cap can lift this without invalidating old hashes.
+const DEFAULT_ITERATIONS = 100_000;
 const SALT_BYTES = 16;
 
 function toBase64(bytes: Uint8Array): string {

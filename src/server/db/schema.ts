@@ -60,6 +60,7 @@ export const users = sqliteTable(
     emailNormalized: text("email_normalized").notNull().unique(),
     passwordHash: text("password_hash").notNull(),
     contactNumber: text("contact_number"),
+    deliveryCountry: text("delivery_country"),
     deliveryAddress: text("delivery_address"),
     createdAt: text("created_at").notNull(),
     updatedAt: text("updated_at").notNull(),
@@ -105,6 +106,7 @@ export const orders = sqliteTable(
     customerEmail: text("customer_email").notNull(),
     customerEmailNormalized: text("customer_email_normalized").notNull(),
     contactNumber: text("contact_number").notNull(),
+    deliveryCountry: text("delivery_country").notNull().default("PH"),
     deliveryAddress: text("delivery_address").notNull(),
     paymentMethod: text("payment_method").notNull(),
     notes: text("notes"),
@@ -118,6 +120,7 @@ export const orders = sqliteTable(
     index("idx_orders_status").on(table.status),
     index("idx_orders_customer").on(table.customerEmailNormalized),
     index("idx_orders_user").on(table.userId),
+    index("idx_orders_country").on(table.deliveryCountry),
   ],
 );
 

@@ -53,6 +53,9 @@ export async function listAdminCustomers(db: Database): Promise<AdminCustomer[]>
       (SELECT x.delivery_address FROM orders x
         WHERE x.customer_email_normalized = o.customer_email_normalized
         ORDER BY x.created_at DESC, x.id DESC LIMIT 1) AS delivery_address,
+      (SELECT x.delivery_country FROM orders x
+        WHERE x.customer_email_normalized = o.customer_email_normalized
+        ORDER BY x.created_at DESC, x.id DESC LIMIT 1) AS delivery_country,
       COUNT(*) AS order_count,
       SUM(CASE WHEN o.status = 'Completed' THEN 1 ELSE 0 END) AS completed_orders,
       SUM(CASE WHEN o.status = 'Completed' THEN o.total_centavos ELSE 0 END) AS completed_centavos,
@@ -66,6 +69,7 @@ export async function listAdminCustomers(db: Database): Promise<AdminCustomer[]>
     email: asString(row.email),
     name: asString(row.name),
     contactNumber: asString(row.contact_number),
+    deliveryCountry: asString(row.delivery_country) || "PH",
     deliveryAddress: asString(row.delivery_address),
     orderCount: asNumber(row.order_count),
     completedOrders: asNumber(row.completed_orders),

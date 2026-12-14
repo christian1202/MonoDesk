@@ -65,7 +65,7 @@ export function HomePage() {
               A quieter desk, assembled from better parts.
             </h1>
             <p className="max-w-md text-base leading-relaxed text-ink-soft">
-              MonoDesk makes the twenty-seven objects that do the most work on a desk: stands, trays, notebooks and light.
+              MonoDesk makes the eighty-eight objects that do the most work on a desk: stands, trays, notebooks and light.
               No seasonal drops, no plastic filler. Buy one, keep it.
             </p>
             <div className="flex flex-wrap items-center gap-3">
@@ -95,7 +95,7 @@ export function HomePage() {
           </div>
 
           <div className="relative">
-            <div className="overflow-hidden rounded-3xl border border-line bg-paper-deep">
+            <div className="overflow-hidden rounded-panel border border-line bg-paper-deep">
               {heroProduct ? (
                 <img
                   src={heroProduct.imageUrl}
@@ -112,7 +112,7 @@ export function HomePage() {
             {heroProduct ? (
               <Link
                 to={"/products/" + heroProduct.slug}
-                className="absolute -bottom-5 left-4 right-4 flex items-center justify-between gap-4 rounded-2xl border border-line bg-surface px-4 py-3 shadow-[0_20px_45px_-32px_rgba(23,24,26,0.55)] transition-colors hover:border-line-strong sm:left-6 sm:right-auto sm:w-72"
+                className="absolute -bottom-5 left-4 right-4 flex items-center justify-between gap-4 rounded-surface border border-line bg-surface px-4 py-3 shadow-pop transition-colors hover:border-line-strong sm:left-6 sm:right-auto sm:w-72"
               >
                 <span>
                   <span className="block text-[10px] uppercase tracking-[0.18em] text-muted">Featured</span>
@@ -138,7 +138,7 @@ export function HomePage() {
           <div className="space-y-5">
             <SectionHeading
               eyebrow="Browse"
-              title="Four shelves, twenty-seven objects"
+              title="Four shelves, eighty-eight objects"
               description="Start with the corner of the desk you look at most."
               action={
                 <Link to="/products" className="text-xs uppercase tracking-[0.18em] text-muted underline underline-offset-4 hover:text-ink">
@@ -151,7 +151,7 @@ export function HomePage() {
                 <Link
                   key={category.id}
                   to={"/products?category=" + category.slug}
-                  className="group flex flex-col justify-between gap-6 rounded-2xl border border-line bg-surface p-4 transition-colors hover:border-line-strong hover:bg-paper-deep sm:p-5"
+                  className="group flex flex-col justify-between gap-6 rounded-surface border border-line bg-surface p-4 transition-colors hover:border-line-strong hover:bg-paper-deep sm:p-5"
                 >
                   <span className="font-display text-lg leading-snug sm:text-xl">{category.name}</span>
                   <span className="flex items-center justify-between text-[11px] uppercase tracking-[0.16em] text-muted">
@@ -224,7 +224,7 @@ export function HomePage() {
       </section>
 
       <section className="mx-auto max-w-[1200px] px-4 py-20 sm:px-6">
-        <div className="flex flex-col items-start justify-between gap-6 rounded-3xl border border-line bg-surface p-8 sm:flex-row sm:items-center sm:p-10">
+        <div className="flex flex-col items-start justify-between gap-6 rounded-panel border border-line bg-surface p-8 sm:flex-row sm:items-center sm:p-10">
           <div className="space-y-2">
             <h2 className="text-3xl">Build a desk that outlasts the lease.</h2>
             <p className="max-w-lg text-sm leading-relaxed text-muted">

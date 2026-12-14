@@ -16,7 +16,7 @@ export function ProductCard({ product, onAdd, eager = false }: ProductCardProps)
     <article className="group flex flex-col">
       <Link
         to={"/products/" + product.slug}
-        className="block overflow-hidden rounded-2xl border border-line bg-paper-deep"
+        className="block overflow-hidden rounded-surface border border-line bg-paper-deep"
         tabIndex={-1}
         aria-hidden="true"
       >

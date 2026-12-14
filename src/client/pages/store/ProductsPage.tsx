@@ -103,7 +103,7 @@ export function ProductsPage() {
         as="h1"
         eyebrow="Collection"
         title={activeCategory ? activeCategory.name : "Every object we make"}
-        description="Twenty-seven pieces, made in small batches. Filter by shelf, search by name, or sort by price."
+        description="Eighty-eight pieces, made in small batches. Filter by shelf, search by name, or sort by price."
       />
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[220px_1fr]">
@@ -128,7 +128,7 @@ export function ProductsPage() {
                   type="button"
                   onClick={() => update("category", "")}
                   className={
-                    "flex w-full items-center justify-between rounded-sm px-2 py-1.5 text-left text-sm transition-colors hover:bg-paper-deep " +
+                    "flex min-h-11 w-full items-center justify-between rounded-control px-2 py-2 text-left text-sm transition-colors hover:bg-paper-deep sm:min-h-0 sm:py-1.5 " +
                     (category === "" ? "bg-paper-deep font-medium text-ink" : "text-ink-soft")
                   }
                 >
@@ -141,7 +141,7 @@ export function ProductsPage() {
                     type="button"
                     onClick={() => update("category", item.slug)}
                     className={
-                      "flex w-full items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-left text-sm transition-colors hover:bg-paper-deep " +
+                      "flex min-h-11 w-full items-center justify-between gap-2 rounded-control px-2 py-2 text-left text-sm transition-colors hover:bg-paper-deep sm:min-h-0 sm:py-1.5 " +
                       (category === item.slug ? "bg-paper-deep font-medium text-ink" : "text-ink-soft")
                     }
                   >
@@ -181,7 +181,7 @@ export function ProductsPage() {
             </p>
             <label className="flex items-center gap-2 lg:hidden">
               <span className="sr-only">Sort products</span>
-              <select value={sort} onChange={(event) => update("sort", event.target.value)} className="h-9 rounded-sm border border-line-strong bg-surface px-2 text-xs">
+              <select value={sort} onChange={(event) => update("sort", event.target.value)} className="h-11 rounded-control border border-line-strong bg-surface px-2 text-base sm:text-sm">
                 {SORT_OPTIONS.map((option) => (
                   <option key={option.value} value={option.value}>
                     {option.label}

@@ -246,7 +246,7 @@ export default function AdminProductsPage() {
                 setFormOpen(false);
                 setSaveError(null);
               }}
-              className="text-xs uppercase tracking-[0.14em] text-muted underline underline-offset-4 hover:text-ink"
+              className="inline-flex min-h-11 items-center text-xs uppercase tracking-[0.14em] text-muted underline underline-offset-4 hover:text-ink sm:min-h-0"
             >
               Close
             </button>
@@ -347,7 +347,7 @@ export default function AdminProductsPage() {
                   alt=""
                   width={112}
                   height={84}
-                  className="h-16 w-24 rounded-sm border border-line bg-paper-deep object-cover"
+                  className="h-16 w-24 rounded-surface border border-line bg-paper-deep object-cover"
                 />
               ) : null}
             </div>
@@ -378,13 +378,13 @@ export default function AdminProductsPage() {
           onChange={(event) => setSearch(event.target.value)}
           placeholder="Search name or slug"
           aria-label="Search products"
-          className="h-10 w-full max-w-xs rounded-sm border border-line-strong bg-surface px-3 text-sm outline-none focus:border-accent"
+          className="h-11 w-full max-w-xs rounded-control border border-line-strong bg-surface px-3 text-base outline-none focus:border-accent sm:h-10 sm:text-sm"
         />
         <select
           value={status}
           onChange={(event) => setStatus(event.target.value as "all" | "active" | "inactive")}
           aria-label="Filter by visibility"
-          className="h-10 rounded-sm border border-line-strong bg-surface px-2 text-sm"
+          className="h-11 rounded-control border border-line-strong bg-surface px-2 text-base sm:h-10 sm:text-sm"
         >
           <option value="all">All products</option>
           <option value="active">Visible</option>
@@ -431,7 +431,7 @@ export default function AdminProductsPage() {
                           width={96}
                           height={72}
                           loading="lazy"
-                          className="h-12 w-16 rounded-sm border border-line bg-paper-deep object-cover"
+                          className="h-12 w-16 rounded-surface border border-line bg-paper-deep object-cover"
                         />
                         <div className="min-w-0">
                           <span className="block truncate font-medium text-ink">{product.name}</span>
@@ -447,7 +447,7 @@ export default function AdminProductsPage() {
                     <Td>
                       <span
                         className={
-                          "inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] uppercase tracking-[0.1em] " +
+                          "inline-flex items-center rounded-pill border px-2 py-0.5 text-[10px] uppercase tracking-[0.1em] " +
                           (product.isActive
                             ? "border-[#c9dcc3] bg-[#eef4eb] text-[#3a6335]"
                             : "border-line-strong bg-paper-deep text-muted")
@@ -462,14 +462,14 @@ export default function AdminProductsPage() {
                         <button
                           type="button"
                           onClick={() => openEdit(product)}
-                          className="text-xs uppercase tracking-[0.14em] text-ink-soft underline underline-offset-4 hover:text-ink"
+                          className="inline-flex min-h-11 items-center text-xs uppercase tracking-[0.14em] text-ink-soft underline underline-offset-4 hover:text-ink sm:min-h-0"
                         >
                           Edit
                         </button>
                         <button
                           type="button"
                           onClick={() => toggleActive(product)}
-                          className="text-xs uppercase tracking-[0.14em] text-muted underline underline-offset-4 hover:text-ink"
+                          className="inline-flex min-h-11 items-center text-xs uppercase tracking-[0.14em] text-muted underline underline-offset-4 hover:text-ink sm:min-h-0"
                         >
                           {product.isActive ? "Hide" : "Show"}
                         </button>
@@ -490,7 +490,7 @@ export default function AdminProductsPage() {
 
           <ul className="space-y-3 md:hidden">
             {products.map((product) => (
-              <li key={product.id} className="space-y-3 rounded-sm border border-line bg-surface p-4">
+              <li key={product.id} className="space-y-3 rounded-surface border border-line bg-surface p-4">
                 <div className="flex gap-3">
                   <img
                     src={product.imageUrl}
@@ -498,7 +498,7 @@ export default function AdminProductsPage() {
                     width={96}
                     height={72}
                     loading="lazy"
-                    className="h-14 w-20 shrink-0 rounded-sm border border-line bg-paper-deep object-cover"
+                    className="h-14 w-20 shrink-0 rounded-surface border border-line bg-paper-deep object-cover"
                   />
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-medium">{product.name}</p>
@@ -516,14 +516,14 @@ export default function AdminProductsPage() {
                   <button
                     type="button"
                     onClick={() => openEdit(product)}
-                    className="text-xs uppercase tracking-[0.14em] text-ink underline underline-offset-4"
+                    className="inline-flex min-h-11 items-center text-xs uppercase tracking-[0.14em] text-ink underline underline-offset-4 sm:min-h-0"
                   >
                     Edit
                   </button>
                   <button
                     type="button"
                     onClick={() => toggleActive(product)}
-                    className="text-xs uppercase tracking-[0.14em] text-muted underline underline-offset-4"
+                    className="inline-flex min-h-11 items-center text-xs uppercase tracking-[0.14em] text-muted underline underline-offset-4 sm:min-h-0"
                   >
                     {product.isActive ? "Hide" : "Show"}
                   </button>

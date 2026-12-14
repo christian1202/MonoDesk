@@ -40,7 +40,7 @@ export function StatCard({
   return (
     <div
       className={cx(
-        "space-y-1.5 rounded-sm border p-5",
+        "space-y-1.5 rounded-surface border p-5",
         emphasis ? "border-ink bg-ink text-paper" : "border-line bg-surface",
       )}
     >
@@ -55,7 +55,7 @@ export function StatCard({
 
 export function TableShell({ children }: { children: ReactNode }) {
   return (
-    <div className="overflow-x-auto rounded-sm border border-line bg-surface">
+    <div className="overflow-x-auto rounded-surface border border-line bg-surface">
       <table className="w-full min-w-[720px] border-collapse text-left">{children}</table>
     </div>
   );
@@ -98,7 +98,7 @@ export function Td({
 }
 
 export function Card({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cx("rounded-sm border border-line bg-surface p-5", className)}>{children}</div>;
+  return <div className={cx("rounded-surface border border-line bg-surface p-5", className)}>{children}</div>;
 }
 
 /** Inline two-step delete: the first click arms the row instead of firing a destructive request. */
@@ -122,7 +122,7 @@ export function ConfirmButton({
       <button
         type="button"
         onClick={onArm}
-        className="text-xs uppercase tracking-[0.14em] text-[#7c3a34] underline underline-offset-4 hover:text-[#5e2b26]"
+        className="inline-flex min-h-11 items-center text-xs uppercase tracking-[0.14em] text-[#7c3a34] underline underline-offset-4 hover:text-[#5e2b26] sm:min-h-0"
       >
         {label}
       </button>
@@ -134,14 +134,14 @@ export function ConfirmButton({
         type="button"
         onClick={onConfirm}
         disabled={busy}
-        className="rounded-sm bg-[#7c3a34] px-2 py-1 text-[10px] uppercase tracking-[0.12em] text-white disabled:opacity-50"
+        className="inline-flex min-h-11 items-center rounded-pill bg-[#7c3a34] px-3 text-[10px] uppercase tracking-[0.12em] text-white disabled:opacity-50 sm:min-h-0 sm:py-1"
       >
         Confirm
       </button>
       <button
         type="button"
         onClick={onCancel}
-        className="text-[10px] uppercase tracking-[0.12em] text-muted underline underline-offset-4"
+        className="inline-flex min-h-11 items-center text-[10px] uppercase tracking-[0.12em] text-muted underline underline-offset-4 sm:min-h-0"
       >
         Cancel
       </button>

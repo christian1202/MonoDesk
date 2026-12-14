@@ -88,6 +88,8 @@ export interface OrderDetail {
   customerName: string;
   customerEmail: string;
   contactNumber: string;
+  /** ISO 3166-1 alpha-2 code, e.g. "PH" or "US". */
+  deliveryCountry: string;
   deliveryAddress: string;
   paymentMethod: PaymentMethod;
   notes: string | null;
@@ -104,6 +106,8 @@ export interface AdminOrderSummary {
   orderNumber: string;
   customerName: string;
   customerEmail: string;
+  /** ISO 3166-1 alpha-2 code, so the desk can see where the parcel ships. */
+  deliveryCountry: string;
   status: OrderStatus;
   totalCentavos: number;
   itemCount: number;
@@ -124,6 +128,7 @@ export interface AdminCustomer {
   email: string;
   name: string;
   contactNumber: string;
+  deliveryCountry: string;
   deliveryAddress: string;
   orderCount: number;
   completedOrders: number;
@@ -137,6 +142,7 @@ export interface AccountUser {
   name: string;
   email: string;
   contactNumber: string | null;
+  deliveryCountry: string | null;
   deliveryAddress: string | null;
   createdAt: string;
 }
