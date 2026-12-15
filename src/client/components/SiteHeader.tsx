@@ -8,7 +8,7 @@ import { cx, linkClass, PAGE_CONTAINER } from "./ui";
 import { CartIcon, UserIcon } from "./icons";
 
 const NAV_LINK =
-  "inline-flex h-11 items-center rounded-control text-[11px] font-medium uppercase tracking-[0.18em] text-muted transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent/25";
+  "inline-flex h-11 items-center whitespace-nowrap rounded-control text-[11px] font-medium uppercase tracking-[0.18em] text-muted transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent/25";
 const NAV_ACTIVE = "text-ink underline decoration-accent decoration-2 underline-offset-[10px]";
 const ICON_BUTTON =
   "inline-flex size-11 items-center justify-center rounded-control text-ink transition-colors hover:bg-paper-deep focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent/25";
@@ -63,7 +63,7 @@ export function SiteHeader() {
           </span>
         </Link>
 
-        <nav className="hidden items-center gap-4 md:flex lg:gap-7" aria-label="Store">
+        <nav className="hidden items-center gap-4 lg:flex lg:gap-4 xl:gap-7" aria-label="Store">
           <NavLink to="/products" end className={({ isActive }) => cx(NAV_LINK, isActive && NAV_ACTIVE)}>
             Shop all
           </NavLink>
@@ -80,10 +80,10 @@ export function SiteHeader() {
 
         <div className="flex items-center gap-1">
           {loading ? null : user ? (
-            <details className="group relative hidden md:block">
+            <details className="group relative hidden lg:block">
               <summary className="flex h-11 cursor-pointer list-none items-center gap-2 rounded-control pl-1 pr-3 text-[11px] font-medium uppercase tracking-[0.18em] text-ink transition-colors hover:bg-paper-deep focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent/25 [&::-webkit-details-marker]:hidden">
                 <span className="grid size-8 place-items-center rounded-pill bg-ink text-paper"><UserIcon className="size-4" /></span>
-                <span className="max-w-24 truncate normal-case tracking-normal">{user.name.split(" ")[0]}</span>
+                <span className="hidden max-w-24 truncate normal-case tracking-normal xl:inline">{user.name.split(" ")[0]}</span>
               </summary>
               <div className="absolute right-0 top-12 w-56 overflow-hidden rounded-surface border border-line bg-surface shadow-pop">
                 <div className="border-b border-line px-4 py-3">
@@ -104,7 +104,7 @@ export function SiteHeader() {
           ) : (
             <Link
               to="/login"
-              className="hidden h-11 items-center gap-2 rounded-control px-3 text-[11px] font-medium uppercase tracking-[0.18em] text-ink transition-colors hover:bg-paper-deep focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent/25 md:inline-flex"
+              className="hidden h-11 items-center gap-2 whitespace-nowrap rounded-control px-3 text-[11px] font-medium uppercase tracking-[0.18em] text-ink transition-colors hover:bg-paper-deep focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent/25 lg:inline-flex"
             >
               <UserIcon className="size-4" />
               Sign in
@@ -114,7 +114,7 @@ export function SiteHeader() {
           <Link
             to={user ? "/account" : "/login"}
             aria-label={user ? "Your account" : "Sign in"}
-            className={cx(ICON_BUTTON, "md:hidden")}
+            className={cx(ICON_BUTTON, "lg:hidden")}
           >
             <UserIcon className="size-5" />
           </Link>
@@ -125,7 +125,7 @@ export function SiteHeader() {
             className="relative inline-flex h-11 items-center gap-1.5 rounded-control px-2.5 text-[11px] font-medium uppercase tracking-[0.18em] text-ink transition-colors hover:bg-paper-deep focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent/25 sm:gap-2 sm:px-3"
           >
             <CartIcon className="size-5" />
-            <span className="hidden sm:inline">Cart</span>
+            <span className="hidden xl:inline">Cart</span>
             <span className="inline-flex min-w-5 items-center justify-center rounded-pill bg-ink px-1.5 py-0.5 text-[10px] font-medium text-paper tabular-nums">
               {totalQuantity}
             </span>
@@ -133,7 +133,7 @@ export function SiteHeader() {
 
           <button
             type="button"
-            className={cx(ICON_BUTTON, "md:hidden")}
+            className={cx(ICON_BUTTON, "lg:hidden")}
             aria-expanded={menuOpen}
             aria-controls="mobile-menu"
             aria-label={menuOpen ? "Close menu" : "Open menu"}
@@ -153,7 +153,7 @@ export function SiteHeader() {
       </div>
 
       {menuOpen ? (
-        <nav id="mobile-menu" className="border-t border-line bg-paper md:hidden" aria-label="Store">
+        <nav id="mobile-menu" className="max-h-[calc(100dvh-6rem)] overflow-y-auto overscroll-contain border-t border-line bg-paper lg:hidden" aria-label="Store">
           <div className={cx(PAGE_CONTAINER, "pb-4 pt-2")}>
             <NavLink
               to="/products"

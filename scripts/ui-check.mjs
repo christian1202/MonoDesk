@@ -81,7 +81,7 @@ const report = {
   failedRequests: [],
   shots: [],
   flow: [],
-  checks: { smallInputs: [], smallTargets: [], password: {}, registration: {}, usCheckout: {}, gbCheckout: {}, promo: {}, review: {}, adminLogin: {}, adminOrders: {}, adminOverview: {}, adminProducts: {}, adminReturns: {}, productOptions: {}, customerActions: {}, productCards: {}, confirmation: {}, trackPage: {}, deleteOffer: {}, maps: {}, headerIcons: {} },
+  checks: { smallInputs: [], smallTargets: [], password: {}, registration: {}, usCheckout: {}, gbCheckout: {}, promo: {}, review: {}, adminLogin: {}, adminOrders: {}, adminOverview: {}, adminProducts: {}, adminReturns: {}, productOptions: {}, customerActions: {}, productCards: {}, confirmation: {}, trackPage: {}, deleteOffer: {}, maps: {}, headerIcons: {}, responsive: {}, productFilters: {}, productReviews: {}, paymentGrid: {}, adminNav: {} },
   violations: [],
 };
 
@@ -258,6 +258,26 @@ for (const viewport of VIEWPORTS) {
     if (label === "admin-overview") {
       await page.goto(BASE + path, { waitUntil: "networkidle" });
       rows.push(await audit(page, viewport, path));
+      report.checks.adminNav[viewport.width] = await page.evaluate(() => {
+        const visible = (element) => {
+          const rect = element.getBoundingClientRect();
+          return rect.width > 0 && rect.height > 0;
+        };
+        const nav = Array.from(document.querySelectorAll('nav[aria-label="Admin"]')).find(visible) ?? null;
+        const links = nav ? Array.from(nav.querySelectorAll("a")).filter(visible) : [];
+        return {
+          navVisible: Boolean(nav),
+          links: links.length,
+          rows: new Set(links.map((link) => Math.round(link.getBoundingClientRect().top))).size,
+          allInsideViewport: nav
+            ? Array.from(nav.querySelectorAll("a")).every((link) => {
+                const rect = link.getBoundingClientRect();
+                return rect.left >= -1 && rect.right <= window.innerWidth + 1;
+              })
+            : false,
+          navOverflow: nav ? nav.scrollWidth - nav.clientWidth : 0,
+        };
+      });
       if (viewport.width === 1280) {
         report.checks.adminOverview = await page.evaluate(() => {
           const alertsSection = document.getElementById("alerts-heading")?.closest("section") ?? null;
@@ -302,6 +322,61 @@ for (const viewport of VIEWPORTS) {
           profileHref: profile?.getAttribute("href") ?? "",
         };
       });
+      report.checks.responsive[viewport.width] = await page.evaluate(() => {
+        const visible = (element) => {
+          const rect = element.getBoundingClientRect();
+          return rect.width > 0 && rect.height > 0;
+        };
+        const header = document.querySelector("header");
+        const desktopNav = header
+          ? Array.from(header.querySelectorAll('nav[aria-label="Store"]')).find((nav) => nav.id !== "mobile-menu" && visible(nav))
+          : null;
+        const menuButton = document.querySelector('button[aria-controls="mobile-menu"]');
+        const footerGrid = document.querySelector("footer > div");
+        const footerColumns = footerGrid ? Array.from(footerGrid.children).filter(visible) : [];
+        let headerNavWrapped = false;
+        let headerNavOverflow = 0;
+        if (desktopNav) {
+          headerNavOverflow = desktopNav.scrollWidth - desktopNav.clientWidth;
+          headerNavWrapped = Array.from(desktopNav.querySelectorAll("a")).some((link) => {
+            const range = document.createRange();
+            range.selectNodeContents(link);
+            return range.getClientRects().length > 1;
+          });
+        }
+        return {
+          desktopNavVisible: Boolean(desktopNav),
+          menuButtonVisible: Boolean(menuButton && visible(menuButton)),
+          headerNavWrapped,
+          headerNavOverflow,
+          footerGroupColumns: new Set(footerColumns.map((group) => Math.round(group.getBoundingClientRect().left))).size,
+        };
+      });
+      if (viewport.width < 1024) {
+        const toggle = page.locator('button[aria-controls="mobile-menu"]').first();
+        if ((await toggle.count()) && (await toggle.isVisible())) {
+          await toggle.click();
+          await page.waitForSelector("#mobile-menu", { state: "visible", timeout: 4000 }).catch(() => undefined);
+          report.checks.responsive[viewport.width].menu = await page.evaluate(() => {
+            const nav = document.getElementById("mobile-menu");
+            if (!nav) return { open: false, links: 0, insideViewport: false, overflowX: 0 };
+            const rect = nav.getBoundingClientRect();
+            const links = Array.from(nav.querySelectorAll("a")).filter((link) => {
+              const box = link.getBoundingClientRect();
+              return box.width > 0 && box.height > 0;
+            });
+            return {
+              open: true,
+              links: links.length,
+              insideViewport: rect.left >= -1 && rect.right <= window.innerWidth + 1,
+              overflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+              overflowY: getComputedStyle(nav).overflowY,
+            };
+          });
+          await toggle.click();
+          await page.waitForSelector("#mobile-menu", { state: "detached", timeout: 4000 }).catch(() => undefined);
+        }
+      }
     }
     if (viewport.width === 1280 && label === "products") {
       report.checks.productCards = await page.evaluate(() => {
@@ -316,6 +391,81 @@ for (const viewport of VIEWPORTS) {
           detailsText: details.filter((card) => /View details/i.test(card.innerText)).length,
           addButtons: add.length,
           images: cards.filter((card) => card.querySelector("img")).length,
+        };
+      });
+    }
+    if (label === "products-search") {
+      report.checks.productFilters[viewport.width] = await page.evaluate(() => {
+        const visible = (element) => {
+          const rect = element.getBoundingClientRect();
+          return rect.width > 0 && rect.height > 0;
+        };
+        const cards = Array.from(document.querySelectorAll("article")).filter(visible).slice(0, 12);
+        const rows = new Map();
+        let measuredCards = 0;
+        let stackedCards = 0;
+        for (const card of cards) {
+          const controls = Array.from(card.querySelectorAll("a,button")).filter(visible);
+          const last = controls[controls.length - 1];
+          const previous = controls[controls.length - 2];
+          if (!last) continue;
+          if (previous) {
+            measuredCards += 1;
+            const a = previous.getBoundingClientRect();
+            const b = last.getBoundingClientRect();
+            if (Math.abs(a.top - b.top) > 10) stackedCards += 1;
+          }
+          const top = Math.round(card.getBoundingClientRect().top);
+          const bottom = Math.round(last.getBoundingClientRect().bottom);
+          if (!rows.has(top)) rows.set(top, []);
+          rows.get(top).push(bottom);
+        }
+        let alignedRows = 0;
+        for (const bottoms of rows.values()) {
+          if (Math.max(...bottoms) - Math.min(...bottoms) <= 1) alignedRows += 1;
+        }
+        return {
+          cards: cards.length,
+          rows: rows.size,
+          alignedRows,
+          stackedActions: measuredCards > 0 && stackedCards === measuredCards,
+          visibleSortControls: Array.from(document.querySelectorAll("select")).filter(visible).length,
+        };
+      });
+    }
+    if ((viewport.width === 390 || viewport.width === 768) && label === "product-detail") {
+      report.checks.productReviews[viewport.width] = await page.evaluate(() => {
+        const visible = (element) => {
+          const rect = element.getBoundingClientRect();
+          return rect.width > 0 && rect.height > 0;
+        };
+        const section = document.getElementById("reviews");
+        if (!section) return -1;
+        return Array.from(section.querySelectorAll("*")).filter(
+          (element) =>
+            element.children.length === 0 &&
+            (element.textContent ?? "").trim().toLowerCase() === "no reviews yet" &&
+            visible(element),
+        ).length;
+      });
+    }
+    if (label === "checkout") {
+      report.checks.paymentGrid[viewport.width] = await page.evaluate(() => {
+        const visible = (element) => {
+          const rect = element.getBoundingClientRect();
+          return rect.width > 0 && rect.height > 0;
+        };
+        const legend = Array.from(document.querySelectorAll("legend")).find((node) => /payment/i.test(node.textContent ?? ""));
+        const labels = legend
+          ? Array.from(legend.parentElement.querySelectorAll("label")).filter(
+              (label) => label.querySelector('input[name="paymentMethod"]') && visible(label),
+            )
+          : [];
+        const boxes = labels.map((label) => label.getBoundingClientRect());
+        return {
+          methods: labels.length,
+          rows: new Set(boxes.map((box) => Math.round(box.top))).size,
+          narrowest: boxes.length ? Math.round(Math.min(...boxes.map((box) => box.width))) : 0,
         };
       });
     }
@@ -908,6 +1058,11 @@ report.summary = {
   mobilePagesWithSmallTargets: report.checks.smallTargets.length,
 };
 
+for (const row of rows) {
+  if (row.clipped?.length) {
+    report.violations.push("controls are clipped at " + row.route + ": " + row.clipped.join(", "));
+  }
+}
 if (report.checks.password.mismatchShown !== true) report.violations.push("confirm password never reported a mismatch");
 if (!report.checks.password.meterLabels.some((label) => /weak|fair|strong/i.test(label))) report.violations.push("strength meter never rendered a label");
 if (report.checks.registration.us.contactNumber !== "+14155550132") report.violations.push("US registration did not store an E.164 number");
@@ -949,6 +1104,74 @@ if (!(report.checks.adminOrders.paymentColumn?.header) || !(report.checks.adminO
 }
 if (!report.checks.deleteOffer.shown || !report.checks.deleteOffer.markInactive || !report.checks.deleteOffer.dismiss) {
   report.violations.push("deleting a referenced product does not offer to mark it inactive");
+}
+
+const widths = [360, 390, 430, 768, 834, 1024, 1280];
+for (const width of widths) {
+  const shell = report.checks.responsive[width];
+  if (!shell) {
+    report.violations.push("the storefront shell was not measured at " + width + "px");
+    continue;
+  }
+  const desktop = width >= 1024;
+  if (shell.desktopNavVisible !== desktop) {
+    report.violations.push("the storefront desktop navigation does not match the breakpoint at " + width + "px");
+  }
+  if (shell.menuButtonVisible === desktop) {
+    report.violations.push("the storefront menu button does not match the breakpoint at " + width + "px");
+  }
+  const expectedFooterColumns = width < 640 ? 2 : width < 1024 ? 3 : 4;
+  if (shell.footerGroupColumns !== expectedFooterColumns) {
+    report.violations.push("the storefront footer grid is not " + expectedFooterColumns + " columns at " + width + "px");
+  }
+  if (desktop && (shell.headerNavWrapped || shell.headerNavOverflow > 0)) {
+    report.violations.push("the storefront header navigation wraps or overflows at " + width + "px");
+  }
+  if (!desktop) {
+    if (
+      !shell.menu?.open ||
+      shell.menu.links < 7 ||
+      !shell.menu.insideViewport ||
+      shell.menu.overflowX > 0 ||
+      shell.menu.overflowY !== "auto"
+    ) {
+      report.violations.push("the storefront menu is missing, clipped or not scrollable at " + width + "px");
+    }
+  }
+}
+for (const width of widths) {
+  const filters = report.checks.productFilters[width];
+  if (!filters || filters.visibleSortControls !== 1) {
+    report.violations.push("the product filters show a duplicate or missing sort control at " + width + "px");
+  } else if (filters.rows < 2 || filters.alignedRows !== filters.rows) {
+    report.violations.push("product card action rows are misaligned at " + width + "px");
+  } else if (width < 1280 && !filters.stackedActions) {
+    report.violations.push("product card actions do not stack below xl at " + width + "px");
+  } else if (width >= 1280 && filters.stackedActions) {
+    report.violations.push("product card actions do not sit side by side at " + width + "px");
+  }
+}
+for (const width of [390, 768]) {
+  if (report.checks.productReviews[width] !== 0) {
+    report.violations.push("the product page repeats its no-reviews empty state at " + width + "px");
+  }
+}
+for (const width of widths) {
+  const payment = report.checks.paymentGrid[width];
+  const expectedRows = width < 640 ? 3 : width < 1280 ? 2 : 1;
+  if (!payment || payment.methods !== 3) {
+    report.violations.push("the checkout payment methods are missing at " + width + "px");
+  } else if (payment.rows !== expectedRows || payment.narrowest < 160) {
+    report.violations.push("the checkout payment cards are cramped at " + width + "px");
+  }
+}
+for (const width of widths) {
+  const nav = report.checks.adminNav[width];
+  if (!nav || !nav.navVisible || nav.links !== 8 || !nav.allInsideViewport || nav.navOverflow > 1) {
+    report.violations.push("the admin navigation is clipped or missing sections at " + width + "px");
+  } else if (width < 768 && nav.rows !== 2) {
+    report.violations.push("the admin mobile navigation is not a two-row grid at " + width + "px");
+  }
 }
 
 for (const [width, icons] of Object.entries(report.checks.headerIcons)) {

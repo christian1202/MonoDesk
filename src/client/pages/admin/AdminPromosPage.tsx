@@ -363,7 +363,7 @@ export default function AdminPromosPage() {
         <EmptyState title="No promo codes yet" description="Create the first discount above." />
       ) : (
         <>
-          <div className="hidden md:block">
+          <div className="hidden xl:block">
             <TableShell>
               <thead>
                 <tr>
@@ -427,7 +427,7 @@ export default function AdminPromosPage() {
             </TableShell>
           </div>
 
-          <ul className="space-y-3 md:hidden">
+          <ul className="space-y-3 xl:hidden">
             {lazy.visible.map((promo) => (
               <li key={promo.id} className="space-y-3 rounded-surface border border-line bg-surface p-4">
                 <div className="flex items-start justify-between gap-3">

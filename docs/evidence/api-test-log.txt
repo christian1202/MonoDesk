@@ -272,4 +272,3 @@ Overview figures reconcile with saved orders
   PASS  temporary bundle and variant products are deactivated
 
 224 passed, 0 failed
-EXIT:0

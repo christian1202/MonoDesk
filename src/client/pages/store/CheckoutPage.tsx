@@ -411,7 +411,7 @@ export function CheckoutPage() {
           <fieldset className="space-y-3">
             <legend className="mb-3 text-[11px] font-medium uppercase tracking-[0.18em] text-muted">Payment</legend>
             {errors.paymentMethod ? <p className="text-xs text-[#7c3a34]">{errors.paymentMethod}</p> : null}
-            <div className={`grid grid-cols-1 gap-3 ${payments.length > 1 ? "sm:grid-cols-3" : ""}`}>
+            <div className={`grid grid-cols-1 gap-3 ${payments.length > 1 ? "sm:grid-cols-2 xl:grid-cols-3" : ""}`}>
               {payments.map((method) => (
                 <label
                   key={method}

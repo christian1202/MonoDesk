@@ -215,15 +215,16 @@ export default function AdminLayout() {
               ))}
             </ul>
           </nav>
-          <nav aria-label="Admin" className="overflow-x-auto border-t border-paper/10 px-3 py-2 md:hidden">
-            <ul className="flex gap-1">
+          <nav aria-label="Admin" className="border-t border-paper/10 px-3 py-3 md:hidden">
+            <p className="px-1 pb-2 text-[10px] font-medium uppercase tracking-[0.2em] text-paper/40">Workspace</p>
+            <ul className="grid grid-cols-4 gap-1">
               {NAV.map((item) => (
-                <li key={item.to}>
+                <li key={item.to} className="min-w-0">
                   <NavLink
                     to={item.to}
                     className={({ isActive }) =>
                       cx(
-                        "inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-control px-3 py-1.5 text-xs transition-colors",
+                        "flex min-h-[3.75rem] flex-col items-center justify-center gap-1.5 rounded-control px-1 py-2 text-center text-[11px] leading-tight transition-colors",
                         isActive ? "bg-paper text-ink" : "text-paper/65 hover:bg-paper/10 hover:text-paper",
                       )
                     }
@@ -233,7 +234,7 @@ export default function AdminLayout() {
                         <span className={isActive ? "text-accent" : "text-paper/45"}>
                           <NavGlyph d={item.icon} />
                         </span>
-                        {item.label}
+                        <span className="whitespace-nowrap">{item.label}</span>
                       </>
                     )}
                   </NavLink>
@@ -243,34 +244,36 @@ export default function AdminLayout() {
           </nav>
         </div>
 
-        <div className="space-y-3 border-t border-paper/10 px-5 py-5 text-xs">
-          <div className="flex items-center gap-2.5">
-            <span
-              aria-hidden="true"
-              className="grid size-8 shrink-0 place-items-center rounded-pill bg-paper/10 text-[11px] font-medium text-paper/80"
-            >
-              {initial}
-            </span>
-            <div className="min-w-0">
-              <p className="text-paper/50">Signed in as</p>
-              <p className="truncate text-paper/90">{state.email}</p>
+        <div className="border-t border-paper/10 px-4 py-3 text-xs md:px-5 md:py-5">
+          <div className="flex items-center gap-3 md:block md:space-y-3">
+            <div className="flex min-w-0 flex-1 items-center gap-2.5">
+              <span
+                aria-hidden="true"
+                className="grid size-8 shrink-0 place-items-center rounded-pill bg-paper/10 text-[11px] font-medium text-paper/80"
+              >
+                {initial}
+              </span>
+              <div className="min-w-0">
+                <p className="hidden text-paper/50 md:block">Signed in as</p>
+                <p className="truncate text-paper/90">{state.email}</p>
+              </div>
             </div>
-          </div>
-          <div className="flex flex-wrap gap-x-4 gap-y-1 pt-1">
-            <Link
-              to="/"
-              className="inline-flex min-h-11 items-center text-paper/70 underline underline-offset-4 hover:text-paper sm:min-h-0"
-            >
-              View store
-            </Link>
-            <button
-              type="button"
-              onClick={signOut}
-              disabled={signingOut}
-              className="inline-flex min-h-11 items-center text-paper/70 underline underline-offset-4 hover:text-paper disabled:opacity-50 sm:min-h-0"
-            >
-              {signingOut ? "Signing out" : "Sign out"}
-            </button>
+            <div className="flex shrink-0 items-center gap-x-3 md:flex-wrap md:gap-x-4 md:gap-y-1 md:pt-1">
+              <Link
+                to="/"
+                className="inline-flex min-h-11 items-center text-paper/70 underline underline-offset-4 hover:text-paper sm:min-h-0"
+              >
+                View store
+              </Link>
+              <button
+                type="button"
+                onClick={signOut}
+                disabled={signingOut}
+                className="inline-flex min-h-11 items-center text-paper/70 underline underline-offset-4 hover:text-paper disabled:opacity-50 sm:min-h-0"
+              >
+                {signingOut ? "Signing out" : "Sign out"}
+              </button>
+            </div>
           </div>
         </div>
       </aside>

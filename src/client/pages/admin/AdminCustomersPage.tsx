@@ -51,7 +51,7 @@ export default function AdminCustomersPage() {
             {customers.length} {customers.length === 1 ? "customer" : "customers"}
           </p>
 
-          <div className="hidden md:block">
+          <div className="hidden xl:block">
             <TableShell>
               <thead>
                 <tr>
@@ -91,7 +91,7 @@ export default function AdminCustomersPage() {
             </TableShell>
           </div>
 
-          <ul className="space-y-3 md:hidden">
+          <ul className="space-y-3 xl:hidden">
             {lazy.visible.map((customer) => (
               <li key={customer.email} className="space-y-2 rounded-surface border border-line bg-surface p-4">
                 <div className="flex items-start justify-between gap-3">

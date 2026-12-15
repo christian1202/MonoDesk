@@ -1,0 +1,127 @@
+{
+  "errors": [],
+  "home": {
+    "390": {
+      "desktopNavVisible": false,
+      "menuButtonVisible": true,
+      "headerNavWrapped": false,
+      "headerNavOverflow": 0,
+      "footerColumns": 2,
+      "menu": {
+        "open": true,
+        "links": 7,
+        "insideViewport": true,
+        "overflowY": "auto",
+        "pageOverflow": -15
+      }
+    },
+    "768": {
+      "desktopNavVisible": false,
+      "menuButtonVisible": true,
+      "headerNavWrapped": false,
+      "headerNavOverflow": 0,
+      "footerColumns": 3,
+      "menu": {
+        "open": true,
+        "links": 7,
+        "insideViewport": true,
+        "overflowY": "auto",
+        "pageOverflow": -15
+      }
+    },
+    "1024": {
+      "desktopNavVisible": true,
+      "menuButtonVisible": false,
+      "headerNavWrapped": false,
+      "headerNavOverflow": 0,
+      "footerColumns": 4
+    },
+    "1280": {
+      "desktopNavVisible": true,
+      "menuButtonVisible": false,
+      "headerNavWrapped": false,
+      "headerNavOverflow": 0,
+      "footerColumns": 4
+    }
+  },
+  "products": {
+    "390": {
+      "cards": 12,
+      "rows": 6,
+      "alignedRows": 6,
+      "stackedActions": true,
+      "visibleSortControls": 1,
+      "pageOverflow": -15
+    },
+    "768": {
+      "cards": 12,
+      "rows": 4,
+      "alignedRows": 4,
+      "stackedActions": true,
+      "visibleSortControls": 1,
+      "pageOverflow": -15
+    },
+    "1280": {
+      "cards": 12,
+      "rows": 4,
+      "alignedRows": 4,
+      "stackedActions": false,
+      "visibleSortControls": 1,
+      "pageOverflow": -15
+    }
+  },
+  "checkout": {
+    "methods": 3,
+    "rows": 2,
+    "narrowest": 199
+  },
+  "admin": {
+    "390": {
+      "navVisible": true,
+      "links": 8,
+      "rows": 2,
+      "allInsideViewport": true,
+      "navOverflow": 0,
+      "pageOverflow": -15
+    },
+    "768": {
+      "navVisible": true,
+      "links": 8,
+      "rows": 8,
+      "allInsideViewport": true,
+      "navOverflow": 0,
+      "pageOverflow": -15
+    },
+    "1024": {
+      "navVisible": true,
+      "links": 8,
+      "rows": 8,
+      "allInsideViewport": true,
+      "navOverflow": 0,
+      "pageOverflow": -15
+    },
+    "1280": {
+      "navVisible": true,
+      "links": 8,
+      "rows": 8,
+      "allInsideViewport": true,
+      "navOverflow": 0,
+      "pageOverflow": -15
+    }
+  },
+  "adminProducts": {
+    "768": {
+      "tables": 0,
+      "clipped": 0
+    },
+    "1024": {
+      "tables": 0,
+      "clipped": 0
+    },
+    "1280": {
+      "tables": 1,
+      "clipped": 0
+    }
+  },
+  "failures": []
+}

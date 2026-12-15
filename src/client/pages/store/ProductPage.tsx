@@ -737,7 +737,7 @@ export function ProductPage() {
             </form>
           </div>
 
-          <div>
+          <div className={reviews.items.length === 0 ? "hidden lg:block" : undefined}>
             {reviews.items.length === 0 ? (
               <EmptyState
                 title="No reviews yet"

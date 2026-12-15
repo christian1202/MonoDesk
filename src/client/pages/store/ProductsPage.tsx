@@ -25,7 +25,7 @@ const SORT_OPTIONS = [
 ];
 
 const SHELF_BUTTON =
-  "flex min-h-11 w-full items-center justify-between gap-2 rounded-control px-2.5 py-2 text-left text-sm transition-colors hover:bg-paper-deep focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent/25 sm:min-h-0 sm:py-1.5";
+  "inline-flex min-h-11 items-center justify-between gap-2 rounded-pill border border-line-strong px-3 py-2 text-left text-xs transition-colors hover:border-ink/40 hover:bg-paper-deep focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent/25 lg:flex lg:w-full lg:rounded-control lg:border-0 lg:px-2.5 lg:py-1.5 lg:text-sm";
 
 const PRODUCT_GRID = "grid grid-cols-2 gap-x-4 gap-y-10 md:grid-cols-3";
 
@@ -124,7 +124,7 @@ export function ProductsPage() {
       />
 
       <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-[220px_1fr]">
-        <aside className="space-y-6">
+        <aside className="space-y-5 rounded-panel border border-line bg-surface p-4 sm:p-5 lg:space-y-6 lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0">
           <div className="space-y-2">
             <p className={labelClass}>Search</p>
             <input
@@ -139,12 +139,16 @@ export function ProductsPage() {
 
           <div className="space-y-2">
             <p className={labelClass}>Shelves</p>
-            <ul className="-mx-2 space-y-0.5">
+            <ul className="flex flex-wrap gap-2 lg:block lg:space-y-0.5">
               <li>
                 <button
                   type="button"
                   onClick={() => update("category", "")}
-                  className={cx(SHELF_BUTTON, category === "" ? "bg-paper-deep font-medium text-ink" : "text-ink-soft")}
+                  aria-pressed={category === ""}
+                  className={cx(
+                    SHELF_BUTTON,
+                    category === "" ? "bg-paper-deep font-medium text-ink" : "bg-surface text-ink-soft lg:bg-transparent",
+                  )}
                 >
                   All products
                 </button>
@@ -154,9 +158,10 @@ export function ProductsPage() {
                   <button
                     type="button"
                     onClick={() => update("category", item.slug)}
+                    aria-pressed={category === item.slug}
                     className={cx(
                       SHELF_BUTTON,
-                      category === item.slug ? "bg-paper-deep font-medium text-ink" : "text-ink-soft",
+                      category === item.slug ? "bg-paper-deep font-medium text-ink" : "bg-surface text-ink-soft lg:bg-transparent",
                     )}
                   >
                     <span>{item.name}</span>
@@ -167,7 +172,7 @@ export function ProductsPage() {
             </ul>
           </div>
 
-          <div className="space-y-2">
+          <div className="hidden space-y-2 lg:block">
             <label htmlFor="sort" className={cx("block", labelClass)}>
               Sort
             </label>
@@ -181,7 +186,7 @@ export function ProductsPage() {
           </div>
 
           {activeFilters > 0 ? (
-            <Button variant="ghost" size="sm" onClick={clearAll} className="-ml-3">
+            <Button variant="ghost" size="sm" onClick={clearAll} className="-ml-0 lg:-ml-3">
               Clear filters ({activeFilters})
             </Button>
           ) : null}

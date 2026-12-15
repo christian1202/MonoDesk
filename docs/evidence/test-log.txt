@@ -455,3 +455,113 @@ genuine order (#7), 1 order item, 2 order events, 0 returns, 2 users; review
 
 Sections 1-11 above remain the transcript of the previous release; this section
 is the latest verification for the assessment submission.
+
+13. Mobile/tablet responsive pass - fixes, verification and release (latest)
+----------------------------------------------------------------------------------
+This round fixed the mobile and tablet layouts across storefront and admin,
+added responsive assertions to the UI sweep, and is the latest release. Latest
+build: 5eb3aadf-f4f3-4ac7-ac71-31823efe443a (sections 1-8 and 12 above are kept
+as history of earlier releases).
+
+What changed
+- Storefront header: below 1024 px the desktop nav, account dropdown and
+  Sign in link are replaced by the menu button, so the tablet header no longer
+  wraps SHOP ALL / DESK ACCESSORIES onto two lines. The menu holds all 5 shop
+  links plus Sign in and Create.
+- Footer: 2 columns on phones (brand full width, then Shop/Support side by
+  side and Studio below), 3 columns at 768 and 4 columns from 1024.
+- Product cards: price and stock sit above a pinned action block; View details
+  and the purchase action are full-width and stacked below xl, side-by-side on
+  wide screens. Rows stay equal height and actions line up.
+- Catalogue: shelf pills wrap in a card on phones/tablet, the duplicate Sort
+  sidebar is hidden below lg and the result bar keeps the only visible sort
+  control. Clear filters no longer hangs off the left edge.
+- Product page: the second No reviews yet empty state in the review column is
+  hidden below lg (the rating summary and review form still show it once).
+- Checkout: payment methods are 1 column on phones, 2 at sm-lg (768 payment
+  cards measure 199 px wide) and 3 from xl (1280).
+- Admin below md: the horizontal tab strip became a two-row grid of all 8
+  sections with icons; the account area is a compact single row.
+- Admin list pages (Products, Categories, Promos, Orders, Customers): the
+  minimum-width tables are shown only at xl; below xl each row is a card. The
+  earlier md tables were clipped under the fixed sidebar at 768-1024.
+- scripts/ui-check.mjs: new responsive assertions for header mode, menu links,
+  footer columns, single sort, aligned/stacked card actions, review empty state,
+  payment columns and width, admin nav links/rows/overflow, plus a
+  clipped-controls gate.
+
+13.1 Type checking and build
+$ npm run typecheck -> exit code 0.
+$ npm run build -> exit code 0.
+dist/monodesk/index.js                       535,667 bytes
+dist/client/index.html                          0.69 kB
+dist/client/assets/index-cJxpQT4I.css          59.36 kB (gzip 10.73 kB)
+dist/client/assets/index-JDeQBydk.js         425.74 kB (gzip 126.40 kB)
+dist/client/assets/AdminLayout-y4MNF7oK.js      8.20 kB
+dist/client/assets/AdminOrderDetailPage-CH4xaaBL.js 12.24 kB
+dist/client/assets/AdminOverviewPage-BUdgvcXS.js 17.25 kB
+dist/client/assets/AdminProductsPage-B_igTj0s.js 28.12 kB
+wrangler deploy --dry-run: Read 287 files from dist/client; Total Upload
+523.11 KiB / gzip 109.93 KiB.
+
+13.2 API suite
+$ npm run test:api -> 224 passed, 0 failed (log: api-test-log.txt).
+
+13.3 UI sweep
+$ npm run test:ui -> 172 audited pages, 79 screenshots at 7 viewports
+(360, 390, 430, 768, 834, 1024, 1280), 0 console errors, 0 page errors, 0
+overflow, 0 small inputs, 0 small tap targets, violations none, expected
+delete-guard 409 noise 1. All per-page clipped-control arrays are empty,
+including the admin pages at 768/834/1024. Payment grid rows across the widths
+are 3/3/3/2/2/2/1 with the narrowest card 199 px at 768. The header switches at
+1024; footer columns are 2/3/4; 7 menu links stay inside the viewport and the
+menu scrolls at 390/768; the admin nav shows 8 links inside the viewport (2
+rows at 390, 8 from 768). Report copied to docs/evidence/ui-report.json and the
+79 screenshots re-synced.
+
+13.4 Focused probes
+- final-probe (result in final-probe.json): the 1024 header nav stays on one
+  line signed out and signed in; the 768x420 menu scrolls and keeps all 7 links
+  inside; the footer has 2/3/4 columns; cards stack below xl; the admin nav has
+  8 links at 390/768.
+- admin-tablet-probe (result in admin-tablet-probe.json): Products, Categories
+  and Orders tabs at 390/768/834/1024 render cards with 0 clipped controls; at
+  1280 the table appears with 0 clipped; the Overview low-stock tables are
+  unchanged.
+
+13.5 Live release and responsive checks
+$ npm run deploy -> Uploaded 16 files (266 already uploaded); Total Upload
+523.11 KiB / gzip 109.93 KiB; Worker startup 18 ms; Current Version ID
+5eb3aadf-f4f3-4ac7-ac71-31823efe443a.
+The deployed HTML serves index-JDeQBydk.js and index-cJxpQT4I.css. Live checks
+passed (log: live-responsive.log): at 390/768 the menu opens with 7 links inside
+the viewport and overflowY auto; the desktop nav is visible only at 1024/1280
+with no wrap or overflow; footer columns are 2/3/4; products show 12 cards with
+6/6 (390) and 4/4 (768/1280) aligned rows, stacked actions below 1280 and
+side-by-side at 1280, and one visible sort control; 768 checkout has 3 methods
+in 2 rows at 199 px; the admin nav has 8 links inside the viewport at
+390/768/1024/1280 (2 rows at 390, 8 from 768); admin product tables are 0 at
+768/1024 and 1 with 0 clipped at 1280. New live captures: live-390-menu.png,
+live-768-menu.png, live-1024-header.png, live-768-checkout-payment.png,
+live-768-admin-overview.png and live-768-admin-products.png;
+live-390-home/768-home/390-products/768-products and live-390-admin-overview
+were refreshed. live/ now holds 52 PNGs.
+Remote data after the probe: 90 products, 10 variants, 6 bundle items, 266
+product images, 133 reviews, 3 promo codes, 1 order (order #7, Confirmed), 1
+order item, 2 order events, 0 returns, 2 users; review #134 present. No remote
+migration or seed was run this round.
+
+13.6 Defects and limits
+- Found and fixed in this round: admin list tables were clipped at 768-1024
+  under the fixed sidebar (moved to the xl breakpoint card layout); the
+  storefront nav wrapped labels at tablet; product cards had misaligned action
+  rows; the footer was a long single column; the product page repeated the
+  empty reviews message; the checkout payment cards were too narrow at 768;
+  the phone admin nav clipped sections off-screen. All are covered by the
+  assertions above.
+- Not covered: the sweep uses Chromium at emulated widths, not physical
+  devices or Safari/Firefox; real-device touch behavior was not tested.
+- The 3 min 53 s demo video predates this round and the previous release; the
+  responsive layouts are evidenced by the UI sweep, probes and live captures.
+- Sections 1-8 and 12 above remain the transcript of earlier releases; this
+  section is the latest verification for the responsive release.

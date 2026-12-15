@@ -27,7 +27,7 @@ npm run dev          # http://localhost:5173
 - Admin demo login: `admin@monodesk.demo` / `MonoDeskDemo2026`
 - Use **two browser contexts** — for example a normal window for the store and a private window for the admin dashboard — so the sessions do not overwrite each other.
 - Open DevTools (F12): **Console** for JavaScript errors, **Network** for request status and response bodies, **Application → Local Storage → `monodesk.cart.v1`** to inspect the cart.
-- For responsive checks, use the device toolbar and enter **375 × 812** and **1280 × 800**.
+- For responsive checks, use the device toolbar and enter **375 × 812**, **768 × 1024** and **1280 × 800**.
 - `npm run db:reset` destroys local data. Never run it against the deployed site, and never test with real personal data or real credentials.
 
 A useful test case has this shape:
@@ -154,13 +154,13 @@ Use these alongside the recorded results in `docs/evidence/acceptance-test-log.m
 
 ### 10 — Responsive and console checks
 
-1. At **375 px** and **1280 px**, open every customer page (home, products, a product with variants, the bundle, cart, checkout, confirmation, track order, account, login) and every admin page (login, overview, products, orders, order detail, returns, categories, customers, promos, reviews).
-2. At 375 px, open the mobile menu; verify every link is reachable.
-3. Check that no control is cut off, the page never scrolls horizontally, and tables become readable cards on a phone.
+1. At **375 px**, **768 px** and **1280 px**, open every customer page (home, products, a product with variants, the bundle, cart, checkout, confirmation, track order, account, login) and every admin page (login, overview, products, orders, order detail, returns, categories, customers, promos, reviews).
+2. At 375 px and 768 px, open the mobile menu; verify every link is reachable (the panel scrolls on short viewports), and confirm the footer link groups are in 2 columns at 375 px and 3 at 768 px. At 1024 px and above, confirm the desktop nav stays on one line, then use the account and cart links.
+3. Check that no control is cut off and the page never scrolls horizontally. At 375 px and 768 px the admin products, categories, promos, orders and customers lists use cards with their row actions visible without sideways scrolling; at 1280 px the tables return. On the catalogue confirm one sort control, aligned cards, and View details / purchase actions stacked at 375 and 768 px but side by side at 1280 px. On checkout the payment cards are one column at 375 px, two at 768 px and three at 1280 px. At phone width the admin nav shows all eight sections in two rows; from 768 px the sidebar is used.
 4. On a phone every input should be at least 16 px tall text (to avoid iOS zoom) and tappable controls at least 44 px. Tab through the main form and confirm the focus outline is visible.
 5. Keep the Console open: zero uncaught errors on each page. In Network, no unexpected 4xx/5xx during normal navigation.
 
-**Pass when** both widths are usable and the console stays clean. The automated sweep checks seven widths from 360 to 1280 and records screenshots.
+**Pass when** all three widths are usable and the console stays clean. The automated sweep checks seven widths from 360 to 1280 and records screenshots; the responsive shell is also reviewed there at 1024 px.
 
 ## 4. Exploratory passes worth doing
 

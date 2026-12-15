@@ -17,13 +17,13 @@ const STUDIO_LINKS = [
 ];
 
 const FOOTER_LINK =
-  "inline-flex min-h-11 items-center rounded-control transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent/25 sm:min-h-0 sm:py-1.5";
+  "inline-flex min-h-11 items-center rounded-control transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent/25 lg:min-h-0 lg:py-1.5";
 
 export function SiteFooter() {
   return (
     <footer className="mt-16 border-t border-line bg-paper-deep">
-      <div className={cx(PAGE_CONTAINER, "grid grid-cols-1 gap-10 py-12 sm:py-14 lg:grid-cols-[1.4fr_1fr_1fr_1fr]")}>
-        <div className="space-y-4">
+      <div className={cx(PAGE_CONTAINER, "grid grid-cols-2 gap-x-6 gap-y-10 py-12 sm:grid-cols-3 sm:py-14 lg:grid-cols-[1.4fr_1fr_1fr_1fr]")}>
+        <div className="col-span-2 space-y-4 sm:col-span-3 lg:col-span-1">
           <p className="font-display text-2xl">
             MonoDesk<span className="text-accent">.</span>
           </p>

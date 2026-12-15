@@ -145,7 +145,7 @@ export default function AdminCategoriesPage() {
         <EmptyState title="No categories yet" description="Create the first shelf above." />
       ) : (
         <>
-          <div className="hidden md:block">
+          <div className="hidden xl:block">
             <TableShell>
               <thead>
                 <tr>
@@ -225,7 +225,7 @@ export default function AdminCategoriesPage() {
             </TableShell>
           </div>
 
-          <ul className="space-y-3 md:hidden">
+          <ul className="space-y-3 xl:hidden">
             {lazy.visible.map((category) => (
               <li key={category.id} className="space-y-3 rounded-surface border border-line bg-surface p-4">
                 {editingId === category.id ? (

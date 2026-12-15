@@ -17,7 +17,7 @@ export function ProductCard({ product, onAdd, eager = false }: ProductCardProps)
   const lowStock = product.inStock && product.stock <= 5;
 
   return (
-    <article className="group flex flex-col">
+    <article className="group flex h-full flex-col">
       <Link
         to={"/products/" + product.slug}
         className="block overflow-hidden rounded-surface border border-line bg-paper-deep"
@@ -59,7 +59,7 @@ export function ProductCard({ product, onAdd, eager = false }: ProductCardProps)
           {product.soldCount > 0 ? <span>· {product.soldCount} sold</span> : null}
         </div>
 
-        <div className="mt-2 flex flex-wrap items-end justify-between gap-x-3 gap-y-2 border-t border-line pt-3">
+        <div className="mt-auto space-y-3 border-t border-line pt-3">
           <div>
             <p className="text-sm font-medium tabular-nums">
               {product.hasVariants ? <span className="text-[11px] font-normal text-muted">From </span> : null}
@@ -69,26 +69,36 @@ export function ProductCard({ product, onAdd, eager = false }: ProductCardProps)
               {product.inStock ? (lowStock ? "Only " + product.stock + " left" : "In stock") : "Out of stock"}
             </p>
           </div>
-          <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
+          <div className="flex flex-col gap-2 xl:flex-row xl:items-center">
             <Link
               to={"/products/" + product.slug}
               aria-label={"View details for " + product.name}
-              className="inline-flex min-h-11 items-center text-[11px] uppercase tracking-[0.14em] text-ink-soft underline underline-offset-4 transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent/25 sm:min-h-0"
+              className="inline-flex min-h-11 items-center justify-center rounded-control px-2 text-[11px] uppercase tracking-[0.14em] text-ink-soft underline underline-offset-4 transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent/25 lg:min-h-0 lg:py-1.5 xl:flex-1"
             >
               View details
             </Link>
             {product.hasVariants ? (
               product.inStock ? (
-                <Link to={"/products/" + product.slug} className={CARD_LINK_BUTTON} aria-label={"Choose options for " + product.name}>
+                <Link
+                  to={"/products/" + product.slug}
+                  className={CARD_LINK_BUTTON + " w-full xl:w-auto xl:flex-1"}
+                  aria-label={"Choose options for " + product.name}
+                >
                   Choose options
                 </Link>
               ) : (
-                <Button size="sm" variant="secondary" disabled>
+                <Button size="sm" variant="secondary" disabled className="w-full xl:w-auto xl:flex-1">
                   Out of stock
                 </Button>
               )
             ) : (
-              <Button size="sm" variant="secondary" disabled={!product.inStock} onClick={() => onAdd(product)}>
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={!product.inStock}
+                onClick={() => onAdd(product)}
+                className="w-full xl:w-auto xl:flex-1"
+              >
                 Add to cart
               </Button>
             )}

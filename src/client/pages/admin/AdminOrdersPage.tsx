@@ -215,7 +215,7 @@ export default function AdminOrdersPage() {
         />
       ) : (
         <>
-          <div className="hidden md:block">
+          <div className="hidden xl:block">
             <TableShell>
               <thead>
                 <tr>
@@ -286,7 +286,7 @@ export default function AdminOrdersPage() {
             </TableShell>
           </div>
 
-          <ul className="space-y-3 md:hidden">
+          <ul className="space-y-3 xl:hidden">
             {orders.map((order) => {
               const next = nextStatuses(order.status).find((value) => value !== "Cancelled");
               return (

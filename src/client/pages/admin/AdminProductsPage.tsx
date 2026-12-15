@@ -1258,7 +1258,7 @@ export default function AdminProductsPage() {
         />
       ) : (
         <>
-          <div className="hidden md:block">
+          <div className="hidden xl:block">
             <TableShell>
               <thead>
                 <tr>
@@ -1358,7 +1358,7 @@ export default function AdminProductsPage() {
             </TableShell>
           </div>
 
-          <ul className="space-y-3 md:hidden">
+          <ul className="space-y-3 xl:hidden">
             {products.map((product) => (
               <li key={product.id} className="space-y-3 rounded-surface border border-line bg-surface p-4">
                 <div className="flex gap-3">

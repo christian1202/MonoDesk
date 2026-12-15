@@ -1,0 +1,73 @@
+{
+  "failures": [],
+  "results": {
+    "390": {
+      "shell": {
+        "navVisible": false,
+        "wrapped": false,
+        "overflow": 0,
+        "footerColumns": 2,
+        "headerWidth": 375
+      },
+      "filters": {
+        "total": 12,
+        "stacked": 12,
+        "stackedActions": true
+      },
+      "adminNav": {
+        "rows": 2,
+        "links": 8
+      }
+    },
+    "768": {
+      "adminNav": {
+        "rows": 8,
+        "links": 8
+      }
+    },
+    "1024": {
+      "shell": {
+        "navVisible": true,
+        "wrapped": false,
+        "overflow": 0,
+        "footerColumns": 4,
+        "headerWidth": 1009
+      },
+      "signedIn": {
+        "navVisible": true,
+        "wrapped": false,
+        "overflows": 0,
+        "summaryText": "QA",
+        "headerScroll": 0
+      },
+      "filters": {
+        "total": 12,
+        "stacked": 12,
+        "stackedActions": true
+      }
+    },
+    "1280": {
+      "shell": {
+        "navVisible": true,
+        "wrapped": false,
+        "overflow": 0,
+        "footerColumns": 4,
+        "headerWidth": 1200
+      },
+      "filters": {
+        "total": 12,
+        "stacked": 0,
+        "stackedActions": false
+      }
+    },
+    "shortMenu": {
+      "overflowY": "auto",
+      "clientHeight": 323,
+      "scrollHeight": 335,
+      "beforeTop": 358,
+      "afterTop": 346,
+      "afterBottom": 390,
+      "viewportHeight": 420
+    }
+  }
+}

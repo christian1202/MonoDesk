@@ -1,0 +1,193 @@
+{
+ "390": {
+  "/admin/products": {
+   "clipped": 0,
+   "tables": 0,
+   "overflow": -15,
+   "heading": "Products"
+  },
+  "/admin/categories": {
+   "clipped": 0,
+   "tables": 0,
+   "overflow": -15,
+   "heading": "Categories"
+  },
+  "/admin/promos": {
+   "clipped": 0,
+   "tables": 0,
+   "overflow": -15,
+   "heading": "Promo codes"
+  },
+  "/admin/orders": {
+   "clipped": 0,
+   "tables": 0,
+   "overflow": -15,
+   "heading": "Orders"
+  },
+  "/admin/customers": {
+   "clipped": 0,
+   "tables": 0,
+   "overflow": -15,
+   "heading": "Customers"
+  },
+  "/admin/overview": {
+   "clipped": 0,
+   "tables": 1,
+   "overflow": -15,
+   "heading": "Overview"
+  }
+ },
+ "768": {
+  "/admin/products": {
+   "clipped": 0,
+   "tables": 0,
+   "overflow": -15,
+   "heading": "Products"
+  },
+  "/admin/categories": {
+   "clipped": 0,
+   "tables": 0,
+   "overflow": -15,
+   "heading": "Categories"
+  },
+  "/admin/promos": {
+   "clipped": 0,
+   "tables": 0,
+   "overflow": -15,
+   "heading": "Promo codes"
+  },
+  "/admin/orders": {
+   "clipped": 0,
+   "tables": 0,
+   "overflow": -15,
+   "heading": "Orders"
+  },
+  "/admin/customers": {
+   "clipped": 0,
+   "tables": 0,
+   "overflow": -15,
+   "heading": "Customers"
+  },
+  "/admin/overview": {
+   "clipped": 0,
+   "tables": 2,
+   "overflow": -15,
+   "heading": "Overview"
+  }
+ },
+ "834": {
+  "/admin/products": {
+   "clipped": 0,
+   "tables": 0,
+   "overflow": -15,
+   "heading": "Products"
+  },
+  "/admin/categories": {
+   "clipped": 0,
+   "tables": 0,
+   "overflow": -15,
+   "heading": "Categories"
+  },
+  "/admin/promos": {
+   "clipped": 0,
+   "tables": 0,
+   "overflow": -15,
+   "heading": "Promo codes"
+  },
+  "/admin/orders": {
+   "clipped": 0,
+   "tables": 0,
+   "overflow": -15,
+   "heading": "Orders"
+  },
+  "/admin/customers": {
+   "clipped": 0,
+   "tables": 0,
+   "overflow": -15,
+   "heading": "Customers"
+  },
+  "/admin/overview": {
+   "clipped": 0,
+   "tables": 2,
+   "overflow": -15,
+   "heading": "Overview"
+  }
+ },
+ "1024": {
+  "/admin/products": {
+   "clipped": 0,
+   "tables": 0,
+   "overflow": -15,
+   "heading": "Products"
+  },
+  "/admin/categories": {
+   "clipped": 0,
+   "tables": 0,
+   "overflow": -15,
+   "heading": "Categories"
+  },
+  "/admin/promos": {
+   "clipped": 0,
+   "tables": 0,
+   "overflow": -15,
+   "heading": "Promo codes"
+  },
+  "/admin/orders": {
+   "clipped": 0,
+   "tables": 0,
+   "overflow": -15,
+   "heading": "Orders"
+  },
+  "/admin/customers": {
+   "clipped": 0,
+   "tables": 0,
+   "overflow": -15,
+   "heading": "Customers"
+  },
+  "/admin/overview": {
+   "clipped": 0,
+   "tables": 2,
+   "overflow": -15,
+   "heading": "Overview"
+  }
+ },
+ "1280": {
+  "/admin/products": {
+   "clipped": 0,
+   "tables": 1,
+   "overflow": -15,
+   "heading": "Products"
+  },
+  "/admin/categories": {
+   "clipped": 0,
+   "tables": 1,
+   "overflow": -15,
+   "heading": "Categories"
+  },
+  "/admin/promos": {
+   "clipped": 0,
+   "tables": 1,
+   "overflow": -15,
+   "heading": "Promo codes"
+  },
+  "/admin/orders": {
+   "clipped": 0,
+   "tables": 1,
+   "overflow": -15,
+   "heading": "Orders"
+  },
+  "/admin/customers": {
+   "clipped": 0,
+   "tables": 1,
+   "overflow": -15,
+   "heading": "Customers"
+  },
+  "/admin/overview": {
+   "clipped": 0,
+   "tables": 2,
+   "overflow": -15,
+   "heading": "Overview"
+  }
+ },
+ "failures": []
+}
