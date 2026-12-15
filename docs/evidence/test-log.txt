@@ -14,6 +14,10 @@ Database        local D1: 4 categories, 90 products (88 base products + 2 bundle
                 3 promo codes, 132 fictional demo reviews, 1 demo customer
 Date            15 December 2026
 
+Latest round    Section 12 (assessment polish pass) is the latest verification
+                and covers build d17d7e89. Sections 1-11 record the preceding
+                release (build 64c6bb82) and are kept as history.
+
 1. Type checking
 ----------------
 $ npm run typecheck
@@ -349,3 +353,105 @@ the live captures above.
     screens; fieldset min-inline-size is 0.
   - The duplicate "Place order" on phones and the premature phone error are gone.
   - The demo customer seed upserts its password hash after password-policy changes.
+
+12. Assessment polish pass - fixes, acceptance checks and final verification (latest)
+----------------------------------------------------------------------------------
+This round fixed the order confirmation and Track an order layouts, closed the
+remaining gaps against the assessment brief, and added the manual-testing
+artifacts. Latest build: d17d7e89-df0d-41af-9255-6bb77f66e40a (sections 1-11
+above describe the previous release and are kept as history).
+
+12.1 Type checking
+$ npm run typecheck
+exit code 0.
+
+12.2 Production build
+$ npm run build
+exit code 0
+dist/monodesk/index.js                       535,667 bytes
+dist/client/index.html                          0.69 kB
+dist/client/assets/index-MBxBjbJB.css          57.71 kB (gzip 10.41 kB)
+dist/client/assets/index-DALWvXEv.js         424.99 kB (gzip 126.18 kB)
+dist/client/assets/AdminLoginPage-DhozrQoL.js   3.36 kB
+dist/client/assets/AdminOrdersPage-x76EjEE6.js  7.99 kB
+dist/client/assets/AdminOverviewPage-B0GZAKUE.js 17.25 kB
+dist/client/assets/AdminProductsPage-DPlFMkvi.js 28.12 kB
+wrangler deploy --dry-run: Read 287 files from dist/client; Total Upload
+523.11 KiB / gzip 109.93 KiB.
+
+12.3 API acceptance suite
+$ npm run test:api
+224 passed, 0 failed (log: api-test-log.txt). Six new checks reconcile the
+Overview figures with the saved orders: total, pending and completed counts,
+completed-only sales, distinct normalised customer emails, and paymentMethod on
+every admin order row.
+
+12.4 UI sweep
+$ npm run test:ui
+172 audited pages at 7 viewports, 79 screenshots at 390/768/1280, 0 console
+errors, 0 page errors, 0 overflow, 0 small inputs, 0 small tap targets,
+violations none. Expected noise: 1 intentional 409 from the delete-guard check.
+The assessment pass verifies product cards (View details and Add to cart), the
+admin login simulation notice, the six Overview labels, the confirmation page
+(no email-arrival claim; Order summary, Delivery details, What happens next and
+timeline), Track an order (Find your order, guidance, What you can do here,
+progress and timeline), the admin Payment column, and the Mark inactive offer
+when deleting an order-referenced product.
+
+12.5 Acceptance probes (manual-testing evidence)
+- .cache/run/acceptance-probe.mjs: empty checkout redirects to cart; the cart
+  holds PHP 325.50 across a refresh; a failed save (CART_CHANGED) keeps the cart
+  and stays on /checkout. Log: assessment-cart-probe.log.
+- .cache/run/success-probe.mjs: order ORD-20261215-URNM shows its confirmation,
+  clears the cart, appears in admin with status Pending, total PHP 85.50 and
+  payment method Cash on Delivery, and has a detail timeline. Log:
+  assessment-success-probe.log.
+- .cache/run/propagation-probe.mjs: a temp product/category appears on the
+  storefront after create, edit and hide; a category in use and a product
+  referenced by an order cannot be deleted; quantity guard checks pass. Log:
+  assessment-propagation.log.
+- .cache/run/live-assessment.mjs: 29 live checks passed against
+  https://monodesk.flowcheck.workers.dev (see 12.6). Log: live-assessment.log.
+- Written walkthrough and test log: docs/manual-testing.md and
+  docs/evidence/acceptance-test-log.md (10 of 10 checks Pass, with Not tested
+  items listed).
+
+12.6 Live deployment and checks
+$ npm run deploy
+Uploaded 16 files (266 already uploaded); Total Upload 523.11 KiB / gzip
+109.93 KiB; Worker startup 22 ms; Current Version ID
+d17d7e89-df0d-41af-9255-6bb77f66e40a.
+Live checks passed: the live HTML serves index-DALWvXEv.js and
+index-MBxBjbJB.css; CSP/X-Frame-Options present; admin login shows the
+simulated-login notice and no seeded credentials; Overview shows all six labels,
+three alert cards and the 14-day chart; admin orders show the Payment column
+(order #7: Cash on Delivery); order #7 ORD-20261214-ABS9 remains Confirmed with
+its 2 timeline entries; the delete guard offers Mark inactive without deleting
+the product; product cards show 89 View details links and 84 Add to cart
+buttons; a guest order showed the confirmation (no email claim) and Track an
+order showed progress, timeline and management controls; guest cancellation
+restored stock (30 before and after). Live captures: live/ now holds 46 PNGs,
+including updated admin login, overview, products, orders and order
+confirmation, plus the new tracking views (empty, result and cancelled at
+1280), the admin delete-guard capture, and the 390 confirmation and track page.
+Post-run probe orders were deleted; final remote state: 90 products, 10
+variants, 6 bundle items, 266 product images, 133 reviews, 3 promo codes, 1
+genuine order (#7), 1 order item, 2 order events, 0 returns, 2 users; review
+#134 and order #7 untouched.
+
+12.7 Defects and harness notes
+- No application defect remained in the final typecheck, build, API suite, UI
+  sweep, acceptance probes and live probe.
+- Probe-only fixes: wait for Overview after login instead of reading the loading
+  skeleton; use an authenticated request for the admin order; count storefront
+  timeline entries differently from the admin one; read the product card field
+  as viewDetails; read the CSV with TextDecoder(ignoreBOM: true).
+- The admin order detail map check in the UI sweep is now deterministic: it runs
+  after the 1280 order flow completes an order with a return, so the final sweep
+  reports 172 audited pages and 79 shots.
+- The demo video (3 min 53 s) was recorded before this polish round and the
+  preceding release; the new confirmation and tracking layouts are proven by the
+  UI sweep, live probe and live captures instead.
+
+Sections 1-11 above remain the transcript of the previous release; this section
+is the latest verification for the assessment submission.

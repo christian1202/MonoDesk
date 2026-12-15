@@ -261,7 +261,15 @@ Admin operations
   PASS  admin marks an approved return Received
   PASS  receiving a return restores stock and units sold
   PASS  a repeated or illegal return transition is rejected and does not restock twice
+
+Overview figures reconcile with saved orders
+  PASS  admin order pages expose every saved order
+  PASS  admin order rows include a payment method
+  PASS  admin order row carries the payment method chosen at checkout
+  PASS  overview totals match every saved order
+  PASS  overview completed sales sum only Completed orders
+  PASS  overview unique customers match normalized order emails
   PASS  temporary bundle and variant products are deactivated
 
-218 passed, 0 failed
+224 passed, 0 failed
 EXIT:0

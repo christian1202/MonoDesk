@@ -1972,6 +1972,77 @@ async function main(): Promise<void> {
     { status: repeatReceived.status, body: repeatReceived.body, stock: penAfterRepeatReceived.stock },
   );
 
+  console.log("\nOverview figures reconcile with saved orders");
+  const allOrderRows: any[] = [];
+  let ordersPageNumber = 1;
+  let ordersTotalPages = 1;
+  do {
+    const pageResult = await call("GET", "/api/admin/orders?page=" + ordersPageNumber + "&pageSize=100", { cookie });
+    ordersTotalPages = pageResult.body?.totalPages ?? 1;
+    if (pageResult.status !== 200 || !Array.isArray(pageResult.body?.orders)) break;
+    allOrderRows.push(...pageResult.body.orders);
+    ordersPageNumber += 1;
+  } while (ordersPageNumber <= ordersTotalPages);
+  check(
+    "admin order pages expose every saved order",
+    allOrderRows.length > 0 && allOrderRows.every((row: any) => typeof row.orderNumber === "string"),
+    { rows: allOrderRows.length, pages: ordersTotalPages },
+  );
+  check(
+    "admin order rows include a payment method",
+    allOrderRows.every((row: any) => typeof row.paymentMethod === "string" && row.paymentMethod.length > 0),
+    allOrderRows.slice(0, 3).map((row: any) => ({ number: row.orderNumber, paymentMethod: row.paymentMethod })),
+  );
+  const bundleOrderRow = allOrderRows.find((row: any) => row.orderNumber === bundleOrder.orderNumber);
+  check(
+    "admin order row carries the payment method chosen at checkout",
+    bundleOrderRow?.paymentMethod === bundleOrder.paymentMethod,
+    { expected: bundleOrder.paymentMethod, actual: bundleOrderRow?.paymentMethod },
+  );
+  const metricsAfterOrders = await call("GET", "/api/admin/overview", { cookie });
+  const reconciled = metricsAfterOrders.body?.overview;
+  const completedOrderRows = allOrderRows.filter((row: any) => row.status === "Completed");
+  const pendingOrderRows = allOrderRows.filter((row: any) => row.status === "Pending");
+  const expectedCompletedSales = completedOrderRows.reduce((sum: number, row: any) => sum + row.totalCentavos, 0);
+  const allOrderSales = allOrderRows.reduce((sum: number, row: any) => sum + row.totalCentavos, 0);
+  const nonCompletedSales = allOrderSales - expectedCompletedSales;
+  const expectedCustomerCount = new Set(
+    allOrderRows
+      .map((row: any) => String(row.customerEmail ?? "").trim().toLowerCase())
+      .filter((email: string) => email.length > 0),
+  ).size;
+  check(
+    "overview totals match every saved order",
+    metricsAfterOrders.status === 200 &&
+      reconciled?.totalOrders === allOrderRows.length &&
+      reconciled?.pendingOrders === pendingOrderRows.length &&
+      reconciled?.completedOrders === completedOrderRows.length,
+    {
+      api: {
+        total: reconciled?.totalOrders,
+        pending: reconciled?.pendingOrders,
+        completed: reconciled?.completedOrders,
+      },
+      rows: { total: allOrderRows.length, pending: pendingOrderRows.length, completed: completedOrderRows.length },
+    },
+  );
+  check(
+    "overview completed sales sum only Completed orders",
+    reconciled?.completedSalesCentavos === expectedCompletedSales &&
+      (nonCompletedSales === 0 || reconciled?.completedSalesCentavos < allOrderSales),
+    {
+      reported: reconciled?.completedSalesCentavos,
+      expected: expectedCompletedSales,
+      allOrderSales,
+      nonCompletedSales,
+    },
+  );
+  check(
+    "overview unique customers match normalized order emails",
+    reconciled?.uniqueCustomers === expectedCustomerCount,
+    { reported: reconciled?.uniqueCustomers, expected: expectedCustomerCount },
+  );
+
   const cleanupTargets = [variantProduct, bundleProduct, compA, compB];
   const cleanupResults = await Promise.all(
     cleanupTargets.map((product: any) =>

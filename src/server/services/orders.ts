@@ -683,6 +683,7 @@ export async function listAdminOrders(
       customerName: row.customerName,
       customerEmail: row.customerEmail,
       deliveryCountry: row.deliveryCountry,
+      paymentMethod: row.paymentMethod as AdminOrderSummary["paymentMethod"],
       status: row.status as OrderStatus,
       totalCentavos: row.totalCentavos,
       itemCount: Number(row.itemCount),

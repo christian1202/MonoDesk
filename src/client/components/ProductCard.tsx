@@ -59,7 +59,7 @@ export function ProductCard({ product, onAdd, eager = false }: ProductCardProps)
           {product.soldCount > 0 ? <span>· {product.soldCount} sold</span> : null}
         </div>
 
-        <div className="mt-2 flex items-end justify-between gap-3 border-t border-line pt-3">
+        <div className="mt-2 flex flex-wrap items-end justify-between gap-x-3 gap-y-2 border-t border-line pt-3">
           <div>
             <p className="text-sm font-medium tabular-nums">
               {product.hasVariants ? <span className="text-[11px] font-normal text-muted">From </span> : null}
@@ -69,21 +69,30 @@ export function ProductCard({ product, onAdd, eager = false }: ProductCardProps)
               {product.inStock ? (lowStock ? "Only " + product.stock + " left" : "In stock") : "Out of stock"}
             </p>
           </div>
-          {product.hasVariants ? (
-            product.inStock ? (
-              <Link to={"/products/" + product.slug} className={CARD_LINK_BUTTON} aria-label={"Choose options for " + product.name}>
-                Choose options
-              </Link>
+          <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
+            <Link
+              to={"/products/" + product.slug}
+              aria-label={"View details for " + product.name}
+              className="inline-flex min-h-11 items-center text-[11px] uppercase tracking-[0.14em] text-ink-soft underline underline-offset-4 transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent/25 sm:min-h-0"
+            >
+              View details
+            </Link>
+            {product.hasVariants ? (
+              product.inStock ? (
+                <Link to={"/products/" + product.slug} className={CARD_LINK_BUTTON} aria-label={"Choose options for " + product.name}>
+                  Choose options
+                </Link>
+              ) : (
+                <Button size="sm" variant="secondary" disabled>
+                  Out of stock
+                </Button>
+              )
             ) : (
-              <Button size="sm" variant="secondary" disabled>
-                Out of stock
+              <Button size="sm" variant="secondary" disabled={!product.inStock} onClick={() => onAdd(product)}>
+                Add to cart
               </Button>
-            )
-          ) : (
-            <Button size="sm" variant="secondary" disabled={!product.inStock} onClick={() => onAdd(product)}>
-              Add
-            </Button>
-          )}
+            )}
+          </div>
         </div>
       </div>
     </article>

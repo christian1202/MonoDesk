@@ -165,11 +165,11 @@ export default function AdminOverviewPage() {
           hint={COUNT.format(overview.completedOrders) + " completed orders"}
           emphasis
         />
-        <StatCard label="Orders" value={COUNT.format(overview.totalOrders)} hint="All statuses, all time" />
-        <StatCard label="Pending" value={COUNT.format(overview.pendingOrders)} hint="Awaiting confirmation" />
-        <StatCard label="Completed" value={COUNT.format(overview.completedOrders)} hint="Delivered and closed" />
-        <StatCard label="Products" value={COUNT.format(overview.totalProducts)} hint="Including hidden products" />
-        <StatCard label="Customers" value={COUNT.format(overview.uniqueCustomers)} hint="Distinct email addresses" />
+        <StatCard label="Total orders" value={COUNT.format(overview.totalOrders)} hint="All statuses, all time" />
+        <StatCard label="Pending orders" value={COUNT.format(overview.pendingOrders)} hint="Awaiting confirmation" />
+        <StatCard label="Completed orders" value={COUNT.format(overview.completedOrders)} hint="Delivered and closed" />
+        <StatCard label="Total products" value={COUNT.format(overview.totalProducts)} hint="Including hidden products" />
+        <StatCard label="Total customers" value={COUNT.format(overview.uniqueCustomers)} hint="Distinct email addresses" />
       </div>
 
       <section className="space-y-4" aria-labelledby="alerts-heading">

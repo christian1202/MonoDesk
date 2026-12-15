@@ -61,6 +61,14 @@ export default function AdminLoginPage() {
             <p className="text-sm text-muted">Sign in with your administrator account.</p>
           </div>
 
+          <div className="rounded-surface border border-line bg-paper-deep px-4 py-3 text-xs leading-relaxed text-muted">
+            <p className="font-medium text-ink">Demo administrator</p>
+            <p className="mt-1">
+              This is a simulated admin login for the assessment and is not suitable for production. Demo credentials
+              are documented in the project README; never use real credentials here.
+            </p>
+          </div>
+
           {error ? <ErrorNotice error={error} /> : null}
 
           <form onSubmit={handleSubmit} className="space-y-4" noValidate>

@@ -189,7 +189,7 @@ migrations/0005_reviews_promos.sql    reviews, promo_codes, products.units_sold,
 migrations/0006_variants_returns_ops.sql  variants, bundles, order_events, order_returns and the updated restock triggers
 scripts/catalog-data.ts         The 88 base products: names, prices, stock, alt text (seed adds 10 variants and 2 bundles)
 scripts/render-products.py      Renders the three gallery views per product to WebP
-scripts/test-api.ts             218-check acceptance suite against a running dev server
+scripts/test-api.ts             224-check acceptance suite against a running dev server
 scripts/load-test.ts            1,000 concurrent reads plus an oversell race against a running server
 scripts/ui-check.mjs            Playwright sweep: 7 viewports, screenshots, console errors, overflow, iOS-zoom and touch-target checks
 scripts/record-demo.mjs         Playwright screen recording of the walkthrough
@@ -240,7 +240,7 @@ npm run deploy           # build + wrangler deploy
 
 npm run db:migrate:remote   # apply migrations to the remote D1
 npm run db:seed:remote      # seed the remote D1
-npm run test:api            # 218 acceptance checks against the running dev server
+npm run test:api            # 224 acceptance checks against the running dev server
 npm run test:load           # 1,000 concurrent reads and an oversell race
 npm run test:ui             # screenshots plus console/overflow audit (Playwright)
 npm run evidence:video      # records the demo walkthrough (desktop + mobile)
@@ -367,7 +367,7 @@ Email:    admin@monodesk.demo
 Password: MonoDeskDemo2026
 `@
 
-Admin login is **simulated for the assessment** - a single operator account, no roles and no invitation flow. All demo values live in `.dev.vars` (git-ignored) and the seed script, exactly like a real deployment's secrets would.
+Admin login is **simulated for the assessment** - a single operator account, no roles and no invitation flow; it is not suitable for production. The login page says so in a visible notice. All demo values live in `.dev.vars` (git-ignored) and the seed script, exactly like a real deployment's secrets would.
 
 ## API reference
 
@@ -434,7 +434,7 @@ All endpoints are JSON. Errors share one shape: `{ "error": { "code", "message",
 
 ## Testing and evidence
 
-**API acceptance suite - `npm run test:api`, 218 checks, all passing.**
+**API acceptance suite - `npm run test:api`, 224 checks, all passing.**
 
 `@
 Store catalogue        combined q + category + sort, inactive hidden, invalid sort 400, empty result
@@ -461,19 +461,24 @@ Admin operations       overview series/alerts/returns fields, order and product 
 Security               cross-origin POST 403, 429 with retry-after on brute force, JSON 404, CSP/XFO headers
 `@
 
-**UI sweep - `npm run test:ui`.** Drives real Chromium at seven viewports - 360x780, 390x844, 430x932, 768x1024, 834x1112, 1024x768 and 1280x900 - across every storefront, account and admin route, then asserts per page: zero console errors, zero uncaught page errors, no horizontal overflow, no controls clipped outside the viewport, one `h1`, and on phones that no text field computes below 16 px (the iOS focus-zoom threshold) and no tap target is under 44 px. It registers a customer with a mismatched confirmation, checks the strength meter, registers a US and a GB phone number and confirms both are stored as E.164, walks a real purchase (product -> cart -> checkout -> confirmation), verifies checkout pre-fill from the saved profile, places an international order and confirms only Bank Transfer is offered, tracks the guest order on `/track-order`, signs in to the console, applies a valid and an invalid promo code at checkout (WELCOME10 shows a PHP 475.00 discount and a PHP 4,275.00 total), and publishes a review that it then confirms is stored and removes from the admin API. It also checks the profile and cart icons in the header at every width, the Google Maps link on checkout, confirmation, the account page and the admin order detail, the admin orders loading skeleton under a delayed API response, and accepts the fresh order with the row-level Accept order button (status read back as Confirmed). After accepting, it drives the order through Preparing/Shipped/Completed with a customer-visible note, requests a return from guest tracking (Damaged or defective), approves it and marks it Received in `/admin/returns`, then checks the resulting Completed admin detail with its 5-entry timeline, private note and return history. It exercises a variant product (two radio options, Add disabled until a choice, variant line in the cart), a bundle product ("What's inside", 3 components, bundle line in the cart), the admin overview's 3 alert cards, links, 14-bar sales chart and accessible label, product pagination to page 2, order/product CSV export links, order filter, and the Returns filter tabs. It cancels a second guest order from tracking. The account page is audited at every width, including its delivery, password, help and order-history cards. Last run: 172 audited pages at seven widths, 79 screenshot files at 390, 768 and 1280 px, 0 console errors, 0 page errors, no layout issues, 0 fields under 16 px and 0 tap targets under 44 px on a phone, violations: none.
+**UI sweep - `npm run test:ui`.** Drives real Chromium at seven viewports - 360x780, 390x844, 430x932, 768x1024, 834x1112, 1024x768 and 1280x900 - across every storefront, account and admin route, then asserts per page: zero console errors, zero uncaught page errors, no horizontal overflow, no controls clipped outside the viewport, one `h1`, and on phones that no text field computes below 16 px (the iOS focus-zoom threshold) and no tap target is under 44 px. It registers a customer with a mismatched confirmation, checks the strength meter, registers a US and a GB phone number and confirms both are stored as E.164, walks a real purchase (product -> cart -> checkout -> confirmation), verifies checkout pre-fill from the saved profile, places an international order and confirms only Bank Transfer is offered, tracks the guest order on `/track-order`, signs in to the console, applies a valid and an invalid promo code at checkout (WELCOME10 shows a PHP 475.00 discount and a PHP 4,275.00 total), and publishes a review that it then confirms is stored and removes from the admin API. It also checks the profile and cart icons in the header at every width, the Google Maps link on checkout, confirmation, the account page and the admin order detail, the admin orders loading skeleton under a delayed API response, and accepts the fresh order with the row-level Accept order button (status read back as Confirmed). After accepting, it drives the order through Preparing/Shipped/Completed with a customer-visible note, requests a return from guest tracking (Damaged or defective), approves it and marks it Received in `/admin/returns`, then checks the resulting Completed admin detail with its 5-entry timeline, private note and return history. It exercises a variant product (two radio options, Add disabled until a choice, variant line in the cart), a bundle product ("What's inside", 3 components, bundle line in the cart), the admin overview's 3 alert cards, links, 14-bar sales chart and accessible label, product pagination to page 2, order/product CSV export links, order filter, and the Returns filter tabs. It cancels a second guest order from tracking. The account page is audited at every width, including its delivery, password, help and order-history cards. The assessment pass adds assertions that every product card shows both a View details link and an Add to cart action, that the admin login page states the login is simulated and not suitable for production, that the six Overview labels are present, that the confirmation page shows Order summary, Delivery details and What happens next without claiming an email is on its way, that Track an order explains what the page can do and renders the order progress and timeline, that admin order rows include the Payment column, and that deleting a product referenced by an order offers Mark inactive instead. Last run: 172 audited pages at seven widths, 79 screenshot files at 390, 768 and 1280 px, 0 console errors, 0 page errors, no layout issues, 0 fields under 16 px and 0 tap targets under 44 px on a phone, violations: none.
+
+**Assessment polish.** The order confirmation page now has the order summary, delivery details, a three-step "What happens next" section and the timeline. Track an order uses a two-column layout with the form, what-you-can-do guidance and order-number help, and renders the progress steps, timeline and management controls after tracking. Admin order rows include the payment method, product cards expose View details and Add to cart, the admin sign-in is labelled simulated and not for production, and a delete blocked by existing orders offers Mark inactive.
+
+**Manual testing.** `docs/manual-testing.md` explains the method step by step - precondition, steps, expected result, actual result, pass/fail, evidence - and gives a walkthrough for each of the ten acceptance checks using the seeded catalogue. `docs/evidence/acceptance-test-log.md` records the result of those checks for this submission.
 
 **Admin navigation performance - `docs/evidence/admin-nav-performance.json`.** A Playwright run against the deployed origin clicked through all eight admin sections (before the Returns section was added it was seven; the navigation timings cover the same shell) before and after the shell fix. Before: 379-1,040 ms to render the section heading, 1-2 `/api/admin/me` calls and repeated section APIs on every click. After: 65-134 ms, zero `/api/admin/me` calls and one section request per click (two for Overview). The method and raw timings are in the JSON; the summary is in `test-log.txt` section 8.
 
 **Evidence folder - `docs/evidence/`:**
 
-- `api-test-log.txt` - full output of the last passing suite (218/218).
+- `acceptance-test-log.md` - Pass/Fail/Not tested result for each of the ten assessment checks, with its evidence.
+- `api-test-log.txt` - full output of the last passing suite (224/224).
 - `load-test-log.txt` - the last load run: 1,000 concurrent reads and the oversell race.
 - `ui-report.json` and `test-log.txt` - the UI sweep summary and the verification transcript.
 - `screenshots/` - 79 captures of every storefront, account and admin page at 390, 768 and 1280 px, including the variant/bundle pages, admin returns, the timeline/return flow and the pagination/export controls.
 - `video/monodesk-demo.mp4` - the recorded walkthrough (a desktop pass and a mobile pass), assembled into one 3 min 53 s MP4.
 - `admin-nav-performance.json` - live before/after admin section-switch timings (login, heading render, total and `/api/admin/me` count per click).
-- `live/` - 40 captures of the deployed origin (including the variant and bundle pages at 1280 and 390 px, the admin overview with alerts and sales chart at 1280 and 390 px, admin products, orders, returns and order detail, plus home, catalogue, product with reviews, auth panels, checkout, Terms and the account page), 0 page errors and no horizontal overflow.
+- `live/` - 46 captures of the deployed origin (including the variant and bundle pages at 1280 and 390 px, the admin overview with alerts and sales chart at 1280 and 390 px, admin products, orders, returns and order detail, the admin delete-guard offer, the redesigned order confirmation at 1280 and 390 px, and Track an order empty, result and cancelled at 1280 plus 390, plus home, catalogue, product with reviews, auth panels, checkout, Terms and the account page), 0 page errors and no horizontal overflow.
 - `README.md` - the index that maps each check in the brief to its evidence file.
 
 ## Responsive and accessibility notes
@@ -512,7 +517,7 @@ The system is built to hold 1,000 concurrent shoppers on Cloudflare Workers with
 ## Limitations and deliberate deviations
 
 - **Rate-limit windows are burst, not long.** The brief asked for 5 logins per 15 minutes and 10 orders per 10 minutes. Cloudflare's rate-limit binding only accepts 10 s or 60 s periods, so the app enforces 5/min and 10/min and leaves the longer windows to a WAF rule - documented here rather than faked with a counter table, which would add a write to every login.
-- **Deployed, but to a `workers.dev` subdomain.** The live instance is <https://monodesk.flowcheck.workers.dev> on Cloudflare's free plan; no custom domain was attached because the studio, the brand and the contact details are fictional. Deployment packaging reports `Total Upload: 523.07 KiB / gzip: 109.93 KiB` and 287 static asset files, and the free-plan limits (100k requests/day, 5 GB D1) are far above assessment traffic.
+- **Deployed, but to a `workers.dev` subdomain.** The live instance is <https://monodesk.flowcheck.workers.dev> on Cloudflare's free plan; no custom domain was attached because the studio, the brand and the contact details are fictional. Deployment packaging reports `Total Upload: 523.11 KiB / gzip: 109.93 KiB` and 287 static asset files, and the free-plan limits (100k requests/day, 5 GB D1) are far above assessment traffic.
 - **One admin account.** No roles, no invitations - the brief asked for a single signed-cookie admin. Customer accounts are separate and self-service.
 - **No payment gateway.** Payment methods are recorded on the order; no money is charged.
 - **Email needs a provider.** With `RESEND_API_KEY` + `MAIL_FROM` password reset emails are sent through Resend. Without them, development returns the reset link in the API response and the UI labels it as a local development link.

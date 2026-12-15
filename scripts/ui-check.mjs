@@ -70,15 +70,18 @@ await fetch(BASE + "/api/auth/register", {
 const browser = await pw.chromium.launch();
 // Set while the sign-in helper backs off from a deliberately tight rate limiter.
 let suppressAuthNoise = false;
+// The delete-guard test deliberately asks to delete an order-referenced product, which the API refuses with 409.
+let suppressExpectedConflict = false;
 const report = {
   viewports: {},
   consoleErrors: [],
   authNoise: [],
+  expectedNoise: [],
   pageErrors: [],
   failedRequests: [],
   shots: [],
   flow: [],
-  checks: { smallInputs: [], smallTargets: [], password: {}, registration: {}, usCheckout: {}, gbCheckout: {}, promo: {}, review: {}, adminLogin: {}, adminOrders: {}, adminOverview: {}, adminProducts: {}, adminReturns: {}, productOptions: {}, customerActions: {}, maps: {}, headerIcons: {} },
+  checks: { smallInputs: [], smallTargets: [], password: {}, registration: {}, usCheckout: {}, gbCheckout: {}, promo: {}, review: {}, adminLogin: {}, adminOrders: {}, adminOverview: {}, adminProducts: {}, adminReturns: {}, productOptions: {}, customerActions: {}, productCards: {}, confirmation: {}, trackPage: {}, deleteOffer: {}, maps: {}, headerIcons: {} },
   violations: [],
 };
 
@@ -97,6 +100,10 @@ async function newPage(viewport, withCart) {
     // 429 and the 401s that follow it. Record those under authNoise, not as UI errors.
     if (suppressAuthNoise && /Failed to load resource.*(429|401)/.test(text)) {
       report.authNoise.push({ viewport: viewport.width, text });
+      return;
+    }
+    if (suppressExpectedConflict && /Failed to load resource.*409/.test(text)) {
+      report.expectedNoise.push({ viewport: viewport.width, text });
       return;
     }
     report.consoleErrors.push({ viewport: viewport.width, text });
@@ -241,6 +248,8 @@ for (const viewport of VIEWPORTS) {
         return {
           checked: true,
           demoTextShown: /MonoDeskDemo2026|admin@monodesk\.demo|Demo access/.test(text + " " + placeholders),
+          simulatedNotice: /simulated admin login for the assessment/i.test(text),
+          notSuitableNotice: /not suitable for production/i.test(text),
         };
       });
       await login(page);
@@ -264,6 +273,11 @@ for (const viewport of VIEWPORTS) {
             chart: Boolean(chart),
             chartLabel: chart?.getAttribute("aria-label") ?? "",
             chartBars: chart ? chart.querySelectorAll("rect").length : 0,
+            statLabels: Object.fromEntries(
+              ["Total sales", "Total orders", "Pending orders", "Completed orders", "Total products", "Total customers"].map(
+                (label) => [label, (document.body.textContent ?? "").toLowerCase().includes(label.toLowerCase())],
+              ),
+            ),
           };
         });
       }
@@ -286,6 +300,22 @@ for (const viewport of VIEWPORTS) {
           cartLabel: cart?.getAttribute("aria-label") ?? "",
           profileLabel: profile?.getAttribute("aria-label") ?? "",
           profileHref: profile?.getAttribute("href") ?? "",
+        };
+      });
+    }
+    if (viewport.width === 1280 && label === "products") {
+      report.checks.productCards = await page.evaluate(() => {
+        const cards = Array.from(document.querySelectorAll("article"));
+        const details = cards.filter((card) => card.querySelector('a[aria-label^="View details for "]'));
+        const add = cards.filter((card) =>
+          Array.from(card.querySelectorAll("button")).some((button) => /add to cart/i.test(button.textContent ?? "")),
+        );
+        return {
+          cards: cards.length,
+          details: details.length,
+          detailsText: details.filter((card) => /View details/i.test(card.innerText)).length,
+          addButtons: add.length,
+          images: cards.filter((card) => card.querySelector("img")).length,
         };
       });
     }
@@ -370,6 +400,18 @@ for (const viewport of VIEWPORTS) {
     report.flow.push({ url: page.url() });
     report.flow.push(await audit(page, viewport, "/order-confirmation"));
     report.checks.maps.confirmation = await page.locator('a[href^="https://www.google.com/maps/search/"]').count();
+    report.checks.confirmation = await page.evaluate(() => {
+      const text = document.body.innerText;
+      const headings = ["Order summary", "Delivery details", "What happens next"];
+      return {
+        h1: document.querySelector("h1")?.textContent?.trim() ?? "",
+        emailClaim: /confirmation is on its way/i.test(text),
+        orderNumberVisible: /ORD-\d{8}-[A-Z0-9]+/.test(text),
+        headingsFound: headings.filter((heading) => text.includes(heading)),
+        paymentShown: /Cash on Delivery/.test(text),
+        timelineShown: /Order timeline/.test(text),
+      };
+    });
   }
 
   if (viewport.width === 1280) {
@@ -397,6 +439,15 @@ for (const viewport of VIEWPORTS) {
     if (placed) {
       const orderNumber = placed.url.split("/order/")[1] ?? "";
       await customer.page.goto(BASE + "/track-order", { waitUntil: "networkidle" });
+      report.checks.trackPage = await customer.page.evaluate(() => {
+        const text = document.body.innerText;
+        return {
+          hasForm: Boolean(document.querySelector('input[id="orderNumber"]') && document.querySelector('input[id="email"]')),
+          findHeading: Array.from(document.querySelectorAll("h2")).some((node) => node.textContent?.trim() === "Find your order"),
+          guidance: /Cancel while Pending or Confirmed/.test(text),
+          whereToFind: /Where is my order number\?/.test(text),
+        };
+      });
       await customer.page.fill('input[id="orderNumber"]', orderNumber);
       await customer.page.fill('input[id="email"]', "marisol.aguilar@example.com");
       await customer.page.getByRole("button", { name: /^track$/i }).first().click();
@@ -404,6 +455,11 @@ for (const viewport of VIEWPORTS) {
       await customer.page.waitForTimeout(600);
       report.tracked = { orderNumber, url: customer.page.url() };
       rows.push(await audit(customer.page, viewport, "/track-order-result"));
+      report.checks.trackPage.result = await customer.page.evaluate(() => ({
+        progress: Boolean(document.querySelector('ol[aria-label="Order progress"]')),
+        timeline: /Order timeline/.test(document.body.innerText),
+        manage: /Manage this order/.test(document.body.innerText),
+      }));
     }
     await customer.context.close();
   }
@@ -420,6 +476,15 @@ for (const viewport of VIEWPORTS) {
         return data.total ?? (data.orders ?? []).length;
       });
       report.checks.adminOrders.acceptButton = await page.locator(`button[aria-label="Accept order ${orderNumber}"]`).count();
+      report.checks.adminOrders.paymentColumn = await page.evaluate(() => ({
+        header: Array.from(document.querySelectorAll("table thead th")).some((cell) => /^Payment$/i.test(cell.textContent ?? "")),
+        paymentCells: Array.from(document.querySelectorAll("table tbody tr td")).filter((cell) =>
+          /Cash on Delivery|Bank Transfer|E-Wallet/.test(cell.textContent ?? ""),
+        ).length,
+        viewDetails: Array.from(document.querySelectorAll("table a")).filter((link) =>
+          /View details/i.test(link.textContent ?? ""),
+        ).length,
+      }));
 
       // Delay the order fetch so the loading skeleton is observable.
       const delayOrders = async (route) => {
@@ -517,6 +582,27 @@ for (const viewport of VIEWPORTS) {
           const found = (data.returns ?? []).find((item) => item.orderNumber === number);
           return found?.status ?? null;
         }, orderNumber);
+      }
+
+      // A product referenced by the placed order must not hard-delete; the list offers mark-inactive.
+      await page.goto(BASE + "/admin/products?q=" + encodeURIComponent("Contour Mechanical Pencil"), { waitUntil: "networkidle" });
+      const referencedRow = page.locator("table tbody tr", { hasText: "Contour Mechanical Pencil" }).first();
+      if (await referencedRow.count()) {
+        await referencedRow.getByRole("button", { name: /^Delete$/i }).click();
+        suppressExpectedConflict = true;
+        await referencedRow.getByRole("button", { name: /^Confirm$/i }).click();
+        await page.waitForSelector("text=This product is on existing orders", { timeout: 8000 }).catch(() => undefined);
+        suppressExpectedConflict = false;
+        report.checks.deleteOffer = await page.evaluate(() => {
+          const text = document.body.innerText;
+          return {
+            shown: /This product is on existing orders/.test(text),
+            markInactive: Array.from(document.querySelectorAll("button")).some((button) => /^Mark inactive instead$/i.test(button.textContent ?? "")),
+            dismiss: Array.from(document.querySelectorAll("button")).some((button) => /^Dismiss$/i.test(button.textContent ?? "")),
+          };
+        });
+        const dismiss = page.getByRole("button", { name: /^Dismiss$/i }).first();
+        if (await dismiss.count()) await dismiss.click();
       }
 
       // The completed order's detail page: timeline, return history and its Google Maps address link.
@@ -833,6 +919,37 @@ if (report.checks.promo.discountShown !== true || report.checks.promo.totalShown
 if (report.checks.review.submitted !== true || report.checks.review.stored !== true) report.violations.push("the review form did not publish a stored review");
 if (report.checks.smallInputs.length > 0) report.violations.push("fields under 16px on a phone would trigger iOS zoom");
 if (report.checks.adminLogin.demoTextShown !== false) report.violations.push("the admin sign-in page shows the seeded admin credentials");
+if (!report.checks.adminLogin.simulatedNotice || !report.checks.adminLogin.notSuitableNotice) {
+  report.violations.push("the admin sign-in page does not label the login as simulated and unsuitable for production");
+}
+const productCards = report.checks.productCards;
+if (!(productCards.cards >= 1) || !(productCards.details >= 1) || !(productCards.detailsText >= 1) || !(productCards.addButtons >= 1) || !(productCards.images >= 1)) {
+  report.violations.push("the product listing does not show an image, details link and add-to-cart action for each card");
+}
+const confirmation = report.checks.confirmation;
+if (
+  !/^Thank you,/.test(confirmation.h1 ?? "") ||
+  confirmation.emailClaim !== false ||
+  !confirmation.orderNumberVisible ||
+  confirmation.headingsFound?.length !== 3 ||
+  !confirmation.paymentShown ||
+  !confirmation.timelineShown
+) {
+  report.violations.push("the order confirmation is missing key order details or still promises an email");
+}
+const trackPage = report.checks.trackPage;
+if (!trackPage.hasForm || !trackPage.findHeading || !trackPage.guidance || !trackPage.whereToFind) {
+  report.violations.push("the tracking page is missing its form or guidance");
+}
+if (!trackPage.result?.progress || !trackPage.result?.timeline || !trackPage.result?.manage) {
+  report.violations.push("a tracked order is missing its progress, timeline or actions");
+}
+if (!(report.checks.adminOrders.paymentColumn?.header) || !(report.checks.adminOrders.paymentColumn?.paymentCells >= 1) || !(report.checks.adminOrders.paymentColumn?.viewDetails >= 1)) {
+  report.violations.push("the admin order list does not show payment method and view-details actions");
+}
+if (!report.checks.deleteOffer.shown || !report.checks.deleteOffer.markInactive || !report.checks.deleteOffer.dismiss) {
+  report.violations.push("deleting a referenced product does not offer to mark it inactive");
+}
 
 for (const [width, icons] of Object.entries(report.checks.headerIcons)) {
   if (!icons.cartIcon) report.violations.push("the header cart icon is missing at " + width + "px");
@@ -867,6 +984,9 @@ if (!(overview.alertCards >= 3) || !overview.alertPending || !overview.alertLowS
 }
 if (!overview.chart || !overview.chartLabel || overview.salesHeading !== "Sales, last 14 days") {
   report.violations.push("the admin overview has no accessible sales chart");
+}
+if (!overview.statLabels || !Object.values(overview.statLabels).every(Boolean)) {
+  report.violations.push("the admin overview stat cards do not use the assessment labels");
 }
 
 const adminProductsCheck = report.checks.adminProducts;
@@ -927,10 +1047,15 @@ console.log("admin orders:", JSON.stringify(report.checks.adminOrders));
 console.log("admin overview:", JSON.stringify(report.checks.adminOverview));
 console.log("admin products:", JSON.stringify(report.checks.adminProducts));
 console.log("admin returns:", JSON.stringify(report.checks.adminReturns));
+console.log("product cards:", JSON.stringify(report.checks.productCards));
+console.log("confirmation:", JSON.stringify(report.checks.confirmation));
+console.log("track page:", JSON.stringify(report.checks.trackPage));
+console.log("delete offer:", JSON.stringify(report.checks.deleteOffer));
 console.log("product options:", JSON.stringify(report.checks.productOptions));
 console.log("customer actions:", JSON.stringify(report.checks.customerActions));
 console.log("small inputs:", report.checks.smallInputs.length, "pages; small targets:", report.checks.smallTargets.length, "pages");
 console.log("auth noise (expected 429/401 during login retries):", report.authNoise.length);
+console.log("expected noise (delete-guard 409):", report.expectedNoise.length);
 console.log("violations:", report.violations.length ? report.violations : "none");
 
 const fs = await import("node:fs/promises");

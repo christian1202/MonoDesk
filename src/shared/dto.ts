@@ -260,6 +260,8 @@ export interface AdminOrderSummary {
   customerEmail: string;
   /** ISO 3166-1 alpha-2 code, so the desk can see where the parcel ships. */
   deliveryCountry: string;
+  /** Payment method chosen at checkout, shown in the orders list. */
+  paymentMethod: PaymentMethod;
   status: OrderStatus;
   totalCentavos: number;
   itemCount: number;

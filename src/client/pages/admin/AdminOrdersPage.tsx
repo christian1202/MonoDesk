@@ -223,6 +223,7 @@ export default function AdminOrdersPage() {
                   <Th>Customer</Th>
                   <Th align="right">Items</Th>
                   <Th align="right">Total</Th>
+                  <Th>Payment</Th>
                   <Th>Status</Th>
                   <Th align="right">Placed</Th>
                   <Th align="right">Action</Th>
@@ -249,6 +250,7 @@ export default function AdminOrdersPage() {
                       </Td>
                       <Td align="right">{order.itemCount}</Td>
                       <Td align="right">{formatCentavos(order.totalCentavos)}</Td>
+                      <Td>{order.paymentMethod}</Td>
                       <Td>
                         <StatusBadge status={order.status} />
                       </Td>
@@ -273,7 +275,7 @@ export default function AdminOrdersPage() {
                             to={"/admin/orders/" + order.id}
                             className="inline-flex min-h-11 items-center text-xs uppercase tracking-[0.14em] text-ink-soft underline underline-offset-4 hover:text-ink sm:min-h-0"
                           >
-                            Open
+                            View details
                           </Link>
                         </div>
                       </Td>
@@ -302,6 +304,7 @@ export default function AdminOrdersPage() {
                   <p className="truncate text-xs text-muted">
                     {order.customerEmail} · {countryName(order.deliveryCountry)}
                   </p>
+                  <p className="text-xs text-muted">{order.paymentMethod}</p>
                   <div className="flex items-center justify-between border-t border-line pt-2 text-xs text-muted">
                     <span>
                       {pluralise(order.itemCount, "item")} · {formatDateTime(order.createdAt)}
@@ -325,7 +328,7 @@ export default function AdminOrdersPage() {
                       to={"/admin/orders/" + order.id}
                       className="inline-flex min-h-11 items-center text-xs uppercase tracking-[0.14em] text-ink-soft underline underline-offset-4 hover:text-ink sm:min-h-0"
                     >
-                      Open order
+                      View details
                     </Link>
                   </div>
                 </li>

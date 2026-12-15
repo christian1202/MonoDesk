@@ -185,6 +185,7 @@ export default function AdminProductsPage() {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<unknown>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [deactivateOffer, setDeactivateOffer] = useState<AdminProduct | null>(null);
 
   const [componentOptions, setComponentOptions] = useState<ProductOption[] | null>(null);
   const [componentOptionsError, setComponentOptionsError] = useState<unknown>(null);
@@ -593,6 +594,7 @@ export default function AdminProductsPage() {
 
   async function toggleActive(product: AdminProduct) {
     setNotice(null);
+    setDeactivateOffer(null);
     try {
       await api("/api/admin/products/" + product.id, { method: "PATCH", body: { isActive: !product.isActive } });
       setComponentOptions(null);
@@ -605,6 +607,7 @@ export default function AdminProductsPage() {
   async function handleDelete(product: AdminProduct) {
     setDeletingId(product.id);
     setNotice(null);
+    setDeactivateOffer(null);
     try {
       await api("/api/admin/products/" + product.id, { method: "DELETE" });
       setPendingDelete(null);
@@ -613,13 +616,18 @@ export default function AdminProductsPage() {
       refresh();
     } catch (reason: unknown) {
       setPendingDelete(null);
-      setNotice(
-        reason instanceof ApiError && reason.code === "PRODUCT_REFERENCED"
-          ? reason.message
-          : reason instanceof ApiError
-            ? reason.message
-            : "Could not delete this product.",
-      );
+      if (reason instanceof ApiError && reason.code === "PRODUCT_REFERENCED") {
+        if (product.isActive) {
+          setNotice(null);
+          setDeactivateOffer(product);
+        } else {
+          setDeactivateOffer(null);
+          setNotice(reason.message + " It is already hidden from the storefront, so its order history stays intact.");
+        }
+      } else {
+        setDeactivateOffer(null);
+        setNotice(reason instanceof ApiError ? reason.message : "Could not delete this product.");
+      }
     } finally {
       setDeletingId(null);
     }
@@ -677,6 +685,32 @@ export default function AdminProductsPage() {
         description="Editing a product updates the storefront immediately; prices and names already sold stay frozen on the order."
         action={<Button onClick={openCreate}>{formOpen && editingId === null ? "Editing new" : "New product"}</Button>}
       />
+
+      {deactivateOffer ? (
+        <Alert tone="warning" title="This product is on existing orders">
+          <p>
+            {deactivateOffer.name} cannot be deleted without breaking order history. Keep the record and mark it
+            inactive instead so it disappears from the storefront while orders keep their snapshot.
+          </p>
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <Button
+              size="sm"
+              onClick={() => {
+                const product = deactivateOffer;
+                setDeactivateOffer(null);
+                if (product.isActive) {
+                  void toggleActive(product);
+                }
+              }}
+            >
+              Mark inactive instead
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setDeactivateOffer(null)}>
+              Dismiss
+            </Button>
+          </div>
+        </Alert>
+      ) : null}
 
       {notice ? <Alert tone="info">{notice}</Alert> : null}
 
