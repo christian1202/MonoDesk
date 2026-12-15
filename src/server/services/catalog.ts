@@ -1,10 +1,10 @@
-import { and, asc, count, desc, eq, inArray, notInArray, sql, type SQL, type SQLWrapper } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, sql, type SQL, type SQLWrapper } from "drizzle-orm";
 import { LOW_STOCK_THRESHOLD } from "../../shared/order-rules";
 import { productInputSchema } from "../../shared/schemas";
 import type { BundleItemInput, ProductInput, ProductUpdateInput, ProductVariantInput } from "../../shared/schemas";
 import type { Database } from "../db/client";
 import { bundleItems, categories, orderItems, productImages, productVariants, products } from "../db/schema";
-import { errorChainMessages, HttpError, isUniqueViolation } from "../lib/errors";
+import { errorChainMessages, HttpError, isForeignKeyViolation, isUniqueViolation } from "../lib/errors";
 import { slugify } from "../lib/slug";
 import { nowIso } from "../lib/time";
 
@@ -14,6 +14,7 @@ import type {
   AdminCategory,
   AdminProduct,
   BundleComponent,
+  LowStockProduct,
   StoreCategory,
   StoreProduct,
   StoreProductDetail,
@@ -34,9 +35,44 @@ const effectiveStoreStockSql = sql<number>`CASE WHEN EXISTS (SELECT 1 FROM produ
   THEN COALESCE((SELECT SUM(v.stock) FROM product_variants v WHERE v.product_id = ${products.id} AND v.is_active = 1), 0)
   ELSE ${products.stock} END`;
 
-const hasVariantsSql = sql<number>`EXISTS (SELECT 1 FROM product_variants v WHERE v.product_id = ${products.id})`;
+const hasVariantsSql = sql<number>`EXISTS (SELECT 1 FROM product_variants v WHERE v.product_id = "products"."id")`;
 /** Store view: only active options count, matching the active-only variant list the API returns. */
 const hasActiveVariantsSql = sql<number>`EXISTS (SELECT 1 FROM product_variants v WHERE v.product_id = ${products.id} AND v.is_active = 1)`;
+
+const ratingAverageSql = sql<number>`(SELECT ROUND(COALESCE(AVG(r.rating), 0), 2) FROM reviews r WHERE r.product_id = ${products.id})`;
+const reviewCountSql = sql<number>`(SELECT COUNT(*) FROM reviews r WHERE r.product_id = ${products.id})`;
+
+/**
+ * Effective admin stock must match enrichAdminProducts: bundles are limited by their active
+ * components, variant products sum active options, and single-SKU products use their own stock.
+ */
+const adminEffectiveStockSql = sql<number>`CASE
+  WHEN "products"."is_bundle" = 1 THEN
+    CASE
+      WHEN EXISTS (SELECT 1 FROM bundle_items bi WHERE bi.bundle_product_id = "products"."id")
+        AND NOT EXISTS (
+          SELECT 1 FROM bundle_items bi
+          INNER JOIN products component ON component.id = bi.component_product_id
+          WHERE bi.bundle_product_id = "products"."id"
+            AND (component.is_active = 0 OR bi.quantity <= 0)
+        )
+      THEN COALESCE((
+        SELECT MIN(CAST(component.stock / bi.quantity AS INTEGER))
+        FROM bundle_items bi
+        INNER JOIN products component ON component.id = bi.component_product_id
+        WHERE bi.bundle_product_id = "products"."id"
+      ), 0)
+      ELSE 0
+    END
+  WHEN EXISTS (SELECT 1 FROM product_variants v WHERE v.product_id = "products"."id")
+  THEN COALESCE((
+    SELECT SUM(v.stock) FROM product_variants v
+    WHERE v.product_id = "products"."id" AND v.is_active = 1
+  ), 0)
+  ELSE "products"."stock"
+END`;
+
+const adminLowStockSql = sql`${adminEffectiveStockSql} <= ${LOW_STOCK_THRESHOLD}`;
 
 const STORE_PRODUCT_COLUMNS = {
   id: products.id,
@@ -51,8 +87,8 @@ const STORE_PRODUCT_COLUMNS = {
   categorySlug: categories.slug,
   // Denormalised counters: the aggregate columns are indexed lookups per product
   // (idx_reviews_product) and units_sold is a plain column maintained at checkout.
-  ratingAverage: sql<number>`(SELECT ROUND(COALESCE(AVG(r.rating), 0), 2) FROM reviews r WHERE r.product_id = ${products.id})`,
-  reviewCount: sql<number>`(SELECT COUNT(*) FROM reviews r WHERE r.product_id = ${products.id})`,
+  ratingAverage: ratingAverageSql,
+  reviewCount: reviewCountSql,
   soldCount: products.unitsSold,
   isBundle: products.isBundle,
   hasVariants: hasActiveVariantsSql,
@@ -70,8 +106,8 @@ const ADMIN_PRODUCT_COLUMNS = {
   categoryId: products.categoryId,
   categoryName: categories.name,
   categorySlug: categories.slug,
-  ratingAverage: sql<number>`(SELECT ROUND(COALESCE(AVG(r.rating), 0), 2) FROM reviews r WHERE r.product_id = ${products.id})`,
-  reviewCount: sql<number>`(SELECT COUNT(*) FROM reviews r WHERE r.product_id = ${products.id})`,
+  ratingAverage: ratingAverageSql,
+  reviewCount: reviewCountSql,
   soldCount: products.unitsSold,
   isActive: products.isActive,
   createdAt: products.createdAt,
@@ -152,25 +188,48 @@ function adminGallery(cover: string, urls: string[] | undefined): string[] {
   return [cover, ...(urls ?? []).filter((url) => url !== cover)];
 }
 
-/** Replaces the gallery rows for a product; existing alt text is preserved by URL. */
-async function writeGallery(db: Database, productId: number, images: string[], name: string): Promise<void> {
-  const previous = await db
-    .select({ url: productImages.imageUrl, alt: productImages.altText })
-    .from(productImages)
-    .where(eq(productImages.productId, productId));
-  const keptAlt = new Map(previous.map((row) => [row.url, row.alt]));
-  const timestamp = nowIso();
+type ProductIdRef = number | SQL;
+type VariantInsertValues = Omit<typeof productVariants.$inferInsert, "productId"> & { productId: ProductIdRef };
 
-  await db.delete(productImages).where(eq(productImages.productId, productId));
-  await db.insert(productImages).values(
-    images.map((url, index) => ({
-      productId,
-      imageUrl: url,
-      altText: keptAlt.get(url) ?? fallbackAlt(name, index),
-      position: index,
-      createdAt: timestamp,
-    })),
+/**
+ * Batch statements that replace a product's gallery; existing alt text is preserved by URL.
+ * New products pass productId=null because they cannot have gallery rows yet.
+ */
+async function buildGalleryStatements(
+  db: Database,
+  productIdRef: ProductIdRef,
+  productId: number | null,
+  images: string[],
+  name: string,
+  timestamp: string,
+): Promise<unknown[]> {
+  const keptAlt = new Map<string, string>();
+  if (productId !== null) {
+    const previous = await db
+      .select({ url: productImages.imageUrl, alt: productImages.altText })
+      .from(productImages)
+      .where(eq(productImages.productId, productId));
+    for (const row of previous) {
+      keptAlt.set(row.url, row.alt);
+    }
+  }
+
+  const statements: unknown[] = [];
+  if (productId !== null) {
+    statements.push(db.delete(productImages).where(eq(productImages.productId, productIdRef)));
+  }
+  statements.push(
+    db.insert(productImages).values(
+      images.map((url, index) => ({
+        productId: productIdRef,
+        imageUrl: url,
+        altText: keptAlt.get(url) ?? fallbackAlt(name, index),
+        position: index,
+        createdAt: timestamp,
+      })),
+    ),
   );
+  return statements;
 }
 
 function contains(column: SQLWrapper, term: string): SQL {
@@ -521,7 +580,7 @@ export interface AdminProductPage {
   totalPages: number;
 }
 
-export async function listAdminProducts(db: Database, query: AdminProductQuery = {}): Promise<AdminProductPage> {
+function adminProductConditions(query: Pick<AdminProductQuery, "q" | "categoryId" | "status" | "lowStock">): SQL[] {
   const conditions: SQL[] = [];
   const term = query.q?.trim().toLowerCase();
   if (term) {
@@ -535,26 +594,80 @@ export async function listAdminProducts(db: Database, query: AdminProductQuery =
   } else if (query.status === "inactive") {
     conditions.push(eq(products.isActive, false));
   }
+  if (query.lowStock) {
+    conditions.push(adminLowStockSql);
+  }
+  return conditions;
+}
+
+export async function listAdminProducts(db: Database, query: AdminProductQuery = {}): Promise<AdminProductPage> {
+  const conditions = adminProductConditions(query);
+  const where = conditions.length > 0 ? and(...conditions) : undefined;
+
+  const [totalRow] = await db
+    .select({ total: count(products.id) })
+    .from(products)
+    .innerJoin(categories, eq(products.categoryId, categories.id))
+    .where(where);
+  const total = Number(totalRow?.total ?? 0);
+
+  const requestedPage = Math.max(1, Math.trunc(query.page ?? 1) || 1);
+  const pageSize = Math.min(100, Math.max(1, Math.trunc(query.pageSize ?? 100) || 100));
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const page = Math.min(requestedPage, totalPages);
 
   const rows = await db
     .select(ADMIN_PRODUCT_COLUMNS)
     .from(products)
     .innerJoin(categories, eq(products.categoryId, categories.id))
-    .where(conditions.length > 0 ? and(...conditions) : undefined)
-    .orderBy(asc(products.name));
+    .where(where)
+    .orderBy(asc(products.name))
+    .limit(pageSize)
+    .offset((page - 1) * pageSize);
+  const pageProducts = await enrichAdminProducts(db, rows);
+  return { products: pageProducts, total, page, pageSize, totalPages };
+}
 
-  let items = await enrichAdminProducts(db, rows);
-  if (query.lowStock) {
-    items = items.filter((product) => product.stock <= LOW_STOCK_THRESHOLD);
-  }
+export interface AdminLowStockSummary {
+  total: number;
+  products: LowStockProduct[];
+}
 
-  const requestedPage = Math.max(1, Math.trunc(query.page ?? 1) || 1);
-  const pageSize = Math.min(100, Math.max(1, Math.trunc(query.pageSize ?? 100) || 100));
-  const total = items.length;
-  const totalPages = Math.max(1, Math.ceil(total / pageSize));
-  const page = Math.min(requestedPage, totalPages);
-  const start = (page - 1) * pageSize;
-  return { products: items.slice(start, start + pageSize), total, page, pageSize, totalPages };
+/** Lightweight overview query: active low-stock count plus the top N rows in list order. */
+export async function listAdminLowStockProducts(db: Database, limit = 5): Promise<AdminLowStockSummary> {
+  const where = and(eq(products.isActive, true), adminLowStockSql);
+  const [countRows, rows] = await Promise.all([
+    db
+      .select({ total: count(products.id) })
+      .from(products)
+      .where(where),
+    db
+      .select({
+        id: products.id,
+        name: products.name,
+        slug: products.slug,
+        imageUrl: products.imageUrl,
+        stock: adminEffectiveStockSql,
+        isBundle: products.isBundle,
+        hasVariants: hasVariantsSql,
+      })
+      .from(products)
+      .where(where)
+      .orderBy(asc(products.name))
+      .limit(limit),
+  ]);
+  return {
+    total: Number(countRows[0]?.total ?? 0),
+    products: rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      slug: row.slug,
+      imageUrl: row.imageUrl,
+      stock: Number(row.stock),
+      isBundle: Boolean(row.isBundle),
+      hasVariants: Boolean(row.hasVariants),
+    })),
+  };
 }
 
 /** Simple active products that can be picked as bundle components. */
@@ -570,13 +683,7 @@ export async function listBundleComponentOptions(
       imageUrl: products.imageUrl,
     })
     .from(products)
-    .where(
-      and(
-        eq(products.isActive, true),
-        eq(products.isBundle, false),
-        sql`NOT EXISTS (SELECT 1 FROM product_variants v WHERE v.product_id = ${products.id})`,
-      ),
-    )
+    .where(and(eq(products.isActive, true), eq(products.isBundle, false), sql`NOT ${hasVariantsSql}`))
     .orderBy(asc(products.name));
   return rows.map((row) => ({
     ...row,
@@ -634,7 +741,9 @@ async function validateBundleComponents(
       id: products.id,
       isActive: products.isActive,
       isBundle: products.isBundle,
-      variantCount: sql<number>`(SELECT COUNT(*) FROM product_variants v WHERE v.product_id = ${products.id})`,
+      // Drizzle renders an interpolated products.id as bare "id" in a single-table select,
+      // where the subquery's v.id would shadow it; keep the outer table reference qualified.
+      variantCount: sql<number>`(SELECT COUNT(*) FROM product_variants v WHERE v.product_id = "products"."id")`,
     })
     .from(products)
     .where(
@@ -669,39 +778,65 @@ async function countBundleUsage(db: Database, productId: number): Promise<number
   return Number(usage?.total ?? 0);
 }
 
-async function writeBundleItems(db: Database, bundleProductId: number, items: BundleItemInput[]): Promise<void> {
-  await db.delete(bundleItems).where(eq(bundleItems.bundleProductId, bundleProductId));
-  if (items.length > 0) {
-    await db.insert(bundleItems).values(
-      items.map((item) => ({
-        bundleProductId,
-        componentProductId: item.productId,
-        quantity: item.quantity,
-      })),
-    );
-  }
+function unknownVariantError(): HttpError {
+  return new HttpError(400, "One of the variants no longer exists. Reload the product and try again.", {
+    code: "VALIDATION_FAILED",
+    details: { fields: [{ path: "variants", message: "Unknown variant id" }] },
+  });
 }
 
-async function writeVariants(
-  db: Database,
-  productId: number,
-  variants: ProductVariantInput[],
-  timestamp: string,
-): Promise<void> {
-  const existing = await db
+async function loadVariantIds(db: Database, productId: number): Promise<Set<number>> {
+  const rows = await db
     .select({ id: productVariants.id })
     .from(productVariants)
     .where(eq(productVariants.productId, productId));
-  const existingIds = new Set(existing.map((row) => row.id));
-  const keepIds: number[] = [];
+  return new Set(rows.map((row) => row.id));
+}
+
+function assertKnownVariantIds(variants: ProductVariantInput[], existingIds: ReadonlySet<number>): void {
+  for (const variant of variants) {
+    if (variant.id !== undefined && !existingIds.has(variant.id)) {
+      throw unknownVariantError();
+    }
+  }
+}
+
+function buildBundleItemStatements(
+  db: Database,
+  productIdRef: ProductIdRef,
+  items: BundleItemInput[],
+  productId: number | null,
+): unknown[] {
+  const statements: unknown[] = [];
+  if (productId !== null) {
+    statements.push(db.delete(bundleItems).where(eq(bundleItems.bundleProductId, productIdRef)));
+  }
+  if (items.length > 0) {
+    statements.push(
+      db.insert(bundleItems).values(
+        items.map((item) => ({
+          bundleProductId: productIdRef,
+          componentProductId: item.productId,
+          quantity: item.quantity,
+        })),
+      ),
+    );
+  }
+  return statements;
+}
+
+function buildVariantStatements(
+  db: Database,
+  productIdRef: ProductIdRef,
+  variants: ProductVariantInput[],
+  existingIds: ReadonlySet<number>,
+  timestamp: string,
+): unknown[] {
+  const statements: unknown[] = [];
+  const newVariants: VariantInsertValues[] = [];
+  const keptIds = new Set<number>();
 
   for (const [index, variant] of variants.entries()) {
-    if (variant.id !== undefined && !existingIds.has(variant.id)) {
-      throw new HttpError(400, "One of the variants no longer exists. Reload the product and try again.", {
-        code: "VALIDATION_FAILED",
-        details: { fields: [{ path: "variants", message: "Unknown variant id" }] },
-      });
-    }
     const values = {
       name: variant.name,
       finish: variant.finish ?? null,
@@ -716,29 +851,30 @@ async function writeVariants(
       updatedAt: timestamp,
     };
     if (variant.id !== undefined) {
-      await db
-        .update(productVariants)
-        .set(values)
-        .where(and(eq(productVariants.id, variant.id), eq(productVariants.productId, productId)));
-      keepIds.push(variant.id);
+      keptIds.add(variant.id);
+      statements.push(
+        db
+          .update(productVariants)
+          .set(values)
+          .where(and(eq(productVariants.id, variant.id), eq(productVariants.productId, productIdRef))),
+      );
     } else {
-      const [created] = await db
-        .insert(productVariants)
-        .values({ ...values, productId, createdAt: timestamp })
-        .returning({ id: productVariants.id });
-      if (created) {
-        keepIds.push(created.id);
-      }
+      newVariants.push({ ...values, productId: productIdRef, createdAt: timestamp });
     }
   }
 
-  if (keepIds.length === 0) {
-    await db.delete(productVariants).where(eq(productVariants.productId, productId));
-  } else {
-    await db
-      .delete(productVariants)
-      .where(and(eq(productVariants.productId, productId), notInArray(productVariants.id, keepIds)));
+  if (newVariants.length > 0) {
+    statements.push(db.insert(productVariants).values(newVariants));
   }
+  const removedIds = [...existingIds].filter((existingId) => !keptIds.has(existingId));
+  if (removedIds.length > 0) {
+    statements.push(
+      db
+        .delete(productVariants)
+        .where(and(eq(productVariants.productId, productIdRef), inArray(productVariants.id, removedIds))),
+    );
+  }
+  return statements;
 }
 
 /** The first gallery image is the cover; every product must have one. */
@@ -761,6 +897,10 @@ function resolveProductStock(input: Pick<ProductInput, "stock" | "isBundle" | "v
   return input.stock;
 }
 
+function isProductSlugConflict(error: unknown): boolean {
+  return isUniqueViolation(error) && /products\.slug/i.test(errorChainMessages(error));
+}
+
 export async function createProduct(db: Database, input: ProductInput): Promise<AdminProduct> {
   await requireCategory(db, input.categoryId);
   const slug = slugify(input.name);
@@ -772,40 +912,45 @@ export async function createProduct(db: Database, input: ProductInput): Promise<
   if (input.isBundle) {
     await validateBundleComponents(db, null, input.bundleItems);
   }
+  const noExistingVariants = new Set<number>();
+  assertKnownVariantIds(input.variants, noExistingVariants);
 
   const timestamp = nowIso();
   const stock = resolveProductStock(input);
+  // Children resolve the new row by slug inside the same atomic batch.
+  const productIdRef = sql`(SELECT id FROM products WHERE slug = ${slug})`;
 
   try {
-    const [created] = await db
-      .insert(products)
-      .values({
-        categoryId: input.categoryId,
-        name: input.name,
-        slug,
-        description: input.description,
-        imageUrl: cover,
-        priceCentavos: input.priceCentavos,
-        stock,
-        isActive: input.isActive,
-        isBundle: input.isBundle,
-        createdAt: timestamp,
-        updatedAt: timestamp,
-      })
-      .returning({ id: products.id });
-    if (!created) {
+    const statements: unknown[] = [
+      db
+        .insert(products)
+        .values({
+          categoryId: input.categoryId,
+          name: input.name,
+          slug,
+          description: input.description,
+          imageUrl: cover,
+          priceCentavos: input.priceCentavos,
+          stock,
+          isActive: input.isActive,
+          isBundle: input.isBundle,
+          createdAt: timestamp,
+          updatedAt: timestamp,
+        })
+        .returning({ id: products.id }),
+      ...(await buildGalleryStatements(db, productIdRef, null, input.images, input.name, timestamp)),
+      ...buildVariantStatements(db, productIdRef, input.variants, noExistingVariants, timestamp),
+      ...(input.isBundle ? buildBundleItemStatements(db, productIdRef, input.bundleItems, null) : []),
+    ];
+    const results = (await db.batch(statements as never)) as unknown[];
+    const createdRows = results[0];
+    const created = Array.isArray(createdRows) ? (createdRows[0] as { id?: unknown } | undefined) : undefined;
+    if (!created || typeof created.id !== "number") {
       throw new HttpError(500, "Could not create the product.", { code: "CREATE_FAILED" });
-    }
-    await writeGallery(db, created.id, input.images, input.name);
-    if (input.variants.length > 0) {
-      await writeVariants(db, created.id, input.variants, timestamp);
-    }
-    if (input.isBundle) {
-      await writeBundleItems(db, created.id, input.bundleItems);
     }
     return getAdminProduct(db, created.id);
   } catch (error) {
-    if (isUniqueViolation(error)) {
+    if (isProductSlugConflict(error)) {
       throw new HttpError(409, "A product with that name already exists.", {
         code: "PRODUCT_SLUG_TAKEN",
         details: { fields: [{ path: "name", message: "That product name is already in use" }] },
@@ -893,16 +1038,23 @@ export async function updateProduct(db: Database, id: number, input: ProductUpda
     patch.imageUrl = requireCoverImage(input.images);
   }
 
-  await db.update(products).set(patch).where(eq(products.id, id));
+  let existingVariantIds = new Set<number>();
+  if (input.variants !== undefined) {
+    existingVariantIds = await loadVariantIds(db, id);
+    assertKnownVariantIds(input.variants, existingVariantIds);
+  }
+
+  const statements: unknown[] = [db.update(products).set(patch).where(eq(products.id, id))];
   if (input.images !== undefined) {
-    await writeGallery(db, id, input.images, next.name);
+    statements.push(...(await buildGalleryStatements(db, id, id, input.images, next.name, timestamp)));
   }
   if (input.variants !== undefined) {
-    await writeVariants(db, id, next.variants, timestamp);
+    statements.push(...buildVariantStatements(db, id, next.variants, existingVariantIds, timestamp));
   }
   if (input.bundleItems !== undefined) {
-    await writeBundleItems(db, id, next.bundleItems);
+    statements.push(...buildBundleItemStatements(db, id, next.bundleItems, id));
   }
+  await db.batch(statements as never);
   return getAdminProduct(db, id);
 }
 
@@ -929,7 +1081,7 @@ export async function deleteProduct(db: Database, id: number): Promise<void> {
   try {
     await db.delete(products).where(eq(products.id, id));
   } catch (error) {
-    if (/FOREIGN KEY constraint failed/i.test(errorChainMessages(error))) {
+    if (isForeignKeyViolation(error)) {
       throw new HttpError(409, "This product appears on existing orders, so it cannot be deleted.", {
         code: "PRODUCT_REFERENCED",
       });
@@ -1007,7 +1159,7 @@ export async function deleteCategory(db: Database, id: number): Promise<void> {
   try {
     await db.delete(categories).where(eq(categories.id, id));
   } catch (error) {
-    if (/FOREIGN KEY constraint failed/i.test(errorChainMessages(error))) {
+    if (isForeignKeyViolation(error)) {
       throw new HttpError(409, "Move this category's products before deleting it.", {
         code: "CATEGORY_IN_USE",
       });

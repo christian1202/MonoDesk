@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import type { PublicPromo, StoreCategory, StoreProduct } from "../../../shared/dto";
+import { COUNTRIES } from "../../../shared/countries";
 import { promoValueLabel } from "../../../shared/promo";
 import { ProductCard } from "../../components/ProductCard";
 import { ProductImage } from "../../components/ProductImage";
@@ -311,7 +312,7 @@ export function HomePage() {
             <h2 className="font-display text-2xl leading-tight sm:text-3xl">Build a desk that outlasts the lease.</h2>
             <p className="max-w-lg text-sm leading-relaxed text-muted">
               Every order ships from our Makati warehouse with a care card and a lifetime spare-parts promise.
-              Philippines in 2–5 days, 61 countries in 5–10.{" "}
+              Philippines in 2–5 days, {COUNTRIES.length} countries in 5–10.{" "}
               <Link to="/support/shipping-returns" className={linkClass}>
                 Shipping details
               </Link>

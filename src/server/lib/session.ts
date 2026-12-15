@@ -23,8 +23,19 @@ export async function createSessionToken(email: string, secret: string): Promise
 }
 
 export async function verifySessionToken(token: string, secret: string): Promise<AdminSession | null> {
-  const [payload, signature] = token.split(".");
+  const parts = token.split(".");
+  if (parts.length !== 2) {
+    return null;
+  }
+  const [payload, signature] = parts;
   if (!payload || !signature) {
+    return null;
+  }
+
+  let provided: Uint8Array;
+  try {
+    provided = base64UrlToBytes(signature);
+  } catch {
     return null;
   }
 
@@ -34,7 +45,7 @@ export async function verifySessionToken(token: string, secret: string): Promise
   } catch {
     return null;
   }
-  if (!timingSafeEqual(expected, base64UrlToBytes(signature))) {
+  if (!timingSafeEqual(expected, provided)) {
     return null;
   }
 

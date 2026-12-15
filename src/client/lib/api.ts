@@ -147,6 +147,21 @@ export function clearStoreCache(): void {
 }
 
 /**
+ * Drop one cached storefront read (for example a product detail after a new review) so the
+ * next mount fetches fresh data. Bumping the generation stops an already in-flight response
+ * from repopulating the entry after it was invalidated.
+ */
+export function invalidateStoreCachePath(path: string): void {
+  const key = storeCacheKey(path);
+  if (!key) {
+    return;
+  }
+  storeCache.delete(key);
+  storeInflight.delete(key);
+  storeGeneration += 1;
+}
+
+/**
  * Synchronous paint-cache read: returns a fresh entry, or a recently expired one
  * while it is still inside its stale window. Components still run their normal
  * mount request, which treats the stale entry as a miss and replaces it.
@@ -198,6 +213,14 @@ function waitForAbort<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> 
   });
 }
 
+const INVALID_RESPONSE_BODY: ApiErrorBody = {
+  error: {
+    code: "INVALID_RESPONSE",
+    message: "The server returned an unexpected response. Please try again.",
+    details: null,
+  },
+};
+
 async function fetchJson<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const response = await fetch(path, {
     method: options.method ?? "GET",
@@ -212,20 +235,29 @@ async function fetchJson<T>(path: string, options: RequestOptions = {}): Promise
   }
 
   const text = await response.text();
-  let parsed: unknown = null;
-  if (text.length > 0) {
-    try {
-      parsed = JSON.parse(text);
-    } catch {
-      parsed = null;
-    }
-  }
 
   if (!response.ok) {
+    let parsed: unknown = null;
+    if (text.length > 0) {
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        // A non-JSON error body still becomes an ApiError with the default safe message.
+        parsed = null;
+      }
+    }
     throw new ApiError(response.status, parsed as ApiErrorBody | null);
   }
 
-  return parsed as T;
+  if (text.length === 0) {
+    return null as T;
+  }
+
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    throw new ApiError(response.status, INVALID_RESPONSE_BODY);
+  }
 }
 
 function cachedStoreGet<T>(key: string, path: string, signal?: AbortSignal): Promise<T> {

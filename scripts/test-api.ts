@@ -26,6 +26,15 @@ let passed = 0;
 let failed = 0;
 const failures: string[] = [];
 
+function readSetCookies(headers: Headers): string[] {
+  const getter = (headers as Headers & { getSetCookie?: () => string[] }).getSetCookie;
+  if (typeof getter === "function") {
+    return getter.call(headers);
+  }
+  const single = headers.get("set-cookie");
+  return single === null ? [] : [single];
+}
+
 function check(name: string, condition: boolean, detail?: unknown): void {
   if (condition) {
     passed += 1;
@@ -56,7 +65,7 @@ async function call(
 
   // Decode raw bytes with ignoreBOM so CSV exports keep their leading BOM for assertions.
   const buffer = await response.arrayBuffer();
-  const text = new TextDecoder("utf-8", { ignoreBOM: true }).decode(buffer);
+  const text = new TextDecoder("utf-8", { ignoreBOM: true, fatal: false }).decode(buffer);
   let body: any = null;
   try {
     body = text ? JSON.parse(text) : null;
@@ -68,7 +77,7 @@ async function call(
   return {
     status: response.status,
     body,
-    setCookies: response.headers.getSetCookie?.() ?? [],
+    setCookies: readSetCookies(response.headers),
     retryAfterSeconds: retryAfter === null ? null : Number(retryAfter),
     contentType: response.headers.get("content-type"),
     contentDisposition: response.headers.get("content-disposition"),
@@ -82,15 +91,8 @@ async function call(
  * inside one window would exhaust it, so a 429 waits out the advertised window once and
  * retries; the limiter itself is asserted separately in the security section.
  */
-async function createOrder(args: { body: unknown; cookie?: string }): Promise<CallResult> {
-  let result = await call("POST", "/api/store/orders", args);
-  for (let attempt = 0; attempt < 2 && result.status === 429; attempt += 1) {
-    const waitSeconds = Math.min(result.retryAfterSeconds ?? 60, 90);
-    console.log(`  ....  order rate limit reached, waiting ${waitSeconds}s for the window to reset`);
-    await new Promise((resolve) => setTimeout(resolve, waitSeconds * 1000));
-    result = await call("POST", "/api/store/orders", args);
-  }
-  return result;
+function createOrder(args: { body: unknown; cookie?: string }): Promise<CallResult> {
+  return retryOnRateLimit(() => call("POST", "/api/store/orders", args), "order placement");
 }
 
 async function retryOnRateLimit(run: () => Promise<CallResult>, label: string, attempts = 3): Promise<CallResult> {
@@ -328,10 +330,25 @@ async function main(): Promise<void> {
   const unauth = await call("GET", "/api/admin/me");
   check("admin route without cookie returns 401", unauth.status === 401, unauth.status);
 
-  const badLogin = await call("POST", "/api/admin/login", { body: { email: ADMIN_EMAIL, password: "wrong-password" } });
+  const malformedCookie = await call("GET", "/api/admin/me", { cookie: "monodesk_admin=only-one-part" });
+  check("malformed admin cookie returns 401", malformedCookie.status === 401, malformedCookie.status);
+  const malformedSignatureCookie = await call("GET", "/api/admin/me", { cookie: "monodesk_admin=abc.@@@" });
+  check(
+    "admin cookie with invalid base64 signature returns 401",
+    malformedSignatureCookie.status === 401,
+    malformedSignatureCookie.status,
+  );
+
+  const badLogin = await retryOnRateLimit(
+    () => call("POST", "/api/admin/login", { body: { email: ADMIN_EMAIL, password: "wrong-password" } }),
+    "admin wrong-password login",
+  );
   check("wrong password returns 401", badLogin.status === 401, badLogin.status);
 
-  const login = await call("POST", "/api/admin/login", { body: { email: ADMIN_EMAIL, password: ADMIN_PASSWORD } });
+  const login = await retryOnRateLimit(
+    () => call("POST", "/api/admin/login", { body: { email: ADMIN_EMAIL, password: ADMIN_PASSWORD } }),
+    "admin login",
+  );
   check("valid credentials return 200", login.status === 200, login.body);
   const cookie = sessionCookie(login);
   check("session cookie is issued", cookie.length > 0);
@@ -342,6 +359,22 @@ async function main(): Promise<void> {
 
   const me = await call("GET", "/api/admin/me", { cookie });
   check("admin session is accepted", me.status === 200 && me.body.admin.email === ADMIN_EMAIL, me.body);
+
+  const malformedProductId = await call("PATCH", "/api/admin/products/12abc", {
+    cookie,
+    body: { isActive: false },
+  });
+  check(
+    "malformed admin product id returns 404",
+    malformedProductId.status === 404 && malformedProductId.body?.error?.code === "NOT_FOUND",
+    malformedProductId.body,
+  );
+  const malformedOrderId = await call("GET", "/api/admin/orders/12abc", { cookie });
+  check(
+    "malformed admin order id returns 404",
+    malformedOrderId.status === 404 && malformedOrderId.body?.error?.code === "NOT_FOUND",
+    malformedOrderId.body,
+  );
 
   console.log("\nAdmin overview and customers");
   const overview = await call("GET", "/api/admin/overview", { cookie });
@@ -1034,21 +1067,35 @@ async function main(): Promise<void> {
   check("remember me issues a 30-day cookie", rememberMaxAge >= 2_592_000, rememberMaxAge);
 
   const forgot = await call("POST", "/api/auth/forgot", { body: { email: accountEmail } });
-  check("forgot password answers ok", forgot.status === 200 && forgot.body?.ok === true, forgot.body);
-  const resetUrl: string | null = forgot.body?.resetUrl ?? null;
   check(
-    "local environment returns a reset link",
-    typeof resetUrl === "string" && resetUrl.includes("token="),
+    "forgot password answers ok with the constant response shape",
+    forgot.status === 200 &&
+      forgot.body?.ok === true &&
+      !("emailed" in forgot.body) &&
+      Object.keys(forgot.body).sort().join(",") === "ok,resetUrl",
+    forgot.body,
+  );
+  const resetUrl: string | null = forgot.body?.resetUrl ?? null;
+  const resetLink = typeof resetUrl === "string" ? new URL(resetUrl) : null;
+  check(
+    "local environment returns a reset link with a token",
+    resetLink !== null &&
+      resetLink.pathname === "/reset-password" &&
+      (resetLink.searchParams.get("token") ?? "").length > 0,
     resetUrl,
   );
 
-  const resetToken = resetUrl ? (new URL(resetUrl).searchParams.get("token") ?? "") : "";
+  const resetToken = resetLink?.searchParams.get("token") ?? "";
   const reset = await call("POST", "/api/auth/reset", { body: { token: resetToken, password: "DeskQa2027pass!" } });
   check("reset password with a valid token succeeds", reset.status === 200, reset.body);
   const reuseReset = await call("POST", "/api/auth/reset", {
     body: { token: resetToken, password: "DeskQa2028pass!" },
   });
-  check("a reset token cannot be reused", reuseReset.status === 400, reuseReset.status);
+  check(
+    "a reset token cannot be reused",
+    reuseReset.status === 400 && reuseReset.body?.error?.code === "RESET_INVALID",
+    reuseReset.body,
+  );
 
   const newLogin = await call("POST", "/api/auth/login", {
     body: { email: accountEmail, password: "DeskQa2027pass!" },
@@ -1935,6 +1982,12 @@ async function main(): Promise<void> {
     duplicateReturn.body,
   );
   const adminReturns = await call("GET", "/api/admin/returns", { cookie });
+  const invalidReturnsStatus = await call("GET", "/api/admin/returns?status=Bogus", { cookie });
+  check(
+    "invalid admin returns status is rejected with 400",
+    invalidReturnsStatus.status === 400 && invalidReturnsStatus.body?.error?.code === "VALIDATION_FAILED",
+    invalidReturnsStatus.body,
+  );
   check(
     "admin returns list includes the new request",
     adminReturns.status === 200 &&
@@ -2319,3 +2372,5 @@ main().catch((error) => {
   console.error("Test harness crashed:", error);
   process.exit(1);
 });
+
+export {};

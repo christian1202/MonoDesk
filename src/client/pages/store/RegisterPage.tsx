@@ -90,7 +90,7 @@ export function RegisterPage() {
       <div className="space-y-6">
         <div className="space-y-2">
           <Eyebrow>Join MonoDesk</Eyebrow>
-          <h2 className="font-display text-2xl leading-tight">Create your account</h2>
+          <h1 className="font-display text-2xl leading-tight">Create your account</h1>
         </div>
 
         {message ? <Alert tone="error">{message}</Alert> : null}

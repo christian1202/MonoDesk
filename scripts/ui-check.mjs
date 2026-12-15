@@ -5,10 +5,10 @@ const BASE = process.env.BASE_URL ?? "http://localhost:5173";
 const OUT = "docs/evidence/screenshots";
 mkdirSync(OUT, { recursive: true });
 
-const ADMIN_EMAIL = "admin@monodesk.demo";
-const CUSTOMER_EMAIL = "qa.customer@monodesk.demo";
-const CUSTOMER_PASSWORD = "DeskCustomer2026!";
-const ADMIN_PASSWORD = "MonoDeskDemo2026";
+const ADMIN_EMAIL = process.env.ADMIN_EMAIL ?? "admin@monodesk.demo";
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD ?? "MonoDeskDemo2026";
+const CUSTOMER_EMAIL = process.env.CUSTOMER_EMAIL ?? "qa.customer@monodesk.demo";
+const CUSTOMER_PASSWORD = process.env.CUSTOMER_PASSWORD ?? "DeskCustomer2026!";
 
 /** Phone, tablet and desktop widths the brief asks us to support. */
 const VIEWPORTS = [
@@ -1247,6 +1247,8 @@ report.summary = {
   screenshots: report.shots.length,
   consoleErrors: report.consoleErrors.length,
   pageErrors: report.pageErrors.length,
+  failedRequests: report.failedRequests.length,
+  nonNavigationFailedRequests: report.failedRequests.filter((entry) => entry.why !== "net::ERR_ABORTED").length,
   overflow: rows.filter((row) => row.overflowX > 0).map((row) => row.route),
   mobilePagesWithSmallInputs: report.checks.smallInputs.length,
   mobilePagesWithSmallTargets: report.checks.smallTargets.length,
@@ -1274,6 +1276,8 @@ if (report.checks.promo.discountShown !== true || report.checks.promo.totalShown
 if (report.checks.review.submitted !== true || report.checks.review.stored !== true)
   report.violations.push("the review form did not publish a stored review");
 if (report.checks.smallInputs.length > 0) report.violations.push("fields under 16px on a phone would trigger iOS zoom");
+if (report.checks.smallTargets.length > 0)
+  report.violations.push("touch targets under 44px on a phone would be hard to tap");
 if (report.checks.adminLogin.demoTextShown !== false)
   report.violations.push("the admin sign-in page shows the seeded admin credentials");
 if (!report.checks.adminLogin.simulatedNotice || !report.checks.adminLogin.notSuitableNotice) {
@@ -1501,6 +1505,7 @@ if (!actions.returnAdminSeen) report.violations.push("the return request did not
 if (actions.returnResolved !== "Received")
   report.violations.push("the admin returns desk did not mark the return received");
 
+const nonNavigationFailedRequests = report.failedRequests.filter((entry) => entry.why !== "net::ERR_ABORTED");
 report.consoleErrors = report.consoleErrors.slice(0, 20);
 report.pageErrors = report.pageErrors.slice(0, 20);
 report.failedRequests = report.failedRequests.slice(0, 20);
@@ -1546,4 +1551,20 @@ console.log("violations:", report.violations.length ? report.violations : "none"
 
 const fs = await import("node:fs/promises");
 await fs.writeFile(".cache/run/ui-report.json", JSON.stringify(report, null, 2));
-process.exit(report.violations.length || report.pageErrors.length ? 1 : 0);
+
+const failures = [];
+if (report.summary.consoleErrors > 0) failures.push(report.summary.consoleErrors + " console error(s)");
+if (report.summary.pageErrors > 0) failures.push(report.summary.pageErrors + " page error(s)");
+if (nonNavigationFailedRequests.length > 0)
+  failures.push(nonNavigationFailedRequests.length + " failed request(s) other than navigation aborts");
+if (report.violations.length > 0) failures.push(report.violations.length + " violation(s)");
+if (failures.length > 0) {
+  console.log("\nFAILED: " + failures.join(", "));
+  for (const violation of report.violations) console.log("  - violation: " + violation);
+  for (const error of report.consoleErrors.slice(0, 5)) console.log("  - console: " + error.text);
+  for (const error of report.pageErrors.slice(0, 5)) console.log("  - page error: " + error.text);
+  for (const request of nonNavigationFailedRequests.slice(0, 5))
+    console.log("  - failed request: " + request.why + " " + request.url);
+  process.exit(1);
+}
+console.log("\nPASSED: no violations, console errors, page errors or failed requests");

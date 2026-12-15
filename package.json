@@ -8,7 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "deploy": "vite build && wrangler deploy",
-    "typecheck": "tsc -p tsconfig.worker.json --noEmit && tsc -p tsconfig.app.json --noEmit",
+    "typecheck": "tsc -p tsconfig.worker.json --noEmit && tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.node.json --noEmit",
     "db:migrate": "wrangler d1 migrations apply monodesk-db --local",
     "db:migrate:remote": "wrangler d1 migrations apply monodesk-db --remote",
     "db:seed": "tsx scripts/seed.ts",

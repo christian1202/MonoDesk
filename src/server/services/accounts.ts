@@ -1,5 +1,5 @@
 import { and, desc, eq, gt, isNull, ne, sql } from "drizzle-orm";
-import { CANCELLABLE_ORDER_STATUSES } from "../../shared/order-rules";
+import { CANCELLABLE_ORDER_STATUSES, canRequestReturn } from "../../shared/order-rules";
 import type { AccountOrderSummary, AccountUser } from "../../shared/dto";
 import type { Database } from "../db/client";
 import { orders, passwordResets, userSessions, users } from "../db/schema";
@@ -10,7 +10,11 @@ import { nowIso } from "../lib/time";
 import { loadLatestReturns } from "./returns";
 
 const SESSION_TOKEN_BYTES = 32;
-const PASSWORD_RESET_MINUTES = 30;
+export const PASSWORD_RESET_MINUTES = 30;
+
+interface BatchStatementResult {
+  meta?: { changes?: number };
+}
 
 function randomToken(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(SESSION_TOKEN_BYTES));
@@ -196,12 +200,22 @@ export async function changePassword(
   }
 
   const nextHash = await hashPassword(nextPassword);
-  await db.update(users).set({ passwordHash: nextHash, updatedAt: nowIso() }).where(eq(users.id, userId));
+  const currentSessionHash = await sha256Hex(currentSessionToken);
+  const updatedAt = nowIso();
+  // The session cleanup is guarded by the new hash so it only runs if the password update
+  // applied, keeping both writes atomic in one D1 batch.
+  const appliedPassword = sql`EXISTS (SELECT 1 FROM users WHERE id = ${userId} AND password_hash = ${nextHash})`;
 
-  // Sign out every other device; keep the session that made the change.
-  await db
-    .delete(userSessions)
-    .where(and(eq(userSessions.userId, userId), ne(userSessions.id, await sha256Hex(currentSessionToken))));
+  const statements: unknown[] = [
+    db.update(users).set({ passwordHash: nextHash, updatedAt }).where(eq(users.id, userId)),
+    db
+      .delete(userSessions)
+      .where(and(eq(userSessions.userId, userId), ne(userSessions.id, currentSessionHash), appliedPassword)),
+  ];
+  const results = (await db.batch(statements as never)) as unknown as BatchStatementResult[];
+  if ((results[0]?.meta?.changes ?? 0) !== 1) {
+    throw new HttpError(404, "Account not found.", { code: "NOT_FOUND" });
+  }
 }
 
 export async function startPasswordReset(db: Database, email: string): Promise<{ token: string; name: string } | null> {
@@ -223,14 +237,16 @@ export async function startPasswordReset(db: Database, email: string): Promise<{
 }
 
 export async function completePasswordReset(db: Database, token: string, password: string): Promise<void> {
+  const tokenHash = await sha256Hex(token);
+  const timestamp = nowIso();
   const [row] = await db
-    .select()
+    .select({ userId: passwordResets.userId })
     .from(passwordResets)
     .where(
       and(
-        eq(passwordResets.tokenHash, await sha256Hex(token)),
+        eq(passwordResets.tokenHash, tokenHash),
         isNull(passwordResets.usedAt),
-        gt(passwordResets.expiresAt, nowIso()),
+        gt(passwordResets.expiresAt, timestamp),
       ),
     )
     .limit(1);
@@ -239,12 +255,38 @@ export async function completePasswordReset(db: Database, token: string, passwor
     throw new HttpError(400, "This reset link is invalid or has expired.", { code: "RESET_INVALID" });
   }
 
-  await db
-    .update(users)
-    .set({ passwordHash: await hashPassword(password), updatedAt: nowIso() })
-    .where(eq(users.id, row.userId));
-  await db.update(passwordResets).set({ usedAt: nowIso() }).where(eq(passwordResets.tokenHash, row.tokenHash));
-  await db.delete(userSessions).where(eq(userSessions.userId, row.userId));
+  const passwordHash = await hashPassword(password);
+  // The unique salted hash doubles as a marker proving this request's password update
+  // applied, so a concurrent request that lost the token race cannot invalidate tokens or
+  // sessions in the same batch.
+  const validToken = sql`EXISTS (SELECT 1 FROM password_resets WHERE token_hash = ${tokenHash} AND used_at IS NULL AND expires_at > ${timestamp})`;
+  const appliedPassword = sql`EXISTS (SELECT 1 FROM users WHERE id = ${row.userId} AND password_hash = ${passwordHash})`;
+
+  const statements: unknown[] = [
+    db
+      .update(users)
+      .set({ passwordHash, updatedAt: timestamp })
+      .where(and(eq(users.id, row.userId), validToken)),
+    db
+      .update(passwordResets)
+      .set({ usedAt: timestamp })
+      .where(
+        and(
+          eq(passwordResets.tokenHash, tokenHash),
+          isNull(passwordResets.usedAt),
+          gt(passwordResets.expiresAt, timestamp),
+        ),
+      ),
+    db
+      .update(passwordResets)
+      .set({ usedAt: timestamp })
+      .where(and(eq(passwordResets.userId, row.userId), isNull(passwordResets.usedAt), appliedPassword)),
+    db.delete(userSessions).where(and(eq(userSessions.userId, row.userId), appliedPassword)),
+  ];
+  const results = (await db.batch(statements as never)) as unknown as BatchStatementResult[];
+  if ((results[0]?.meta?.changes ?? 0) !== 1 || (results[1]?.meta?.changes ?? 0) !== 1) {
+    throw new HttpError(400, "This reset link is invalid or has expired.", { code: "RESET_INVALID" });
+  }
 }
 
 export async function listAccountOrders(db: Database, userId: number): Promise<AccountOrderSummary[]> {
@@ -275,9 +317,9 @@ export async function listAccountOrders(db: Database, userId: number): Promise<A
       status,
       totalCentavos: row.totalCentavos,
       createdAt: row.createdAt,
-      itemCount: row.itemCount,
+      itemCount: Number(row.itemCount),
       canCancel: CANCELLABLE_ORDER_STATUSES.includes(status),
-      canReturnRequest: status === "Completed" && (latest === null || latest.status === "Declined"),
+      canReturnRequest: canRequestReturn(status, latest?.status ?? null),
       latestReturnStatus: latest?.status ?? null,
     };
   });

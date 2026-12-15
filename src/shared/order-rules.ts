@@ -65,6 +65,11 @@ export function canTransitionReturn(from: ReturnStatus, to: ReturnStatus): boole
   return RETURN_TRANSITIONS[from].includes(to);
 }
 
+/** Completed orders may request a return unless one is still open or already received. */
+export function canRequestReturn(orderStatus: OrderStatus, latestReturnStatus: ReturnStatus | null): boolean {
+  return orderStatus === "Completed" && (latestReturnStatus === null || latestReturnStatus === "Declined");
+}
+
 /** Products at or below this effective stock are surfaced on the admin overview. */
 export const LOW_STOCK_THRESHOLD = 5;
 

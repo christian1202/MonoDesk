@@ -2,17 +2,17 @@
 > monodesk@1.0.0 test:load
 > tsx scripts/load-test.ts
 
-MonoDesk load probe  base=http://localhost:5173  Node v24.22.3  2026-12-14T17:49:49.031Z
+MonoDesk load probe  base=http://localhost:5173  Node v24.22.3  2026-12-15T08:45:33.933Z
 health: HTTP 200 {"ok":true,"service":"monodesk"}
 
 Read burst: 1000 requests, concurrency 1000, base http://localhost:5173
-  completed 1000 in 2715 ms  =  368 req/s
-  latency ms  p50 2421  p95 2634  p99 2646  max 2658  mean 2297
+  completed 1000 in 7931 ms  =  126 req/s
+  latency ms  p50 7506  p95 7878  p99 7892  max 7894  mean 6281
   statuses {"200":1000}  cache HIT 994 / MISS 6  errors 0
 
 Oversell race: stock 3, 10 simultaneous checkouts
-  race product #98 load-test-tray stock 3 price 45000
-  outcomes {"201:ok":3,"409:INSUFFICIENT_STOCK":1,"409:CART_CHANGED":6}  created 3  rejected 7  rate-limited 0  other 0
+  race product #91 load-test-tray stock 3 price 45000
+  outcomes {"201:ok":3,"409:INSUFFICIENT_STOCK":4,"409:CART_CHANGED":3}  created 3  rejected 7  rate-limited 0  other 0
   after race: stock 0 unitsSold 3 (expected stock 0, unitsSold 3)
   after cancelling 3 order(s): stock 3 unitsSold 0 (expected 3 / 0)
   race product hidden from the storefront: HTTP 200

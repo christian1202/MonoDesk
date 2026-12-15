@@ -45,9 +45,8 @@ export function PhoneField({
       className={cx(
         "flex w-full items-stretch overflow-hidden rounded-control border bg-surface " +
           "transition-[border-color,box-shadow] duration-150",
-        error
-          ? "border-[#b3443a]"
-          : "border-line-strong hover:border-ink/30 focus-within:border-accent focus-within:ring-[3px] focus-within:ring-accent/20",
+        error ? "border-[#b3443a]" : "border-line-strong hover:border-ink/30",
+        "focus-within:border-accent focus-within:ring-[3px] focus-within:ring-accent/20",
       )}
     >
       <select

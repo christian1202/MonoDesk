@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import type { ProductDetailResponse, ProductReviews, StoreProductImage } from "../../../shared/dto";
+import { COUNTRIES } from "../../../shared/countries";
 import { LOW_STOCK_THRESHOLD } from "../../../shared/order-rules";
 import { ProductCard } from "../../components/ProductCard";
 import { ProductImage } from "../../components/ProductImage";
@@ -8,7 +9,7 @@ import { ProductReviewsSection } from "../../components/ProductReviewsSection";
 import { QuantityStepper } from "../../components/QuantityStepper";
 import { StarRating } from "../../components/StarRating";
 import { Alert, Button, EmptyState, ErrorNotice, Eyebrow, Skeleton } from "../../components/ui";
-import { api, ApiError, readStoreCache } from "../../lib/api";
+import { api, ApiError, invalidateStoreCachePath, readStoreCache } from "../../lib/api";
 import {
   cartLineFromProduct,
   getProductPurchaseState,
@@ -38,6 +39,11 @@ function purchaseButtonLabel(reason: ProductPurchaseReason | null): string {
 
 export function ProductPage() {
   const { slug = "" } = useParams();
+  // Keying by slug remounts the detail view (and its cache read) on navigation.
+  return <ProductDetail key={slug} slug={slug} />;
+}
+
+function ProductDetail({ slug }: { slug: string }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedVariant = searchParams.get("variant");
   const { add } = useCart();
@@ -46,8 +52,7 @@ export function ProductPage() {
     const cached = readStoreCache<ProductDetailResponse>(requestPath);
     return cached ? { slug, data: cached } : null;
   });
-  const cachedDetail = readStoreCache<ProductDetailResponse>(requestPath);
-  const data = loaded && loaded.slug === slug ? loaded.data : (cachedDetail ?? null);
+  const data = loaded && loaded.slug === slug ? loaded.data : null;
   const [error, setError] = useState<unknown>(null);
   const [notFound, setNotFound] = useState(false);
   const [quantity, setQuantity] = useState(1);
@@ -107,6 +112,7 @@ export function ProductPage() {
   );
 
   function handleReviewsPublished(nextReviews: ProductReviews) {
+    invalidateStoreCachePath(requestPath);
     setLoaded((current) => {
       if (!current || current.slug !== slug) {
         return current;
@@ -538,7 +544,7 @@ export function ProductPage() {
             <div>
               <dt className="text-[11px] uppercase tracking-[0.16em] text-muted">Delivery</dt>
               <dd className="mt-1 text-ink-soft">
-                Philippines in 2–5 days · Worldwide in 5–10 days. We ship to 61 countries.
+                Philippines in 2–5 days · Worldwide in 5–10 days. We ship to {COUNTRIES.length} countries.
               </dd>
             </div>
             <div>
@@ -560,6 +566,7 @@ export function ProductPage() {
       </div>
 
       <ProductReviewsSection
+        key={slug}
         slug={slug}
         reviews={item.reviews}
         resetKey={reviewResetKey}

@@ -2,12 +2,17 @@ import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { AuthLayout } from "../../components/AuthLayout";
 import { Alert, Button, Field, inputClass } from "../../components/ui";
-import { api } from "../../lib/api";
+import { api, ApiError } from "../../lib/api";
 
 interface ForgotResponse {
   ok: boolean;
-  emailed: boolean;
   resetUrl: string | null;
+}
+
+/** Keep only the in-app path from an absolute reset URL so the router link is same-origin. */
+function appPathForUrl(url: string): string {
+  const parsed = new URL(url, window.location.origin);
+  return parsed.pathname + parsed.search + parsed.hash;
 }
 
 export function ForgotPasswordPage() {
@@ -23,8 +28,8 @@ export function ForgotPasswordPage() {
     try {
       const body = await api<ForgotResponse>("/api/auth/forgot", { method: "POST", body: { email } });
       setResult(body);
-    } catch {
-      setMessage("We could not reach the server. Try again in a moment.");
+    } catch (error) {
+      setMessage(error instanceof ApiError ? error.message : "We could not reach the server. Try again in a moment.");
     } finally {
       setSubmitting(false);
     }
@@ -47,7 +52,7 @@ export function ForgotPasswordPage() {
       <div className="space-y-6">
         <div>
           <p className="text-[11px] uppercase tracking-[0.22em] text-muted">Forgot password</p>
-          <h2 className="mt-2 font-display text-2xl">Reset your password</h2>
+          <h1 className="mt-2 font-display text-2xl">Reset your password</h1>
         </div>
 
         {message ? <Alert tone="error">{message}</Alert> : null}
@@ -66,7 +71,7 @@ export function ForgotPasswordPage() {
                   it is delivered by email.
                 </p>
                 <Link
-                  to={result.resetUrl.replace(window.location.origin, "")}
+                  to={appPathForUrl(result.resetUrl)}
                   className="break-all text-xs font-medium text-ink underline underline-offset-4"
                 >
                   {result.resetUrl}

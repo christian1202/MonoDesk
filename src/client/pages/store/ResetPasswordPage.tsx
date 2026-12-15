@@ -1,8 +1,18 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { PASSWORD_RULES, passwordMeetsRules } from "../../../shared/password";
 import { AuthLayout } from "../../components/AuthLayout";
-import { Alert, Button, Field, inputClass } from "../../components/ui";
+import { PasswordStrength } from "../../components/PasswordStrength";
+import { Alert, Button, Field, inputClass, invalidClass } from "../../components/ui";
 import { api, ApiError, fieldErrors } from "../../lib/api";
+
+const RESET_REDIRECT_DELAY_MS = 2400;
+const PASSWORD_HINT =
+  "Passwords need " +
+  PASSWORD_RULES.length +
+  " things: " +
+  PASSWORD_RULES.map((rule) => rule.label.toLowerCase()).join(", ") +
+  ".";
 
 export function ResetPasswordPage() {
   const [params] = useSearchParams();
@@ -16,19 +26,31 @@ export function ResetPasswordPage() {
   const [done, setDone] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault();
-    if (password !== confirm) {
-      setMessage("The two passwords do not match.");
+  useEffect(() => {
+    if (!done) {
       return;
     }
-    setSubmitting(true);
-    setErrors({});
+    const timer = window.setTimeout(() => navigate("/login", { replace: true }), RESET_REDIRECT_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [done, navigate]);
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    const next: Record<string, string> = {};
+    if (!passwordMeetsRules(password)) {
+      next.password = "Your password does not meet every rule yet.";
+    }
+    if (confirm !== password) {
+      next.confirm = "Passwords do not match.";
+    }
+    setErrors(next);
     setMessage(null);
+    if (Object.keys(next).length > 0) return;
+
+    setSubmitting(true);
     try {
       await api("/api/auth/reset", { method: "POST", body: { token, password } });
       setDone(true);
-      setTimeout(() => navigate("/login", { replace: true }), 2400);
     } catch (error) {
       if (error instanceof ApiError) {
         const fields = fieldErrors(error);
@@ -58,7 +80,7 @@ export function ResetPasswordPage() {
       <div className="space-y-6">
         <div>
           <p className="text-[11px] uppercase tracking-[0.22em] text-muted">New password</p>
-          <h2 className="mt-2 font-display text-2xl">Set a new password</h2>
+          <h1 className="mt-2 font-display text-2xl">Set a new password</h1>
         </div>
 
         {message ? <Alert tone="error">{message}</Alert> : null}
@@ -71,31 +93,27 @@ export function ResetPasswordPage() {
 
         {!done ? (
           <form className="space-y-4" onSubmit={handleSubmit}>
-            <Field
-              label="New password"
-              htmlFor="password"
-              error={errors.password}
-              hint="At least 8 characters, with a letter and a number."
-              required
-            >
+            <Field label="New password" htmlFor="password" error={errors.password} hint={PASSWORD_HINT} required>
               <input
                 id="password"
                 name="password"
                 type="password"
                 autoComplete="new-password"
-                className={inputClass}
+                aria-describedby="password-rules"
+                className={errors.password ? `${inputClass} ${invalidClass}` : inputClass}
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 required
               />
+              <PasswordStrength value={password} />
             </Field>
-            <Field label="Confirm password" htmlFor="confirm" required>
+            <Field label="Confirm password" htmlFor="confirm" error={errors.confirm} required>
               <input
                 id="confirm"
                 name="confirm"
                 type="password"
                 autoComplete="new-password"
-                className={inputClass}
+                className={errors.confirm ? `${inputClass} ${invalidClass}` : inputClass}
                 value={confirm}
                 onChange={(event) => setConfirm(event.target.value)}
                 required

@@ -74,20 +74,15 @@ authRoutes.post("/forgot", async (c) => {
   const started = await accounts.startPasswordReset(c.get("db"), email);
 
   const origin = c.env.APP_ORIGIN ?? new URL(c.req.url).origin;
-  let emailed = false;
-  if (started) {
-    const resetUrl = origin + "/reset-password?token=" + encodeURIComponent(started.token);
-    emailed = await sendPasswordResetEmail(c.env, email, started.name, resetUrl);
-  }
+  const resetUrl = started ? origin + "/reset-password?token=" + encodeURIComponent(started.token) : null;
+  const emailed = started && resetUrl ? await sendPasswordResetEmail(c.env, email, started.name, resetUrl) : false;
 
-  // Same response for known and unknown addresses; the link is only echoed when there is
-  // no mail provider and this is not production, so local testing still works.
-  const devLink =
-    started && !emailed && c.env.APP_ENV !== "production"
-      ? origin + "/reset-password?token=" + encodeURIComponent(started.token)
-      : undefined;
+  // The link is echoed only when development explicitly opts in and no email was sent,
+  // so local testing still works without ever exposing tokens in production.
+  const devLink = resetUrl && !emailed && c.env.APP_ENV === "development" ? resetUrl : null;
 
-  return c.json({ ok: true, emailed, resetUrl: devLink ?? null });
+  // Constant response shape: known and unknown addresses answer identically in production.
+  return c.json({ ok: true, resetUrl: devLink });
 });
 
 authRoutes.post("/reset", async (c) => {

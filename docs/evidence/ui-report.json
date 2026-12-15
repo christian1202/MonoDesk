@@ -84,7 +84,7 @@
       {
         "route": "/login",
         "title": "MonoDesk — Workspace essentials, thoughtfully made",
-        "h1": "Your desk, on file.",
+        "h1": "Sign in",
         "overflowX": -15,
         "pageHeight": 1907,
         "clipped": [],
@@ -94,7 +94,7 @@
       {
         "route": "/register",
         "title": "MonoDesk — Workspace essentials, thoughtfully made",
-        "h1": "Two minutes, then it is yours.",
+        "h1": "Create your account",
         "overflowX": -15,
         "pageHeight": 2177,
         "clipped": [],
@@ -104,7 +104,7 @@
       {
         "route": "/forgot-password",
         "title": "MonoDesk — Workspace essentials, thoughtfully made",
-        "h1": "A reset link, not a security question.",
+        "h1": "Reset your password",
         "overflowX": -15,
         "pageHeight": 1653,
         "clipped": [],
@@ -216,7 +216,7 @@
         "title": "MonoDesk — Workspace essentials, thoughtfully made",
         "h1": "Promo codes",
         "overflowX": -15,
-        "pageHeight": 2403,
+        "pageHeight": 2423,
         "clipped": [],
         "smallInputs": 0,
         "smallTargets": 0
@@ -326,7 +326,7 @@
       {
         "route": "/login",
         "title": "MonoDesk — Workspace essentials, thoughtfully made",
-        "h1": "Your desk, on file.",
+        "h1": "Sign in",
         "overflowX": -15,
         "pageHeight": 1887,
         "clipped": [],
@@ -336,7 +336,7 @@
       {
         "route": "/register",
         "title": "MonoDesk — Workspace essentials, thoughtfully made",
-        "h1": "Two minutes, then it is yours.",
+        "h1": "Create your account",
         "overflowX": -15,
         "pageHeight": 2177,
         "clipped": [],
@@ -346,7 +346,7 @@
       {
         "route": "/forgot-password",
         "title": "MonoDesk — Workspace essentials, thoughtfully made",
-        "h1": "A reset link, not a security question.",
+        "h1": "Reset your password",
         "overflowX": -15,
         "pageHeight": 1653,
         "clipped": [],
@@ -458,7 +458,7 @@
         "title": "MonoDesk — Workspace essentials, thoughtfully made",
         "h1": "Promo codes",
         "overflowX": -15,
-        "pageHeight": 2367,
+        "pageHeight": 2387,
         "clipped": [],
         "smallInputs": 0,
         "smallTargets": 0
@@ -568,7 +568,7 @@
       {
         "route": "/login",
         "title": "MonoDesk — Workspace essentials, thoughtfully made",
-        "h1": "Your desk, on file.",
+        "h1": "Sign in",
         "overflowX": -15,
         "pageHeight": 1863,
         "clipped": [],
@@ -578,7 +578,7 @@
       {
         "route": "/register",
         "title": "MonoDesk — Workspace essentials, thoughtfully made",
-        "h1": "Two minutes, then it is yours.",
+        "h1": "Create your account",
         "overflowX": -15,
         "pageHeight": 2177,
         "clipped": [],
@@ -588,7 +588,7 @@
       {
         "route": "/forgot-password",
         "title": "MonoDesk — Workspace essentials, thoughtfully made",
-        "h1": "A reset link, not a security question.",
+        "h1": "Reset your password",
         "overflowX": -15,
         "pageHeight": 1653,
         "clipped": [],
@@ -810,7 +810,7 @@
       {
         "route": "/login",
         "title": "MonoDesk — Workspace essentials, thoughtfully made",
-        "h1": "Your desk, on file.",
+        "h1": "Sign in",
         "overflowX": -15,
         "pageHeight": 1563,
         "clipped": [],
@@ -820,7 +820,7 @@
       {
         "route": "/register",
         "title": "MonoDesk — Workspace essentials, thoughtfully made",
-        "h1": "Two minutes, then it is yours.",
+        "h1": "Create your account",
         "overflowX": -15,
         "pageHeight": 1834,
         "clipped": [],
@@ -830,7 +830,7 @@
       {
         "route": "/forgot-password",
         "title": "MonoDesk — Workspace essentials, thoughtfully made",
-        "h1": "A reset link, not a security question.",
+        "h1": "Reset your password",
         "overflowX": -15,
         "pageHeight": 1353,
         "clipped": [],
@@ -942,7 +942,7 @@
         "title": "MonoDesk — Workspace essentials, thoughtfully made",
         "h1": "Promo codes",
         "overflowX": -15,
-        "pageHeight": 1614,
+        "pageHeight": 1653,
         "clipped": [],
         "smallInputs": 0,
         "smallTargets": 0
@@ -1052,7 +1052,7 @@
       {
         "route": "/login",
         "title": "MonoDesk — Workspace essentials, thoughtfully made",
-        "h1": "Your desk, on file.",
+        "h1": "Sign in",
         "overflowX": -15,
         "pageHeight": 1563,
         "clipped": [],
@@ -1062,7 +1062,7 @@
       {
         "route": "/register",
         "title": "MonoDesk — Workspace essentials, thoughtfully made",
-        "h1": "Two minutes, then it is yours.",
+        "h1": "Create your account",
         "overflowX": -15,
         "pageHeight": 1834,
         "clipped": [],
@@ -1072,7 +1072,7 @@
       {
         "route": "/forgot-password",
         "title": "MonoDesk — Workspace essentials, thoughtfully made",
-        "h1": "A reset link, not a security question.",
+        "h1": "Reset your password",
         "overflowX": -15,
         "pageHeight": 1353,
         "clipped": [],
@@ -1184,7 +1184,7 @@
         "title": "MonoDesk — Workspace essentials, thoughtfully made",
         "h1": "Promo codes",
         "overflowX": -15,
-        "pageHeight": 1614,
+        "pageHeight": 1653,
         "clipped": [],
         "smallInputs": 0,
         "smallTargets": 0
@@ -1294,7 +1294,7 @@
       {
         "route": "/login",
         "title": "MonoDesk — Workspace essentials, thoughtfully made",
-        "h1": "Your desk, on file.",
+        "h1": "Sign in",
         "overflowX": -15,
         "pageHeight": 1333,
         "clipped": [],
@@ -1304,7 +1304,7 @@
       {
         "route": "/register",
         "title": "MonoDesk — Workspace essentials, thoughtfully made",
-        "h1": "Two minutes, then it is yours.",
+        "h1": "Create your account",
         "overflowX": -15,
         "pageHeight": 1604,
         "clipped": [],
@@ -1314,7 +1314,7 @@
       {
         "route": "/forgot-password",
         "title": "MonoDesk — Workspace essentials, thoughtfully made",
-        "h1": "A reset link, not a security question.",
+        "h1": "Reset your password",
         "overflowX": -15,
         "pageHeight": 1331,
         "clipped": [],
@@ -1426,7 +1426,7 @@
         "title": "MonoDesk — Workspace essentials, thoughtfully made",
         "h1": "Promo codes",
         "overflowX": -15,
-        "pageHeight": 1594,
+        "pageHeight": 1614,
         "clipped": [],
         "smallInputs": 0,
         "smallTargets": 0
@@ -1536,7 +1536,7 @@
       {
         "route": "/login",
         "title": "MonoDesk — Workspace essentials, thoughtfully made",
-        "h1": "Your desk, on file.",
+        "h1": "Sign in",
         "overflowX": -15,
         "pageHeight": 1291,
         "clipped": [],
@@ -1546,7 +1546,7 @@
       {
         "route": "/register",
         "title": "MonoDesk — Workspace essentials, thoughtfully made",
-        "h1": "Two minutes, then it is yours.",
+        "h1": "Create your account",
         "overflowX": -15,
         "pageHeight": 1562,
         "clipped": [],
@@ -1556,7 +1556,7 @@
       {
         "route": "/forgot-password",
         "title": "MonoDesk — Workspace essentials, thoughtfully made",
-        "h1": "A reset link, not a security question.",
+        "h1": "Reset your password",
         "overflowX": -15,
         "pageHeight": 1266,
         "clipped": [],
@@ -1726,7 +1726,7 @@
       {
         "route": "/admin/orders/1",
         "title": "MonoDesk — Workspace essentials, thoughtfully made",
-        "h1": "ORD-20261215-JK4B",
+        "h1": "ORD-20261215-VP78",
         "overflowX": -15,
         "pageHeight": 2220,
         "clipped": [],
@@ -1752,12 +1752,22 @@
     },
     {
       "viewport": 360,
+      "url": "http://localhost:5173/api/admin/me",
+      "why": "net::ERR_ABORTED"
+    },
+    {
+      "viewport": 360,
+      "url": "http://localhost:5173/api/admin/me",
+      "why": "net::ERR_ABORTED"
+    },
+    {
+      "viewport": 360,
       "url": "http://localhost:5173/api/admin/overview",
       "why": "net::ERR_ABORTED"
     },
     {
       "viewport": 360,
-      "url": "http://localhost:5173/api/admin/orders",
+      "url": "http://localhost:5173/api/admin/orders?page=1&pageSize=5",
       "why": "net::ERR_ABORTED"
     },
     {
@@ -1807,7 +1817,7 @@
     },
     {
       "viewport": 390,
-      "url": "http://localhost:5173/api/admin/orders",
+      "url": "http://localhost:5173/api/admin/orders?page=1&pageSize=5",
       "why": "net::ERR_ABORTED"
     },
     {
@@ -1833,16 +1843,6 @@
     {
       "viewport": 390,
       "url": "http://localhost:5173/api/admin/promos",
-      "why": "net::ERR_ABORTED"
-    },
-    {
-      "viewport": 390,
-      "url": "http://localhost:5173/api/admin/reviews",
-      "why": "net::ERR_ABORTED"
-    },
-    {
-      "viewport": 390,
-      "url": "http://localhost:5173/api/admin/returns",
       "why": "net::ERR_ABORTED"
     }
   ],
@@ -1939,7 +1939,7 @@
       "smallTargets": 0
     },
     {
-      "url": "http://localhost:5173/order/ORD-20261215-JK4B"
+      "url": "http://localhost:5173/order/ORD-20261215-VP78"
     },
     {
       "route": "/order-confirmation",
@@ -1973,7 +1973,7 @@
         "placeholder": "415 555 0132",
         "contactNumber": "+14155550132",
         "country": "US",
-        "email": "qa.mismatch.1797316909067@monodesk.demo"
+        "email": "qa.mismatch.1797324704988@monodesk.demo"
       },
       "gb": {
         "url": "http://localhost:5173/account",
@@ -1986,7 +1986,7 @@
       "payments": [
         "Bank Transfer"
       ],
-      "url": "http://localhost:5173/order/ORD-20261215-99JS",
+      "url": "http://localhost:5173/order/ORD-20261215-DGS8",
       "body": "Skip to content\nFREE METRO MANILA DELIVERY OVER PHP 2,000 · WE SHIP WORLDWIDE\nMonoDesk.\nSHOP ALL\nDESK ACCESSORIES\nLIGHTING\nPAPER GOODS\nWRITING TOOLS\nSIGN IN\nCART\n0\n\nCHECKOUT\n\nWhere should it go?\n\nWe ship worldwide. We confirm stock and pricing again the moment you place the order.\n\nCONTACT\nFull name\n*\nEmail\n*\n\nOrder receipt goes here.\n\nPhone number\n*\nAE +971\nAR +54\nAT +43\nAU +61\nBD +880\nBE +32\nBH +973\nBR +55\nCA +1\nCH +41\nCL +56\nCN +86\nCO +57\nCZ +420\nDE +49\nDK +45\nEG +20\nES +34\nFI +358\nFR +33\nGB +44\nGH +233\nGR +30\nHK +852\nHU +36\nID +62\nIE +353\nIL +972\nIN +91\nIT +39\nJP +81\nKE +254\nKR +82\nKW +965"
     },
     "gbCheckout": {},
@@ -1999,7 +1999,7 @@
       "errorAfterApply": 0
     },
     "review": {
-      "title": "QA review 1797316922995",
+      "title": "QA review 1797324719039",
       "submitted": true,
       "titleShown": true,
       "stored": true,
@@ -2015,7 +2015,7 @@
       "pagination": 1,
       "exportHref": "/api/admin/orders/export",
       "filterSelect": 1,
-      "orderNumber": "ORD-20261215-JK4B",
+      "orderNumber": "ORD-20261215-VP78",
       "orderCount": 1,
       "acceptButton": 2,
       "paymentColumn": {
@@ -2442,7 +2442,7 @@
     "address": "Unit 12C The Lerato Tower, 118 Dela Rosa Street, Legazpi Village, Makati City 1229"
   },
   "tracked": {
-    "orderNumber": "ORD-20261215-JK4B",
+    "orderNumber": "ORD-20261215-VP78",
     "url": "http://localhost:5173/track-order"
   },
   "summary": {
@@ -2459,6 +2459,8 @@
     "screenshots": 79,
     "consoleErrors": 0,
     "pageErrors": 0,
+    "failedRequests": 87,
+    "nonNavigationFailedRequests": 0,
     "overflow": [],
     "mobilePagesWithSmallInputs": 0,
     "mobilePagesWithSmallTargets": 0

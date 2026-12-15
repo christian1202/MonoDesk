@@ -65,7 +65,7 @@ export function LoginPage() {
       <div className="space-y-6">
         <div className="space-y-2">
           <Eyebrow>Welcome back</Eyebrow>
-          <h2 className="font-display text-2xl leading-tight">Sign in</h2>
+          <h1 className="font-display text-2xl leading-tight">Sign in</h1>
         </div>
 
         {message ? <Alert tone="error">{message}</Alert> : null}

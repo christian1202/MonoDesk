@@ -23,7 +23,7 @@ export function AuthLayout({ eyebrow, title, description, children, footer }: Au
             white card always end on the same line. The footer sits under the grid, outside that stretch. */}
         <aside className="order-2 hidden rounded-panel bg-ink p-8 text-paper lg:order-1 lg:flex lg:flex-col lg:p-12">
           <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-paper/60">{eyebrow}</p>
-          <h1 className="mt-4 font-display text-[2rem] leading-[1.1] sm:text-4xl">{title}</h1>
+          <p className="mt-4 font-display text-[2rem] leading-[1.1] sm:text-4xl">{title}</p>
           {description ? <p className="mt-4 max-w-sm text-sm leading-relaxed text-paper/70">{description}</p> : null}
           <ul className="mt-10 space-y-4 text-sm leading-relaxed text-paper/75">
             <li className="flex gap-3">

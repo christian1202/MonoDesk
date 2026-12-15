@@ -8,7 +8,29 @@ import {
   RETURN_REASONS,
 } from "./order-rules";
 import { PASSWORD_RULES } from "./password";
-import { PROMO_CODE_PATTERN, PROMO_KINDS, PROMO_MAX_FIXED_CENTAVOS, PROMO_MAX_PERCENT } from "./promo";
+import { normalizePhoneToE164 } from "./phone";
+import {
+  PROMO_CODE_PATTERN,
+  PROMO_KINDS,
+  PROMO_MAX_FIXED_CENTAVOS,
+  PROMO_MAX_PERCENT,
+  PROMO_MAX_REDEMPTIONS_LIMIT,
+  PROMO_MIN_SUBTOTAL_MAX_CENTAVOS,
+} from "./promo";
+
+export const PRODUCT_NAME_MAX_LENGTH = 120;
+export const PRODUCT_DESCRIPTION_MAX_LENGTH = 2000;
+export const PRODUCT_IMAGES_MAX = 6;
+export const PRODUCT_PRICE_MAX_CENTAVOS = 100_000_000;
+export const PRODUCT_STOCK_MAX = 1_000_000;
+export const VARIANT_NAME_MAX_LENGTH = 80;
+export const VARIANT_ATTRIBUTE_MAX_LENGTH = 60;
+export const VARIANT_SKU_MAX_LENGTH = 80;
+export const VARIANT_STOCK_MAX = 1_000_000;
+export const PRODUCT_VARIANTS_MAX = 20;
+export const BUNDLE_ITEMS_MAX = 20;
+
+const PHONE_INVALID_MESSAGE = "Enter a phone number with 8 to 15 digits, including the country code";
 
 const trimmed = (min: number, max: number, message: string) =>
   z.string().trim().min(min, message).max(max, `Must be ${max} characters or fewer`);
@@ -50,20 +72,24 @@ export const customerEmailSchema = z
   .max(254, "Email address is too long")
   .email("Enter a valid email address");
 /**
- * Phones arrive in whatever shape the visitor's own country uses — "+1 (415) 555-0132",
- * "0917 555 0143", "0044 7700 900123" — so we normalise instead of rejecting punctuation.
- * Stored value is always E.164, which is the only format that survives an international order.
+ * Contact numbers are stored as E.164. Punctuation and an optional leading "+" are accepted,
+ * but the input must already carry a known country dial code; national/trunk forms such as
+ * "0917 555 0143" or "0044 7700 900123" are rejected because the schema has no dial context.
+ * Client forms convert their country selector with toE164(dial, national) before submitting.
  */
 export const contactNumberSchema = z
   .string()
   .trim()
   .min(1, "Phone number is required")
   .max(40, "Phone number is too long")
-  .transform((value) => "+" + value.replace(/\D/g, ""))
-  .refine(
-    (value) => /^\+\d{8,15}$/.test(value),
-    "Enter a phone number with 8 to 15 digits, including the country code",
-  );
+  .transform((value, context) => {
+    const normalized = normalizePhoneToE164(value);
+    if (normalized === null) {
+      context.addIssue({ code: "custom", message: PHONE_INVALID_MESSAGE });
+      return z.NEVER;
+    }
+    return normalized;
+  });
 
 export const countryCodeSchema = z
   .string()
@@ -110,12 +136,12 @@ const promoBaseObject = z.object({
     .number()
     .int("Minimum subtotal must be a whole number of centavos")
     .min(0, "Minimum subtotal cannot be negative")
-    .max(100_000_000, "Minimum subtotal is too large"),
+    .max(PROMO_MIN_SUBTOTAL_MAX_CENTAVOS, "Minimum subtotal is too large"),
   maxRedemptions: z
     .number()
     .int("Usage limit must be a whole number")
     .positive("Usage limit must be greater than zero")
-    .max(1_000_000, "Usage limit is too large")
+    .max(PROMO_MAX_REDEMPTIONS_LIMIT, "Usage limit is too large")
     .nullable()
     .optional(),
   isActive: z.boolean(),
@@ -165,7 +191,7 @@ export const productImageUrlSchema = z
 export const productImagesSchema = z
   .array(productImageUrlSchema)
   .min(1, "Add at least one product image")
-  .max(6, "Use at most six images per product");
+  .max(PRODUCT_IMAGES_MAX, "Use at most six images per product");
 
 const optionalVariantText = (max: number) =>
   z
@@ -190,21 +216,21 @@ const optionalVariantImage = z
 /** One finish/colour/material option. The product editor sends the complete list on every save. */
 export const productVariantInputSchema = z.object({
   id: z.number().int().positive().optional(),
-  name: trimmed(1, 80, "Variant name is required"),
-  finish: optionalVariantText(60),
-  color: optionalVariantText(60),
-  material: optionalVariantText(60),
-  sku: optionalVariantText(80),
+  name: trimmed(1, VARIANT_NAME_MAX_LENGTH, "Variant name is required"),
+  finish: optionalVariantText(VARIANT_ATTRIBUTE_MAX_LENGTH),
+  color: optionalVariantText(VARIANT_ATTRIBUTE_MAX_LENGTH),
+  material: optionalVariantText(VARIANT_ATTRIBUTE_MAX_LENGTH),
+  sku: optionalVariantText(VARIANT_SKU_MAX_LENGTH),
   priceCentavos: z
     .number()
     .int("Variant price must be a whole number of centavos")
     .positive("Variant price must be greater than zero")
-    .max(100_000_000, "Variant price is too large"),
+    .max(PRODUCT_PRICE_MAX_CENTAVOS, "Variant price is too large"),
   stock: z
     .number()
     .int("Variant stock must be a whole number")
     .min(0, "Variant stock cannot be negative")
-    .max(1_000_000),
+    .max(VARIANT_STOCK_MAX),
   imageUrl: optionalVariantImage,
   isActive: z.boolean(),
 });
@@ -219,20 +245,24 @@ export const bundleItemInputSchema = z.object({
 });
 
 const productBaseObject = z.object({
-  name: trimmed(1, 120, "Product name is required"),
+  name: trimmed(1, PRODUCT_NAME_MAX_LENGTH, "Product name is required"),
   categoryId: z.number().int().positive("Choose a category"),
-  description: trimmed(1, 2000, "Description is required"),
+  description: trimmed(1, PRODUCT_DESCRIPTION_MAX_LENGTH, "Description is required"),
   images: productImagesSchema,
   priceCentavos: z
     .number()
     .int("Price must be a whole number of centavos")
     .positive("Price must be greater than zero")
-    .max(100_000_000, "Price is too large"),
-  stock: z.number().int("Stock must be a whole number").min(0, "Stock cannot be negative").max(1_000_000),
+    .max(PRODUCT_PRICE_MAX_CENTAVOS, "Price is too large"),
+  stock: z.number().int("Stock must be a whole number").min(0, "Stock cannot be negative").max(PRODUCT_STOCK_MAX),
   isActive: z.boolean(),
   isBundle: z.boolean(),
-  variants: z.array(productVariantInputSchema).max(20, "Use at most 20 variants per product"),
-  bundleItems: z.array(bundleItemInputSchema).max(20, "Use at most 20 components per bundle"),
+  variants: z
+    .array(productVariantInputSchema)
+    .max(PRODUCT_VARIANTS_MAX, `Use at most ${PRODUCT_VARIANTS_MAX} variants per product`),
+  bundleItems: z
+    .array(bundleItemInputSchema)
+    .max(BUNDLE_ITEMS_MAX, `Use at most ${BUNDLE_ITEMS_MAX} components per bundle`),
 });
 
 function validateProductShape(value: z.infer<typeof productBaseObject>, context: z.RefinementCtx) {

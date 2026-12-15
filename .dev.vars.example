@@ -5,8 +5,10 @@ ADMIN_EMAIL="admin@monodesk.demo"
 ADMIN_PASSWORD_HASH="pbkdf2-sha256$150000$REPLACE_WITH_SALT_BASE64$REPLACE_WITH_HASH_BASE64"
 SESSION_SECRET="REPLACE_WITH_AT_LEAST_32_RANDOM_BYTES_BASE64"
 
-# Optional. "development" lets POST /api/auth/forgot return the reset link in the
-# response when no mail provider is configured; "production" never does.
+# Optional. Only the exact value "development" lets POST /api/auth/forgot return the
+# reset link in the response when no mail provider is configured; unset or any other
+# value never does. Keep this in local .dev.vars only and never set APP_ENV to
+# "development" in wrangler vars for a deployment.
 APP_ENV="development"
 APP_ORIGIN="http://localhost:5173"
 

@@ -5,6 +5,7 @@ import {
   Alert,
   Button,
   cx,
+  ErrorNotice,
   Eyebrow,
   Field,
   linkClass,
@@ -28,6 +29,7 @@ export function TrackOrderPage() {
   const [trackedEmail, setTrackedEmail] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [refreshError, setRefreshError] = useState<unknown>(null);
   const [loading, setLoading] = useState(false);
 
   async function handleSubmit(event: FormEvent) {
@@ -37,6 +39,7 @@ export function TrackOrderPage() {
     setLoading(true);
     setError(null);
     setFeedback(null);
+    setRefreshError(null);
     setOrder(null);
     setTrackedEmail(null);
     try {
@@ -54,14 +57,16 @@ export function TrackOrderPage() {
   }
 
   async function refreshOrder(orderNumberToTrack: string, emailToUse: string) {
+    setRefreshError(null);
     try {
       const body = await api<{ order: OrderDetail }>("/api/store/orders/track", {
         method: "POST",
         body: { orderNumber: orderNumberToTrack, email: emailToUse },
       });
       setOrder(body.order);
-    } catch {
-      // Keep the last known order visible; the action error is already shown inline.
+    } catch (caught) {
+      // Keep the last known order visible, but tell the visitor it may be stale and offer a retry.
+      setRefreshError(caught);
     }
   }
 
@@ -132,6 +137,7 @@ export function TrackOrderPage() {
                       setTrackedEmail(null);
                       setFeedback(null);
                       setError(null);
+                      setRefreshError(null);
                     }}
                   >
                     Track another order
@@ -207,6 +213,12 @@ export function TrackOrderPage() {
               <div aria-live="polite">
                 <Alert tone="success">{feedback}</Alert>
               </div>
+            ) : null}
+            {refreshError ? (
+              <ErrorNotice
+                error={refreshError}
+                onRetry={trackedEmail ? () => void refreshOrder(order.orderNumber, trackedEmail) : undefined}
+              />
             ) : null}
 
             <div className="rounded-panel border border-line bg-surface p-5 shadow-card sm:p-6">
@@ -293,6 +305,7 @@ export function TrackOrderPage() {
                     onUpdated={(updated, message) => {
                       setOrder(updated);
                       setFeedback(message);
+                      setRefreshError(null);
                     }}
                     onStale={() => {
                       void refreshOrder(order.orderNumber, trackedEmail);

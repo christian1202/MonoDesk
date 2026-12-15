@@ -21,6 +21,7 @@ import { api, ApiError, fieldErrors } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { cartLineKey, toCartRequestItem, useCart, type CartSnapshot } from "../../lib/cart";
 import { formatCentavos, pluralise } from "../../lib/format";
+import { saveLastOrder } from "../../lib/order-handoff";
 
 interface ChangeNotice {
   productId: number;
@@ -280,7 +281,7 @@ export function CheckoutPage() {
           items: items.map(toCartRequestItem),
         },
       });
-      window.sessionStorage.setItem("monodesk.lastOrder", JSON.stringify(body.order));
+      saveLastOrder(body.order);
       submittedRef.current = true;
       clear();
       navigate("/order/" + body.order.orderNumber, { state: { order: body.order }, replace: true });

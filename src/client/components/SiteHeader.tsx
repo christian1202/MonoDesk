@@ -20,13 +20,17 @@ const DROPDOWN_ITEM =
 const ACCOUNT_UNAVAILABLE_LABEL = "Account unavailable";
 const ACCOUNT_UNAVAILABLE_MESSAGE = "We could not load your account right now.";
 const RETRY_LABEL = "Try again";
+const CATEGORIES_UNAVAILABLE_LABEL = "Categories unavailable";
+const CATEGORY_RETRY_LABEL = "Retry";
+const SIGN_OUT_ERROR_MESSAGE = "We could not sign you out. Check your connection and try again.";
 
 export function SiteHeader() {
   const { totalQuantity } = useCart();
   const { status, user, signOut, retry } = useAuth();
   const navigate = useNavigate();
-  const { categories } = useStoreCategories();
+  const { categories, error: categoriesError, retry: retryCategories } = useStoreCategories();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [signOutError, setSignOutError] = useState<string | null>(null);
   const accountPage = user ? "AccountPage" : "LoginPage";
 
   const warmCategory = (slug: string) => {
@@ -34,7 +38,13 @@ export function SiteHeader() {
   };
 
   async function handleSignOut() {
-    await signOut();
+    setSignOutError(null);
+    try {
+      await signOut();
+    } catch {
+      setSignOutError(SIGN_OUT_ERROR_MESSAGE);
+      return;
+    }
     setMenuOpen(false);
     navigate("/");
   }
@@ -64,22 +74,38 @@ export function SiteHeader() {
           </span>
         </Link>
 
-        <nav className="hidden items-center gap-4 lg:flex lg:gap-4 xl:gap-7" aria-label="Store">
+        <nav
+          className="hidden min-w-0 flex-1 items-center gap-4 overflow-x-auto px-1 py-1 lg:flex lg:gap-4 xl:gap-7 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          aria-label="Store"
+        >
           <NavLink to="/products" end className={({ isActive }) => cx(NAV_LINK, isActive && NAV_ACTIVE)}>
             Shop all
           </NavLink>
-          {categories.slice(0, 4).map((category) => (
-            <NavLink
-              key={category.id}
-              to={"/products?category=" + category.slug}
-              onPointerEnter={() => warmCategory(category.slug)}
-              onPointerDown={() => warmCategory(category.slug)}
-              onFocus={() => warmCategory(category.slug)}
-              className={({ isActive }) => cx(NAV_LINK, isActive && NAV_ACTIVE)}
-            >
-              {category.name}
-            </NavLink>
-          ))}
+          {categoriesError ? (
+            <span className="flex shrink-0 items-center gap-1 whitespace-nowrap text-xs text-muted" role="status">
+              {CATEGORIES_UNAVAILABLE_LABEL} —
+              <button
+                type="button"
+                onClick={retryCategories}
+                className={cx("inline-flex min-h-11 items-center text-xs font-medium text-ink", linkClass)}
+              >
+                {CATEGORY_RETRY_LABEL}
+              </button>
+            </span>
+          ) : (
+            categories.map((category) => (
+              <NavLink
+                key={category.id}
+                to={"/products?category=" + category.slug}
+                onPointerEnter={() => warmCategory(category.slug)}
+                onPointerDown={() => warmCategory(category.slug)}
+                onFocus={() => warmCategory(category.slug)}
+                className={({ isActive }) => cx(NAV_LINK, isActive && NAV_ACTIVE)}
+              >
+                {category.name}
+              </NavLink>
+            ))
+          )}
         </nav>
 
         <div className="flex items-center gap-1">
@@ -107,6 +133,11 @@ export function SiteHeader() {
                 <button type="button" onClick={handleSignOut} className={DROPDOWN_ITEM}>
                   Sign out
                 </button>
+                {signOutError ? (
+                  <p className="border-t border-line px-4 py-2 text-xs leading-relaxed text-danger" role="alert">
+                    {signOutError}
+                  </p>
+                ) : null}
               </div>
             </details>
           ) : status === "unavailable" ? (
@@ -211,20 +242,36 @@ export function SiteHeader() {
             >
               Shop all
             </NavLink>
-            {categories.map((category) => (
-              <NavLink
-                key={category.id}
-                to={"/products?category=" + category.slug}
-                onClick={() => setMenuOpen(false)}
-                onPointerEnter={() => warmCategory(category.slug)}
-                onPointerDown={() => warmCategory(category.slug)}
-                onFocus={() => warmCategory(category.slug)}
-                className={({ isActive }) => cx(MENU_ITEM, "justify-between", isActive && "font-medium")}
+            {categoriesError ? (
+              <div
+                className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-surface border border-line bg-paper-deep px-4 py-3"
+                role="status"
               >
-                {category.name}
-                <span className="text-xs font-normal text-muted tabular-nums">{category.productCount}</span>
-              </NavLink>
-            ))}
+                <span className="text-sm text-muted">{CATEGORIES_UNAVAILABLE_LABEL} —</span>
+                <button
+                  type="button"
+                  onClick={retryCategories}
+                  className={cx("inline-flex min-h-11 items-center font-medium text-ink", linkClass)}
+                >
+                  {CATEGORY_RETRY_LABEL}
+                </button>
+              </div>
+            ) : (
+              categories.map((category) => (
+                <NavLink
+                  key={category.id}
+                  to={"/products?category=" + category.slug}
+                  onClick={() => setMenuOpen(false)}
+                  onPointerEnter={() => warmCategory(category.slug)}
+                  onPointerDown={() => warmCategory(category.slug)}
+                  onFocus={() => warmCategory(category.slug)}
+                  className={({ isActive }) => cx(MENU_ITEM, "justify-between", isActive && "font-medium")}
+                >
+                  {category.name}
+                  <span className="text-xs font-normal text-muted tabular-nums">{category.productCount}</span>
+                </NavLink>
+              ))
+            )}
 
             <div className="mt-4 rounded-surface border border-line bg-paper-deep px-4 py-3">
               {user ? (
@@ -256,6 +303,11 @@ export function SiteHeader() {
                       Sign out
                     </button>
                   </div>
+                  {signOutError ? (
+                    <p className="text-xs leading-relaxed text-danger" role="alert">
+                      {signOutError}
+                    </p>
+                  ) : null}
                 </div>
               ) : status === "unavailable" ? (
                 <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">

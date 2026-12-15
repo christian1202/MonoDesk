@@ -4,6 +4,7 @@ import { quotePromo } from "./promos";
 import {
   CANCELLABLE_ORDER_STATUSES,
   CART_MAX_QUANTITY_PER_LINE,
+  canRequestReturn,
   canTransition,
   nextStatuses,
   type OrderStatus,
@@ -16,6 +17,7 @@ import { errorChainMessages, HttpError, isUniqueViolation } from "../lib/errors"
 import { makeOrderNumber } from "../lib/order-number";
 import { nowIso } from "../lib/time";
 import { loadBundleComposition, loadVariants, type BundleComposition } from "./catalog";
+import { guestOrderMatch, normalizeCustomerEmail, normalizeOrderNumber } from "./order-lookup";
 import { getLatestReturnSummary } from "./returns";
 
 import type {
@@ -472,7 +474,7 @@ function buildOrderInsert(db: Database, payload: WriteOrderInput, timestamp: str
     userId,
     customerName: input.customerName,
     customerEmail: input.customerEmail,
-    customerEmailNormalized: input.customerEmail.trim().toLowerCase(),
+    customerEmailNormalized: normalizeCustomerEmail(input.customerEmail),
     contactNumber: input.contactNumber,
     deliveryCountry: input.deliveryCountry,
     deliveryAddress: input.deliveryAddress,
@@ -734,7 +736,7 @@ export async function getOrderDetail(
     events,
     latestReturn,
     canCancel: CANCELLABLE_ORDER_STATUSES.includes(status),
-    canReturnRequest: status === "Completed" && (latestReturn === null || latestReturn.status === "Declined"),
+    canReturnRequest: canRequestReturn(status, latestReturn?.status ?? null),
   };
 }
 
@@ -920,29 +922,37 @@ export async function updateOrderStatus(
   }
 
   const timestamp = nowIso();
-  // RETURNING is the reliable "did my conditional update match" signal: the cancellation
-  // trigger restocks products, which inflates meta.changes beyond one row.
-  const updated = await db
+  const note = options.note?.trim() || defaultStatusNote(next);
+  const createdBy = options.createdBy ?? "admin";
+
+  // The status guard and the timeline event share one batch, so a losing concurrent
+  // update can neither write an event nor leave a committed change behind. The event
+  // SELECT only matches while the order still carries this transition's status and
+  // timestamp, and changes() ties it to this batch's own UPDATE: two requests that
+  // compute the same millisecond still cannot both insert an event. The cancellation
+  // trigger may restock products and inflate meta.changes beyond one row, so any
+  // non-zero change count means the guarded update applied.
+  const statusUpdate = db
     .update(orders)
     .set({ status: next, updatedAt: timestamp })
-    .where(and(eq(orders.id, id), eq(orders.status, current)))
-    .returning({ id: orders.id });
-
-  if (updated.length !== 1) {
+    .where(and(eq(orders.id, id), eq(orders.status, current)));
+  const eventInsert = db.insert(orderEvents).select(sql`
+    SELECT NULL, ${id}, ${next}, ${note}, 1, ${createdBy}, ${timestamp}
+    WHERE EXISTS (
+      SELECT 1 FROM ${orders}
+      WHERE ${orders.id} = ${id}
+        AND ${orders.status} = ${next}
+        AND ${orders.updatedAt} = ${timestamp}
+    )
+    AND changes() > 0
+  `);
+  const statements: unknown[] = [statusUpdate, eventInsert];
+  const results = (await db.batch(statements as never)) as unknown as BatchStatementResult[];
+  if ((results[0]?.meta?.changes ?? 0) < 1) {
     throw new HttpError(409, "This order changed while you were updating it. Reload and try again.", {
       code: "ORDER_CONFLICT",
     });
   }
-
-  const note = options.note?.trim() || defaultStatusNote(next);
-  await db.insert(orderEvents).values({
-    orderId: id,
-    status: next,
-    note,
-    isCustomerVisible: true,
-    createdBy: options.createdBy ?? "admin",
-    createdAt: timestamp,
-  });
 
   return getOrderDetail(db, id, { includeInternal: options.includeInternal ?? false });
 }
@@ -997,16 +1007,7 @@ export async function cancelOrderByCustomer(db: Database, orderId: number): Prom
 
 /** Guest cancellation: the order number and the email on the order must both match. */
 export async function cancelGuestOrder(db: Database, orderNumber: string, email: string): Promise<OrderDetail> {
-  const [row] = await db
-    .select({ id: orders.id })
-    .from(orders)
-    .where(
-      and(
-        eq(orders.orderNumber, orderNumber.trim().toUpperCase()),
-        eq(orders.customerEmailNormalized, email.trim().toLowerCase()),
-      ),
-    )
-    .limit(1);
+  const [row] = await db.select({ id: orders.id }).from(orders).where(guestOrderMatch(orderNumber, email)).limit(1);
   if (!row) {
     throw new HttpError(404, "No order matches those details.", { code: "ORDER_NOT_FOUND" });
   }
@@ -1018,7 +1019,7 @@ export async function getAccountOrder(db: Database, userId: number, orderNumber:
   const [row] = await db
     .select({ id: orders.id })
     .from(orders)
-    .where(and(eq(orders.orderNumber, orderNumber.trim().toUpperCase()), eq(orders.userId, userId)))
+    .where(and(eq(orders.orderNumber, normalizeOrderNumber(orderNumber)), eq(orders.userId, userId)))
     .limit(1);
 
   if (!row) {
@@ -1028,16 +1029,7 @@ export async function getAccountOrder(db: Database, userId: number, orderNumber:
 }
 /** Guest order tracking: the number and the email on the order must both match. */
 export async function trackOrder(db: Database, orderNumber: string, email: string): Promise<OrderDetail> {
-  const [row] = await db
-    .select({ id: orders.id })
-    .from(orders)
-    .where(
-      and(
-        eq(orders.orderNumber, orderNumber.trim().toUpperCase()),
-        eq(orders.customerEmailNormalized, email.trim().toLowerCase()),
-      ),
-    )
-    .limit(1);
+  const [row] = await db.select({ id: orders.id }).from(orders).where(guestOrderMatch(orderNumber, email)).limit(1);
 
   if (!row) {
     throw new HttpError(404, "No order matches those details.", { code: "ORDER_NOT_FOUND" });

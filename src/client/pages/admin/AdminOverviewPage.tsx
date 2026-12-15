@@ -18,12 +18,16 @@ function greetingNow(): string {
   return "Good evening";
 }
 
-const TODAY_LABEL = new Intl.DateTimeFormat("en-PH", {
+const TODAY_FORMAT = new Intl.DateTimeFormat("en-PH", {
   weekday: "long",
   month: "long",
   day: "numeric",
   timeZone: "Asia/Manila",
-}).format(new Date());
+});
+
+function todayLabel(): string {
+  return TODAY_FORMAT.format(new Date());
+}
 
 function AlertCard({
   label,
@@ -100,9 +104,9 @@ export default function AdminOverviewPage() {
     setError(null);
     Promise.all([
       api<{ overview: AdminOverview }>("/api/admin/overview", { signal: controller.signal }),
-      api<{ orders: AdminOrderSummary[] }>("/api/admin/orders", { signal: controller.signal }),
+      api<{ orders: AdminOrderSummary[] }>("/api/admin/orders?page=1&pageSize=5", { signal: controller.signal }),
     ])
-      .then(([overview, orders]) => setData({ overview: overview.overview, orders: orders.orders.slice(0, 5) }))
+      .then(([overview, orders]) => setData({ overview: overview.overview, orders: orders.orders }))
       .catch((reason: unknown) => {
         if (!controller.signal.aborted) {
           setError(reason);
@@ -152,7 +156,7 @@ export default function AdminOverviewPage() {
   return (
     <div className="space-y-8">
       <AdminPageHeader
-        eyebrow={greetingNow() + " · " + TODAY_LABEL}
+        eyebrow={greetingNow() + " · " + todayLabel()}
         title="Overview"
         description="A live snapshot of your store: sales, orders, stock and returns. Sales totals count completed orders; the chart counts every order that was not cancelled."
         action={

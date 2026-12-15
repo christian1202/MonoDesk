@@ -1,4 +1,4 @@
-import type { ReactNode, RefObject } from "react";
+import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 import { Skeleton, cx } from "./ui";
 
 export function AdminPageHeader({
@@ -117,6 +117,14 @@ export function ConfirmButton({
   label?: string;
   busy?: boolean;
 }) {
+  const cancelRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (armed) {
+      cancelRef.current?.focus();
+    }
+  }, [armed]);
+
   if (!armed) {
     return (
       <button
@@ -139,6 +147,7 @@ export function ConfirmButton({
         Confirm
       </button>
       <button
+        ref={cancelRef}
         type="button"
         onClick={onCancel}
         className="inline-flex min-h-11 items-center text-[10px] uppercase tracking-[0.12em] text-muted underline underline-offset-4 sm:min-h-0"

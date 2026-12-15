@@ -36,7 +36,7 @@ storeRoutes.get("/categories", async (c) => {
 
 storeRoutes.get("/products", async (c) => {
   const query = parseInput(productQuerySchema, c.req.query());
-  const key = `store:products:${query.q ?? ""}:${query.category ?? ""}:${query.sort ?? ""}`;
+  const key = `store:products:${JSON.stringify([query.q ?? "", query.category ?? "", query.sort ?? ""])}`;
   const { value: products, hit } = await cachedValue(key, () => catalog.listStoreProducts(c.get("db"), query));
   c.header("x-cache", hit ? "HIT" : "MISS");
   return c.json({

@@ -7,6 +7,7 @@ export interface Env {
   LOGIN_RATE_LIMITER: RateLimit;
   ORDER_RATE_LIMITER: RateLimit;
   AUTH_RATE_LIMITER: RateLimit;
+  /** Only the exact value "development" echoes password-reset links; leave unset in production. */
   APP_ENV?: string;
   APP_ORIGIN?: string;
   RESEND_API_KEY?: string;

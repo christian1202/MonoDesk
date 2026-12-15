@@ -8,13 +8,15 @@ import {
   buttonClass,
   cx,
   EmptyState,
+  ErrorNotice,
   Eyebrow,
   PAGE_CONTAINER,
   PageLoader,
   StatusBadge,
 } from "../../components/ui";
-import { api } from "../../lib/api";
+import { api, ApiError } from "../../lib/api";
 import { formatCentavos, formatDateTime } from "../../lib/format";
+import { readLastOrder } from "../../lib/order-handoff";
 import { OrderTimeline } from "./AccountPage";
 
 const NEXT_STEPS = [
@@ -36,8 +38,9 @@ export function ConfirmationPage() {
   const { orderNumber = "" } = useParams();
   const location = useLocation();
   const [order, setOrder] = useState<OrderDetail | null>(null);
-
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<unknown>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const fromState = (location.state as { order?: OrderDetail } | null)?.order;
@@ -47,40 +50,51 @@ export function ConfirmationPage() {
       return;
     }
 
-    try {
-      const stored = window.sessionStorage.getItem("monodesk.lastOrder");
-      if (stored) {
-        const parsed = JSON.parse(stored) as OrderDetail;
-        if (parsed.orderNumber === orderNumber) {
-          setOrder(parsed);
-          setLoading(false);
-          return;
-        }
-      }
-    } catch {
-      // Ignore a corrupt session entry and fall through to the server lookup.
+    const stored = readLastOrder(orderNumber);
+    if (stored) {
+      setOrder(stored);
+      setLoading(false);
+      return;
     }
 
     // Signed-in customers can reopen any of their orders by number; guests cannot.
-    let active = true;
-    api<{ order: OrderDetail }>("/api/account/orders/" + orderNumber)
+    const controller = new AbortController();
+    setLoading(true);
+    setError(null);
+    setOrder(null);
+    api<{ order: OrderDetail }>("/api/account/orders/" + encodeURIComponent(orderNumber), {
+      signal: controller.signal,
+    })
       .then((body) => {
-        if (active) setOrder(body.order);
+        if (!controller.signal.aborted) setOrder(body.order);
       })
-      .catch(() => undefined)
+      .catch((reason: unknown) => {
+        if (controller.signal.aborted) return;
+        if (reason instanceof ApiError && reason.status === 404) {
+          setOrder(null);
+        } else {
+          setError(reason);
+        }
+      })
       .finally(() => {
-        if (active) setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       });
 
-    return () => {
-      active = false;
-    };
-  }, [location.state, orderNumber]);
+    return () => controller.abort();
+  }, [location.state, orderNumber, attempt]);
 
   if (loading) {
     return (
       <div className={cx(PAGE_CONTAINER, "py-20")}>
         <PageLoader label="Loading your order" />
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className={cx(PAGE_CONTAINER, "py-20")}>
+        <ErrorNotice error={error} onRetry={() => setAttempt((value) => value + 1)} />
       </div>
     );
   }

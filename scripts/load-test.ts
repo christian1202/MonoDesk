@@ -26,10 +26,29 @@ const args = Object.fromEntries(
   }),
 );
 
+const USAGE =
+  "Usage: npm run test:load -- [--base=URL] [--concurrency=N] [--requests=N] [--race=N] (N must be a positive integer)";
+
+function parsePositiveIntegerArg(raw: string | undefined, fallback: number, flag: string): number {
+  if (raw === undefined) return fallback;
+  if (!/^\d+$/.test(raw)) {
+    console.error(`Invalid ${flag}: "${raw}". Expected a positive integer.`);
+    console.error(USAGE);
+    process.exit(1);
+  }
+  const parsed = Number(raw);
+  if (!Number.isSafeInteger(parsed) || parsed < 1) {
+    console.error(`Invalid ${flag}: "${raw}". Expected a positive integer.`);
+    console.error(USAGE);
+    process.exit(1);
+  }
+  return parsed;
+}
+
 const BASE = (args.base ?? process.env.BASE_URL ?? "http://localhost:5173").replace(/\/$/, "");
-const CONCURRENCY = Math.max(1, Number(args.concurrency ?? 1000));
-const REQUESTS = Math.max(1, Number(args.requests ?? 1000));
-const RACE_REQUESTS = Math.max(1, Number(args.race ?? 10));
+const CONCURRENCY = parsePositiveIntegerArg(args.concurrency, 1000, "--concurrency");
+const REQUESTS = parsePositiveIntegerArg(args.requests, 1000, "--requests");
+const RACE_REQUESTS = parsePositiveIntegerArg(args.race, 10, "--race");
 const ADMIN_EMAIL = process.env.ADMIN_EMAIL ?? "admin@monodesk.demo";
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD ?? "MonoDeskDemo2026";
 
@@ -47,7 +66,7 @@ const failures: string[] = [];
 function percentile(sorted: number[], p: number): number {
   if (sorted.length === 0) return 0;
   const index = Math.min(sorted.length - 1, Math.max(0, Math.ceil((p / 100) * sorted.length) - 1));
-  return sorted[index];
+  return sorted[index] ?? 0;
 }
 
 async function call(
@@ -79,7 +98,7 @@ async function call(
 function sessionCookie(headers: Headers): string {
   const values = typeof (headers as any).getSetCookie === "function" ? (headers as any).getSetCookie() : [];
   const raw = values.find((value: string) => value.startsWith("monodesk_admin=")) ?? headers.get("set-cookie") ?? "";
-  return raw.split(";")[0];
+  return raw.split(";")[0] ?? "";
 }
 
 async function adminLogin(): Promise<string> {
@@ -106,7 +125,7 @@ async function readBurst(): Promise<void> {
       const index = next;
       next += 1;
       if (index >= REQUESTS) return;
-      const path = ENDPOINTS[index % ENDPOINTS.length];
+      const path = ENDPOINTS[index % ENDPOINTS.length] ?? ENDPOINTS[0]!;
       const begin = performance.now();
       try {
         const res = await fetch(BASE + path, {
@@ -291,3 +310,5 @@ main().catch((error) => {
   console.error("load probe crashed:", error);
   process.exitCode = 1;
 });
+
+export {};

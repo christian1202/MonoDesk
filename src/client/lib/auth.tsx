@@ -63,9 +63,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     requestIdRef.current += 1;
     try {
       await api(AUTH_LOGOUT_PATH, { method: "POST" });
-    } finally {
-      setState({ status: "anonymous" });
+    } catch (error) {
+      // A rejected session is already signed out; any other failure leaves the server
+      // session possibly alive, so keep the authenticated state and let the caller report it.
+      if (!isAnonymousResponse(error)) {
+        throw error;
+      }
     }
+    setState({ status: "anonymous" });
   }, []);
 
   const value = useMemo<AuthContextValue>(() => {

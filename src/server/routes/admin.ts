@@ -33,9 +33,11 @@ import type { AppContext } from "../types";
 const protectedRoutes = new Hono<AppContext>();
 protectedRoutes.use("*", adminAuth);
 
+const POSITIVE_ID_PATTERN = /^\d+$/;
+
 function positiveId(raw: string | undefined): number {
-  const parsed = Number.parseInt(raw ?? "", 10);
-  if (!Number.isInteger(parsed) || parsed <= 0) {
+  const parsed = raw !== undefined && POSITIVE_ID_PATTERN.test(raw) ? Number(raw) : Number.NaN;
+  if (!Number.isSafeInteger(parsed) || parsed <= 0) {
     throw new HttpError(404, "Resource not found.", { code: "NOT_FOUND" });
   }
   return parsed;
@@ -67,6 +69,10 @@ const adminOrderQuerySchema = z.object({
   q: z.string().trim().max(120).optional(),
   status: z.enum(ORDER_STATUSES).optional(),
   ...paginationShape,
+});
+
+const adminReturnQuerySchema = z.object({
+  status: z.enum(RETURN_STATUSES).optional(),
 });
 
 function pesos(centavos: number): string {
@@ -379,12 +385,8 @@ protectedRoutes.patch("/orders/:id/status", async (c) => {
 });
 
 protectedRoutes.get("/returns", async (c) => {
-  const status = c.req.query("status");
-  const parsedStatus =
-    status && (RETURN_STATUSES as readonly string[]).includes(status)
-      ? (status as (typeof RETURN_STATUSES)[number])
-      : undefined;
-  const list = await returns.listAdminReturns(c.get("db"), { status: parsedStatus });
+  const query = parseInput(adminReturnQuerySchema, cleanQuery(c));
+  const list = await returns.listAdminReturns(c.get("db"), { status: query.status });
   return c.json({ returns: list, total: list.length });
 });
 

@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import type { AdminReturn } from "../../../shared/dto";
 import { RETURN_STATUSES, RETURN_TRANSITIONS, type ReturnStatus } from "../../../shared/order-rules";
 import { AdminPageHeader, AdminPageSkeleton } from "../../components/admin";
+import { ReturnStatusBadge } from "../../components/ReturnStatusBadge";
 import { Alert, Button, EmptyState, ErrorNotice, Field, cx, textareaClass } from "../../components/ui";
 import { api } from "../../lib/api";
 import { formatCentavos, formatDateTime, pluralise } from "../../lib/format";
@@ -11,18 +12,12 @@ const COUNT = new Intl.NumberFormat("en-PH");
 const MAX_NOTE = 500;
 type FilterStatus = ReturnStatus | "All";
 const FILTERS: FilterStatus[] = ["Requested", "Approved", "Declined", "Received", "All"];
-const SUMMARY_STATUSES: ReturnStatus[] = ["Requested", "Approved", "Declined", "Received"];
+const SUMMARY_STATUSES: readonly ReturnStatus[] = RETURN_STATUSES;
 const STATUS_HINTS: Record<ReturnStatus, string> = {
   Requested: "Awaiting a decision",
   Approved: "Awaiting the parcel",
   Declined: "Closed",
   Received: "Closed · stock restored",
-};
-const RETURN_TONES: Record<ReturnStatus, string> = {
-  Requested: "bg-[#f5eddd] text-[#7a5a20] border-[#e2d2b2]",
-  Approved: "bg-[#eaf0f5] text-[#3c5a71] border-[#cbd9e4]",
-  Declined: "bg-[#f8ecea] text-[#7c3a34] border-[#e0c4bf]",
-  Received: "bg-[#e9f2e6] text-[#3a6335] border-[#c9dcc3]",
 };
 const ACTION_LABELS: Record<ReturnStatus, string> = {
   Requested: "Requested",
@@ -33,19 +28,6 @@ const ACTION_LABELS: Record<ReturnStatus, string> = {
 
 function isReturnStatus(value: string | null): value is ReturnStatus {
   return value !== null && (RETURN_STATUSES as readonly string[]).includes(value);
-}
-
-function ReturnStatusBadge({ status }: { status: ReturnStatus }) {
-  return (
-    <span
-      className={cx(
-        "inline-flex items-center rounded-pill border px-2.5 py-0.5 text-[11px] font-medium tracking-wide",
-        RETURN_TONES[status],
-      )}
-    >
-      {status}
-    </span>
-  );
 }
 
 function countByStatus(returns: AdminReturn[]): Record<ReturnStatus, number> {

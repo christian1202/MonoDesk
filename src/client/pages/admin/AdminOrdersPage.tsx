@@ -1,15 +1,21 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import type { AdminOrderSummary } from "../../../shared/dto";
 import { ORDER_STATUSES, nextStatuses, type OrderStatus } from "../../../shared/order-rules";
 import { countryName } from "../../../shared/countries";
 import { AdminPageHeader, AdminPageSkeleton, TableShell, Td, Th } from "../../components/admin";
 import { Alert, Button, EmptyState, ErrorNotice, StatusBadge } from "../../components/ui";
+import {
+  adminListExportUrl,
+  adminListFetchUrl,
+  adminListRange,
+  goToAdminListPage,
+  useDebouncedAdminSearch,
+  type AdminListFilterKey,
+} from "../../lib/admin-list";
 import { api } from "../../lib/api";
 import { statusActionLabel } from "../../lib/order-actions";
 import { formatCentavos, formatDateTime, pluralise } from "../../lib/format";
-
-const PAGE_SIZE = 12;
 
 interface AdminOrdersResponse {
   orders: AdminOrderSummary[];
@@ -22,6 +28,9 @@ interface AdminOrdersResponse {
 function initialStatus(value: string | null): string {
   return value && (ORDER_STATUSES as readonly string[]).includes(value) ? value : "";
 }
+
+// Preserve the orders endpoint's existing query-string parameter order.
+const ORDER_FILTER_ORDER: readonly AdminListFilterKey[] = ["status", "q"];
 
 const EXPORT_LINK_CLASS =
   "inline-flex h-11 min-h-11 items-center justify-center rounded-control border border-line-strong bg-surface px-3.5 text-xs font-medium tracking-wide text-ink transition-[background-color,border-color,color] duration-150 hover:border-ink/40 hover:bg-paper-deep sm:h-10 sm:min-h-10";
@@ -41,30 +50,17 @@ export default function AdminOrdersPage() {
   const [actionError, setActionError] = useState<unknown>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      const next = search.trim();
-      if (next !== query) {
-        setQuery(next);
-        setPage(1);
-      }
-    }, 300);
-    return () => window.clearTimeout(timer);
-  }, [search, query]);
+  useDebouncedAdminSearch(search, query, (next) => {
+    setQuery(next);
+    setPage(1);
+  });
+
+  const filters = useMemo(() => ({ q: query, status }), [query, status]);
 
   useEffect(() => {
     const controller = new AbortController();
     setError(null);
-    const params = new URLSearchParams();
-    if (status) {
-      params.set("status", status);
-    }
-    if (query) {
-      params.set("q", query);
-    }
-    params.set("page", String(page));
-    params.set("pageSize", String(PAGE_SIZE));
-    api<AdminOrdersResponse>("/api/admin/orders?" + params.toString(), {
+    api<AdminOrdersResponse>(adminListFetchUrl("/api/admin/orders", filters, page, ORDER_FILTER_ORDER), {
       signal: controller.signal,
     })
       .then((body) => {
@@ -79,7 +75,7 @@ export default function AdminOrdersPage() {
         }
       });
     return () => controller.abort();
-  }, [status, query, page, attempt]);
+  }, [filters, page, attempt]);
 
   function handleStatusChange(next: string) {
     setStatus(next);
@@ -95,11 +91,7 @@ export default function AdminOrdersPage() {
   }
 
   function goToPage(next: number) {
-    if (next === page || next < 1 || next > totalPages) {
-      return;
-    }
-    setPage(next);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    goToAdminListPage(next, page, totalPages, setPage);
   }
 
   async function advance(order: AdminOrderSummary, next: OrderStatus) {
@@ -138,16 +130,8 @@ export default function AdminOrdersPage() {
     }
   }
 
-  const exportParams = new URLSearchParams();
-  if (status) {
-    exportParams.set("status", status);
-  }
-  if (query) {
-    exportParams.set("q", query);
-  }
-  const exportHref = "/api/admin/orders/export" + (exportParams.toString() ? "?" + exportParams.toString() : "");
-  const from = total === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
-  const to = Math.min(total, page * PAGE_SIZE);
+  const exportHref = adminListExportUrl("/api/admin/orders/export", filters, ORDER_FILTER_ORDER);
+  const { from, to } = adminListRange(total, page);
 
   return (
     <div className="space-y-8">

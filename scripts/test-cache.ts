@@ -4,6 +4,7 @@
  *   npx tsx scripts/test-cache.ts
  */
 import { Hono } from "hono";
+import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { AppContext } from "../src/server/types";
 import { catalogInvalidationScope, isCatalogMutatingRequest, isPublicStoreReadPath } from "../src/shared/cache-policy";
 import { storefrontCache } from "../src/server/middleware/storefront-cache";
@@ -101,8 +102,8 @@ async function edgeCacheChecks(): Promise<void> {
   const origin = "http://cache.test";
   let productReads = 0;
   let promoReads = 0;
-  let promoMutationStatus = 200;
-  let orderStatus = 201;
+  let promoMutationStatus: ContentfulStatusCode = 200;
+  let orderStatus: ContentfulStatusCode = 201;
 
   const app = new Hono<AppContext>();
   app.use("*", storefrontCache());

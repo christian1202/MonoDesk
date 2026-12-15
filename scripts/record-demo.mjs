@@ -2,13 +2,27 @@ import pw from "playwright";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 
-const BASE = "http://localhost:5173";
+const BASE = process.env.BASE_URL ?? "http://localhost:5173";
 const DIR = resolve("docs/evidence/video");
 mkdirSync(DIR, { recursive: true });
 
-const ADMIN = { email: "admin@monodesk.demo", password: "MonoDeskDemo2026" };
-const CUSTOMER = { email: "qa.customer@monodesk.demo", password: "DeskCustomer2026!" };
+const ADMIN = {
+  email: process.env.ADMIN_EMAIL ?? "admin@monodesk.demo",
+  password: process.env.ADMIN_PASSWORD ?? "MonoDeskDemo2026",
+};
+const CUSTOMER = {
+  email: process.env.CUSTOMER_EMAIL ?? "qa.customer@monodesk.demo",
+  password: process.env.CUSTOMER_PASSWORD ?? "DeskCustomer2026!",
+};
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function waitForUrl(page, pattern, label, timeout = 20000) {
+  try {
+    await page.waitForURL(pattern, { timeout });
+  } catch (error) {
+    throw new Error(`${label} did not reach ${pattern} (stuck at ${page.url()})`, { cause: error });
+  }
+}
 
 function cardHtml(title, lines) {
   const html =
@@ -73,15 +87,23 @@ async function recordDesktop(browser) {
   );
   await page.goto(BASE + "/products", { waitUntil: "networkidle" });
   await wait(1800);
+  const searchResponse = page.waitForResponse(
+    (res) => res.url().includes("/api/store/products") && res.url().includes("q=pen"),
+  );
   await typeInto(page, 'input[type="search"]', "pen", 150);
+  await searchResponse;
   await wait(2000);
-  await page
-    .getByRole("button", { name: "Writing Tools" })
-    .first()
-    .click()
-    .catch(() => {});
+  const categoryResponse = page.waitForResponse(
+    (res) => res.url().includes("/api/store/products") && res.url().includes("category=writing-tools"),
+  );
+  await page.getByRole("button", { name: "Writing Tools" }).first().click();
+  await categoryResponse;
   await wait(1600);
-  await page.selectOption("select", "price_asc").catch(() => {});
+  const sortResponse = page.waitForResponse(
+    (res) => res.url().includes("/api/store/products") && res.url().includes("sort=price_asc"),
+  );
+  await page.selectOption("select", "price_asc");
+  await sortResponse;
   await wait(1800);
   await page.goto(BASE + "/products", { waitUntil: "networkidle" });
   await wait(1400);
@@ -148,10 +170,7 @@ async function recordDesktop(browser) {
   await wait(1600);
   await typeInto(page, 'input[name="email"]', CUSTOMER.email, 40);
   await typeInto(page, 'input[name="password"]', CUSTOMER.password, 40);
-  await Promise.all([
-    page.waitForURL(/\/account/, { timeout: 15000 }).catch(() => {}),
-    page.click('button[type="submit"]'),
-  ]);
+  await Promise.all([waitForUrl(page, /\/account/, "Customer sign-in", 15000), page.click('button[type="submit"]')]);
   await wait(2400);
   await scrollThrough(page, 520);
 
@@ -177,7 +196,7 @@ async function recordDesktop(browser) {
     .getByRole("button", { name: /place order/i })
     .first()
     .click();
-  await page.waitForURL(/\/order\//, { timeout: 20000 }).catch(() => {});
+  await waitForUrl(page, /\/order\//, "Checkout", 20000);
   await wait(2600);
   await scrollThrough(page, 480);
   const orderUrl = page.url();
@@ -214,7 +233,10 @@ async function recordDesktop(browser) {
   await wait(1500);
   await typeInto(page, 'input[name="email"]', ADMIN.email, 40);
   await typeInto(page, 'input[name="password"]', ADMIN.password, 40);
-  await Promise.all([page.waitForURL(/\/admin\/overview/, { timeout: 15000 }), page.click('button[type="submit"]')]);
+  await Promise.all([
+    waitForUrl(page, /\/admin\/overview/, "Admin sign-in", 15000),
+    page.click('button[type="submit"]'),
+  ]);
   await wait(2600);
 
   await showCard(
@@ -318,7 +340,7 @@ async function recordDesktop(browser) {
 
   await showCard(
     "MonoDesk - built for the CubeTech assessment",
-    "React + Vite + Tailwind on the client, Hono + Drizzle + D1 on the server, one Worker serving both.<br/>107 API acceptance checks pass; the UI sweep reports zero console errors.",
+    "React + Vite + Tailwind on the client, Hono + Drizzle + D1 on the server, one Worker serving both.<br/>API acceptance checks pass; the UI sweep reports zero console errors.",
     4200,
   );
 
@@ -360,10 +382,7 @@ async function recordMobile(browser) {
   await wait(1500);
   await typeInto(page, 'input[name="email"]', CUSTOMER.email, 25);
   await typeInto(page, 'input[name="password"]', CUSTOMER.password, 25);
-  await Promise.all([
-    page.waitForURL(/\/account/, { timeout: 15000 }).catch(() => {}),
-    page.click('button[type="submit"]'),
-  ]);
+  await Promise.all([waitForUrl(page, /\/account/, "Customer sign-in", 15000), page.click('button[type="submit"]')]);
   await wait(2200);
   await scrollThrough(page, 400);
 
@@ -375,7 +394,10 @@ async function recordMobile(browser) {
   await wait(1400);
   await typeInto(page, 'input[name="email"]', ADMIN.email, 25);
   await typeInto(page, 'input[name="password"]', ADMIN.password, 25);
-  await Promise.all([page.waitForURL(/\/admin\/overview/, { timeout: 15000 }), page.click('button[type="submit"]')]);
+  await Promise.all([
+    waitForUrl(page, /\/admin\/overview/, "Admin sign-in", 15000),
+    page.click('button[type="submit"]'),
+  ]);
   await wait(2200);
   await scrollThrough(page, 420);
 

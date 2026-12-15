@@ -1,7 +1,21 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import type { AdminCategory, AdminProduct } from "../../../shared/dto";
+import { parsePesoInputToCentavos } from "../../../shared/money";
 import { CART_MAX_QUANTITY_PER_LINE, LOW_STOCK_THRESHOLD } from "../../../shared/order-rules";
+import {
+  BUNDLE_ITEMS_MAX,
+  PRODUCT_DESCRIPTION_MAX_LENGTH,
+  PRODUCT_IMAGES_MAX,
+  PRODUCT_NAME_MAX_LENGTH,
+  PRODUCT_PRICE_MAX_CENTAVOS,
+  PRODUCT_STOCK_MAX,
+  PRODUCT_VARIANTS_MAX,
+  VARIANT_ATTRIBUTE_MAX_LENGTH,
+  VARIANT_NAME_MAX_LENGTH,
+  VARIANT_SKU_MAX_LENGTH,
+  VARIANT_STOCK_MAX,
+} from "../../../shared/schemas";
 import { AdminPageHeader, AdminPageSkeleton, Card, ConfirmButton, TableShell, Td, Th } from "../../components/admin";
 import {
   Alert,
@@ -14,12 +28,15 @@ import {
   selectClass,
   textareaClass,
 } from "../../components/ui";
+import {
+  adminListExportUrl,
+  adminListFetchUrl,
+  adminListRange,
+  goToAdminListPage,
+  useDebouncedAdminSearch,
+} from "../../lib/admin-list";
 import { api, ApiError, fieldErrors } from "../../lib/api";
 import { formatCentavos, formatDateTime, pluralise } from "../../lib/format";
-
-const PAGE_SIZE = 12;
-const MAX_VARIANTS = 20;
-const MAX_BUNDLE_ITEMS = 20;
 
 interface AdminProductsResponse {
   products: AdminProduct[];
@@ -131,23 +148,27 @@ function splitImageLines(value: string): string[] {
     .filter((line) => line.length > 0);
 }
 
-/** "1,250.50" → 125050 centavos; null when the string is not a valid peso amount. */
-function parsePriceInput(value: string): number | null {
-  const cleaned = value.replace(/[,\s]/g, "");
-  if (!/^\d+(\.\d{1,2})?$/.test(cleaned)) {
-    return null;
-  }
-  const [pesos = "0", cents = ""] = cleaned.split(".");
-  return Number(pesos) * 100 + Number((cents + "00").slice(0, 2));
-}
-
-function parseStockInput(value: string): number | null {
+function parseStockInput(value: string, max = PRODUCT_STOCK_MAX): number | null {
   const trimmed = value.trim();
   if (!/^\d+$/.test(trimmed)) {
     return null;
   }
   const parsed = Number.parseInt(trimmed, 10);
-  return Number.isInteger(parsed) && parsed >= 0 && parsed <= 1_000_000 ? parsed : null;
+  return Number.isInteger(parsed) && parsed >= 0 && parsed <= max ? parsed : null;
+}
+
+/** Stock shown in the form preview and submitted by the form. Null means the manual stock field is in use. */
+function resolveDisplayedStock(form: Pick<FormState, "isBundle" | "variants" | "stock">): number | null {
+  if (form.isBundle) {
+    return 0;
+  }
+  if (form.variants.length > 0) {
+    return form.variants.reduce((sum, variant) => {
+      const parsed = parseStockInput(variant.stock, VARIANT_STOCK_MAX);
+      return sum + (variant.isActive && parsed !== null ? parsed : 0);
+    }, 0);
+  }
+  return parseStockInput(form.stock, PRODUCT_STOCK_MAX);
 }
 
 function productTypeLabel(product: Pick<AdminProduct, "isBundle" | "hasVariants">): string {
@@ -205,36 +226,17 @@ export default function AdminProductsPage() {
   const [pendingDelete, setPendingDelete] = useState<number | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
 
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      const next = search.trim();
-      if (next !== query) {
-        setQuery(next);
-        setPage(1);
-      }
-    }, 300);
-    return () => window.clearTimeout(timer);
-  }, [search, query]);
+  useDebouncedAdminSearch(search, query, (next) => {
+    setQuery(next);
+    setPage(1);
+  });
+
+  const filters = useMemo(() => ({ q: query, status, categoryId, lowStock }), [query, status, categoryId, lowStock]);
 
   useEffect(() => {
     const controller = new AbortController();
     setError(null);
-    const params = new URLSearchParams();
-    if (query) {
-      params.set("q", query);
-    }
-    if (status !== "all") {
-      params.set("status", status);
-    }
-    if (categoryId) {
-      params.set("categoryId", categoryId);
-    }
-    if (lowStock) {
-      params.set("lowStock", "1");
-    }
-    params.set("page", String(page));
-    params.set("pageSize", String(PAGE_SIZE));
-    api<AdminProductsResponse>("/api/admin/products?" + params.toString(), {
+    api<AdminProductsResponse>(adminListFetchUrl("/api/admin/products", filters, page), {
       signal: controller.signal,
     })
       .then((body) => {
@@ -250,7 +252,7 @@ export default function AdminProductsPage() {
         }
       });
     return () => controller.abort();
-  }, [query, status, categoryId, lowStock, page, attempt]);
+  }, [filters, page, attempt]);
 
   useEffect(() => {
     if (!formOpen || !form.isBundle || componentOptions !== null) {
@@ -329,10 +331,10 @@ export default function AdminProductsPage() {
 
   function addVariant() {
     updateForm((current) => {
-      if (current.variants.length >= MAX_VARIANTS) {
+      if (current.variants.length >= PRODUCT_VARIANTS_MAX) {
         return current;
       }
-      const price = parsePriceInput(current.price) !== null ? current.price : "";
+      const price = parsePesoInputToCentavos(current.price) !== null ? current.price : "";
       return {
         ...current,
         variants: [
@@ -377,7 +379,7 @@ export default function AdminProductsPage() {
     }
     updateForm((current) => {
       if (
-        current.bundleItems.length >= MAX_BUNDLE_ITEMS ||
+        current.bundleItems.length >= BUNDLE_ITEMS_MAX ||
         current.bundleItems.some((item) => item.productId === productId)
       ) {
         return current;
@@ -417,11 +419,7 @@ export default function AdminProductsPage() {
   }
 
   function goToPage(next: number) {
-    if (next === page || next < 1 || next > totalPages) {
-      return;
-    }
-    setPage(next);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    goToAdminListPage(next, page, totalPages, setPage);
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -434,31 +432,31 @@ export default function AdminProductsPage() {
     const name = form.name.trim();
     const description = form.description.trim();
     const images = splitImageLines(form.images);
-    const priceCentavos = parsePriceInput(form.price);
+    const priceCentavos = parsePesoInputToCentavos(form.price);
     const parsedCategoryId = Number.parseInt(form.categoryId, 10);
     const errors: Record<string, string> = {};
 
     if (!name) {
       errors.name = "Product name is required";
-    } else if (name.length > 120) {
-      errors.name = "Must be 120 characters or fewer";
+    } else if (name.length > PRODUCT_NAME_MAX_LENGTH) {
+      errors.name = "Must be " + PRODUCT_NAME_MAX_LENGTH + " characters or fewer";
     }
     if (!Number.isInteger(parsedCategoryId) || parsedCategoryId <= 0) {
       errors.categoryId = "Choose a category";
     }
     if (!description) {
       errors.description = "Description is required";
-    } else if (description.length > 2000) {
-      errors.description = "Must be 2000 characters or fewer";
+    } else if (description.length > PRODUCT_DESCRIPTION_MAX_LENGTH) {
+      errors.description = "Must be " + PRODUCT_DESCRIPTION_MAX_LENGTH + " characters or fewer";
     }
     if (images.length === 0) {
       errors.images = "Add at least one image path, one per line";
-    } else if (images.length > 6) {
-      errors.images = "Use at most six images per product";
+    } else if (images.length > PRODUCT_IMAGES_MAX) {
+      errors.images = "Use at most " + PRODUCT_IMAGES_MAX + " images per product";
     }
     if (priceCentavos === null || priceCentavos <= 0) {
       errors.priceCentavos = "Enter a price greater than zero, for example 1250.00";
-    } else if (priceCentavos > 100_000_000) {
+    } else if (priceCentavos > PRODUCT_PRICE_MAX_CENTAVOS) {
       errors.priceCentavos = "Price is too large";
     }
 
@@ -466,8 +464,8 @@ export default function AdminProductsPage() {
     if (form.isBundle) {
       if (form.bundleItems.length === 0) {
         errors.bundleItems = "Add at least one component to the bundle.";
-      } else if (form.bundleItems.length > MAX_BUNDLE_ITEMS) {
-        errors.bundleItems = "Use at most " + MAX_BUNDLE_ITEMS + " components per bundle.";
+      } else if (form.bundleItems.length > BUNDLE_ITEMS_MAX) {
+        errors.bundleItems = "Use at most " + BUNDLE_ITEMS_MAX + " components per bundle.";
       }
       const seenComponents = new Set<number>();
       form.bundleItems.forEach((item, index) => {
@@ -490,16 +488,16 @@ export default function AdminProductsPage() {
         }
       });
     } else {
-      if (form.variants.length > MAX_VARIANTS) {
-        errors.variants = "Use at most " + MAX_VARIANTS + " variants per product.";
+      if (form.variants.length > PRODUCT_VARIANTS_MAX) {
+        errors.variants = "Use at most " + PRODUCT_VARIANTS_MAX + " variants per product.";
       }
       const variantNames = new Set<string>();
       form.variants.forEach((variant, index) => {
         const variantName = variant.name.trim();
         if (!variantName) {
           errors["variants." + index + ".name"] = "Variant name is required";
-        } else if (variantName.length > 80) {
-          errors["variants." + index + ".name"] = "Must be 80 characters or fewer";
+        } else if (variantName.length > VARIANT_NAME_MAX_LENGTH) {
+          errors["variants." + index + ".name"] = "Must be " + VARIANT_NAME_MAX_LENGTH + " characters or fewer";
         } else {
           const key = variantName.toLowerCase();
           if (variantNames.has(key)) {
@@ -508,27 +506,28 @@ export default function AdminProductsPage() {
             variantNames.add(key);
           }
         }
-        const variantPrice = parsePriceInput(variant.price);
+        const variantPrice = parsePesoInputToCentavos(variant.price);
         if (variantPrice === null || variantPrice <= 0) {
           errors["variants." + index + ".priceCentavos"] = "Enter a price greater than zero";
-        } else if (variantPrice > 100_000_000) {
+        } else if (variantPrice > PRODUCT_PRICE_MAX_CENTAVOS) {
           errors["variants." + index + ".priceCentavos"] = "Price is too large";
         }
-        const variantStock = parseStockInput(variant.stock);
+        const variantStock = parseStockInput(variant.stock, VARIANT_STOCK_MAX);
         if (variantStock === null) {
           errors["variants." + index + ".stock"] = "Stock must be a whole number, zero or more";
         }
-        if (variant.finish.trim().length > 60) {
-          errors["variants." + index + ".finish"] = "Must be 60 characters or fewer";
+        if (variant.finish.trim().length > VARIANT_ATTRIBUTE_MAX_LENGTH) {
+          errors["variants." + index + ".finish"] = "Must be " + VARIANT_ATTRIBUTE_MAX_LENGTH + " characters or fewer";
         }
-        if (variant.color.trim().length > 60) {
-          errors["variants." + index + ".color"] = "Must be 60 characters or fewer";
+        if (variant.color.trim().length > VARIANT_ATTRIBUTE_MAX_LENGTH) {
+          errors["variants." + index + ".color"] = "Must be " + VARIANT_ATTRIBUTE_MAX_LENGTH + " characters or fewer";
         }
-        if (variant.material.trim().length > 60) {
-          errors["variants." + index + ".material"] = "Must be 60 characters or fewer";
+        if (variant.material.trim().length > VARIANT_ATTRIBUTE_MAX_LENGTH) {
+          errors["variants." + index + ".material"] =
+            "Must be " + VARIANT_ATTRIBUTE_MAX_LENGTH + " characters or fewer";
         }
-        if (variant.sku.trim().length > 80) {
-          errors["variants." + index + ".sku"] = "Must be 80 characters or fewer";
+        if (variant.sku.trim().length > VARIANT_SKU_MAX_LENGTH) {
+          errors["variants." + index + ".sku"] = "Must be " + VARIANT_SKU_MAX_LENGTH + " characters or fewer";
         }
         variantsPayload.push({
           ...(variant.id !== undefined ? { id: variant.id } : {}),
@@ -543,7 +542,7 @@ export default function AdminProductsPage() {
           isActive: variant.isActive,
         });
       });
-      if (form.variants.length === 0 && parseStockInput(form.stock) === null) {
+      if (form.variants.length === 0 && parseStockInput(form.stock, PRODUCT_STOCK_MAX) === null) {
         errors.stock = "Stock must be a whole number, zero or more";
       }
     }
@@ -560,11 +559,7 @@ export default function AdminProductsPage() {
         }))
       : [];
     const priceValue = priceCentavos ?? 0;
-    const stock = form.isBundle
-      ? 0
-      : variantsPayload.length > 0
-        ? variantsPayload.reduce((sum, variant) => sum + (variant.isActive ? variant.stock : 0), 0)
-        : (parseStockInput(form.stock) ?? 0);
+    const stock = resolveDisplayedStock(form) ?? 0;
     const payload: ProductPayload = {
       name,
       categoryId: Number.isInteger(parsedCategoryId) && parsedCategoryId > 0 ? parsedCategoryId : 0,
@@ -659,32 +654,12 @@ export default function AdminProductsPage() {
   const availableBundleOptions = (componentOptions ?? []).filter((option) => !selectedBundleIds.has(option.id));
   const componentById = new Map((componentOptions ?? []).map((option) => [option.id, option]));
 
-  const derivedStock = form.isBundle
-    ? 0
-    : form.variants.length > 0
-      ? form.variants.reduce((sum, variant) => {
-          const parsed = parseStockInput(variant.stock);
-          return sum + (variant.isActive && parsed !== null ? parsed : 0);
-        }, 0)
-      : null;
+  const resolvedStock = resolveDisplayedStock(form);
+  const derivedStock = form.isBundle || form.variants.length > 0 ? (resolvedStock ?? 0) : null;
   const stockDisplay = derivedStock !== null ? String(derivedStock) : form.stock;
 
-  const exportParams = new URLSearchParams();
-  if (query) {
-    exportParams.set("q", query);
-  }
-  if (status !== "all") {
-    exportParams.set("status", status);
-  }
-  if (categoryId) {
-    exportParams.set("categoryId", categoryId);
-  }
-  if (lowStock) {
-    exportParams.set("lowStock", "1");
-  }
-  const exportHref = "/api/admin/products/export" + (exportParams.toString() ? "?" + exportParams.toString() : "");
-  const from = total === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
-  const to = Math.min(total, page * PAGE_SIZE);
+  const exportHref = adminListExportUrl("/api/admin/products/export", filters);
+  const { from, to } = adminListRange(total, page);
 
   return (
     <div className="space-y-8">
@@ -747,7 +722,7 @@ export default function AdminProductsPage() {
                 <input
                   id="name"
                   value={form.name}
-                  maxLength={120}
+                  maxLength={PRODUCT_NAME_MAX_LENGTH}
                   onChange={(event) => updateForm((current) => ({ ...current, name: event.target.value }))}
                   className={inputClass}
                 />
@@ -773,7 +748,7 @@ export default function AdminProductsPage() {
               <textarea
                 id="description"
                 value={form.description}
-                maxLength={2000}
+                maxLength={PRODUCT_DESCRIPTION_MAX_LENGTH}
                 onChange={(event) => updateForm((current) => ({ ...current, description: event.target.value }))}
                 className={textareaClass}
               />
@@ -824,7 +799,7 @@ export default function AdminProductsPage() {
                 htmlFor="images"
                 required
                 error={errors.images}
-                hint="One local /images/ path or https URL per line. The first line is the cover; up to six."
+                hint={`One local /images/ path or https URL per line. The first line is the cover; up to ${PRODUCT_IMAGES_MAX}.`}
               >
                 <textarea
                   id="images"
@@ -870,12 +845,6 @@ export default function AdminProductsPage() {
                 />
               ) : null}
             </div>
-            {errors.isBundle ? (
-              <p className="text-xs text-[#7c3a34]" role="alert">
-                {errors.isBundle}
-              </p>
-            ) : null}
-
             {form.isBundle ? (
               <section className="space-y-3 border-t border-line pt-4" aria-labelledby="bundle-heading">
                 <div>
@@ -927,7 +896,7 @@ export default function AdminProductsPage() {
                       type="button"
                       variant="secondary"
                       onClick={addBundleItem}
-                      disabled={!bundlePickerValue || form.bundleItems.length >= MAX_BUNDLE_ITEMS}
+                      disabled={!bundlePickerValue || form.bundleItems.length >= BUNDLE_ITEMS_MAX}
                     >
                       Add component
                     </Button>
@@ -1023,7 +992,7 @@ export default function AdminProductsPage() {
                     size="sm"
                     variant="secondary"
                     onClick={addVariant}
-                    disabled={form.variants.length >= MAX_VARIANTS}
+                    disabled={form.variants.length >= PRODUCT_VARIANTS_MAX}
                   >
                     Add variant
                   </Button>
@@ -1061,7 +1030,7 @@ export default function AdminProductsPage() {
                             <input
                               id={"variant-" + index + "-name"}
                               value={variant.name}
-                              maxLength={80}
+                              maxLength={VARIANT_NAME_MAX_LENGTH}
                               onChange={(event) => updateVariant(index, { name: event.target.value })}
                               className={inputClass}
                               placeholder="e.g. Brushed Brass"
@@ -1122,7 +1091,7 @@ export default function AdminProductsPage() {
                             <input
                               id={"variant-" + index + "-finish"}
                               value={variant.finish}
-                              maxLength={60}
+                              maxLength={VARIANT_ATTRIBUTE_MAX_LENGTH}
                               onChange={(event) => updateVariant(index, { finish: event.target.value })}
                               className={inputClass}
                             />
@@ -1135,7 +1104,7 @@ export default function AdminProductsPage() {
                             <input
                               id={"variant-" + index + "-color"}
                               value={variant.color}
-                              maxLength={60}
+                              maxLength={VARIANT_ATTRIBUTE_MAX_LENGTH}
                               onChange={(event) => updateVariant(index, { color: event.target.value })}
                               className={inputClass}
                             />
@@ -1148,7 +1117,7 @@ export default function AdminProductsPage() {
                             <input
                               id={"variant-" + index + "-material"}
                               value={variant.material}
-                              maxLength={60}
+                              maxLength={VARIANT_ATTRIBUTE_MAX_LENGTH}
                               onChange={(event) => updateVariant(index, { material: event.target.value })}
                               className={inputClass}
                             />
@@ -1161,7 +1130,7 @@ export default function AdminProductsPage() {
                             <input
                               id={"variant-" + index + "-sku"}
                               value={variant.sku}
-                              maxLength={80}
+                              maxLength={VARIANT_SKU_MAX_LENGTH}
                               onChange={(event) => updateVariant(index, { sku: event.target.value })}
                               className={inputClass}
                             />

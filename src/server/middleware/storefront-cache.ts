@@ -66,10 +66,21 @@ function keepAlive(c: Context<AppContext>, task: Promise<unknown>): void {
   }
 }
 
-function trackPut(c: Context<AppContext>, task: Promise<unknown>): void {
+function trackPut(c: Context<AppContext>, cacheRequest: Request, task: Promise<unknown>, generation: number): void {
   const holder: { put?: Promise<unknown> } = {};
   const guarded = task
     .catch(() => undefined)
+    .then(async () => {
+      if (generation === edgeGeneration) {
+        return;
+      }
+      // A purge bumped the generation while this write was in flight, so its entry may
+      // have landed after the key was deleted. Remove it rather than leave stale data.
+      const cache = defaultCache();
+      if (cache) {
+        await cache.delete(cacheRequest).catch(() => false);
+      }
+    })
     .finally(() => {
       if (holder.put) {
         pendingPuts.delete(holder.put);
@@ -107,6 +118,22 @@ function groupsForScope(scope: CatalogInvalidationScope): Set<KeyGroup> {
     return new Set<KeyGroup>(["products", "promos"]);
   }
   return new Set<KeyGroup>(["categories", "products"]);
+}
+
+async function drainPendingPuts(): Promise<void> {
+  await Promise.allSettled(Array.from(pendingPuts));
+}
+
+/** Waits for cache writes registered so far, then deletes the affected keys. */
+async function purgeAfterDrain(origin: string, scope: CatalogInvalidationScope): Promise<void> {
+  await drainPendingPuts();
+  try {
+    await purgeEdgeCatalog(origin, scope);
+  } catch (error) {
+    // A cache purge failure must never fail the write that already succeeded, but it
+    // should still be visible in the Worker logs instead of silently leaving stale data.
+    console.error("Storefront cache purge failed:", scope, error instanceof Error ? error.message : error);
+  }
 }
 
 async function purgeEdgeCatalog(origin: string, scope: CatalogInvalidationScope): Promise<void> {
@@ -152,16 +179,15 @@ export function storefrontCache(): MiddlewareHandler<AppContext> {
       await next();
       const response = c.res;
       if (mutationScope && response.ok) {
-        // Block any in-flight read from writing after the purge, wait for cache writes that
-        // already started, then delete only the affected public keys.
+        // Bump first so reads that began before the write cannot cache their result, then
+        // wait for cache writes that already started and delete only the affected keys.
         edgeGeneration += 1;
-        await Promise.allSettled(Array.from(pendingPuts));
-        try {
-          await purgeEdgeCatalog(url.origin, mutationScope);
-        } catch {
-          // A cache purge failure must never fail the write that already succeeded.
-        }
+        await purgeAfterDrain(url.origin, mutationScope);
+        // A read that began after the first bump can still register a cache.put while the
+        // purge is running. Bump again so any in-flight put removes itself when it settles,
+        // then drain and delete once more to catch puts that landed during the purge.
         edgeGeneration += 1;
+        await purgeAfterDrain(url.origin, mutationScope);
       }
       c.header("Cache-Control", NO_STORE);
       return;
@@ -255,6 +281,6 @@ export function storefrontCache(): MiddlewareHandler<AppContext> {
       headers: storedHeaders,
     });
     trackKey(cacheUrl);
-    trackPut(c, cache.put(cacheRequest, stored));
+    trackPut(c, cacheRequest, cache.put(cacheRequest, stored), generation);
   };
 }

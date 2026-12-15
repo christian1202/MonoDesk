@@ -7,20 +7,11 @@ import { formatPhoneDisplay } from "../../../shared/phone";
 import { AdminDetailSkeleton, AdminPageHeader, Card } from "../../components/admin";
 import { MapsLink } from "../../components/MapsLink";
 import { OrderTimeline } from "../../components/OrderTimeline";
-import { Alert, Button, ErrorNotice, Field, StatusBadge, textareaClass } from "../../components/ui";
-import { api, ApiError } from "../../lib/api";
+import { ReturnStatusBadge } from "../../components/ReturnStatusBadge";
+import { Alert, Button, ErrorNotice, Field, StatusBadge, errorMessage, textareaClass } from "../../components/ui";
+import { api } from "../../lib/api";
 import { formatCentavos, formatDateTime } from "../../lib/format";
 import { statusActionLabel } from "../../lib/order-actions";
-
-function returnStatusTone(status: string): string {
-  if (status === "Declined") {
-    return "border-[#e0c4bf] bg-[#f8ecea] text-[#7c3a34]";
-  }
-  if (status === "Received") {
-    return "border-[#c9dcc3] bg-[#eef4eb] text-[#3a6335]";
-  }
-  return "border-[#e2d2b2] bg-[#f5eddd] text-[#7a5a20]";
-}
 
 export default function AdminOrderDetailPage() {
   const { orderId = "" } = useParams();
@@ -29,6 +20,7 @@ export default function AdminOrderDetailPage() {
   const [attempt, setAttempt] = useState(0);
   const [updating, setUpdating] = useState<OrderStatus | null>(null);
   const [actionError, setActionError] = useState<unknown>(null);
+  const [failedStatus, setFailedStatus] = useState<OrderStatus | null>(null);
   const [statusNote, setStatusNote] = useState("");
   const [noteText, setNoteText] = useState("");
   const [noteVisible, setNoteVisible] = useState(true);
@@ -55,6 +47,7 @@ export default function AdminOrderDetailPage() {
     }
     setUpdating(status);
     setActionError(null);
+    setFailedStatus(null);
     setNotice(null);
     try {
       const body = await api<{ order: OrderDetail }>("/api/admin/orders/" + encodeURIComponent(orderId) + "/status", {
@@ -62,9 +55,11 @@ export default function AdminOrderDetailPage() {
         body: { status, note: statusNote.trim() },
       });
       setOrder(body.order);
+      setFailedStatus(null);
       setStatusNote("");
       setNotice("Order moved to " + body.order.status + ".");
     } catch (reason: unknown) {
+      setFailedStatus(status);
       setActionError(reason);
     } finally {
       setUpdating(null);
@@ -97,11 +92,7 @@ export default function AdminOrderDetailPage() {
       setNoteText("");
       setNotice("Note added to the timeline.");
     } catch (reason: unknown) {
-      setNoteError(
-        reason instanceof ApiError
-          ? reason.message
-          : "We could not reach the server. Check your connection and try again.",
-      );
+      setNoteError(errorMessage(reason));
     } finally {
       setAddingNote(false);
     }
@@ -151,7 +142,9 @@ export default function AdminOrderDetailPage() {
         </Alert>
       ) : null}
 
-      {actionError ? <ErrorNotice error={actionError} onRetry={() => setActionError(null)} /> : null}
+      {actionError ? (
+        <ErrorNotice error={actionError} onRetry={failedStatus ? () => void moveTo(failedStatus) : undefined} />
+      ) : null}
 
       {order.latestReturn ? (
         <Card className="space-y-4">
@@ -160,14 +153,7 @@ export default function AdminOrderDetailPage() {
               <h2 className="text-lg">Return summary</h2>
               <p className="text-xs text-muted">Most recent return request for this order.</p>
             </div>
-            <span
-              className={
-                "inline-flex items-center rounded-pill border px-2.5 py-0.5 text-[11px] font-medium tracking-wide " +
-                returnStatusTone(order.latestReturn.status)
-              }
-            >
-              {order.latestReturn.status}
-            </span>
+            <ReturnStatusBadge status={order.latestReturn.status} />
           </div>
           <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
             <div>

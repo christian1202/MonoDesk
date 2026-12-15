@@ -62,6 +62,11 @@ export function isUniqueViolation(error: unknown): boolean {
   return /UNIQUE constraint failed/i.test(errorChainMessages(error));
 }
 
+/** True when the failure is a SQLite FOREIGN KEY constraint violation somewhere in the chain. */
+export function isForeignKeyViolation(error: unknown): boolean {
+  return /FOREIGN KEY constraint failed/i.test(errorChainMessages(error));
+}
+
 export function notFound(resource: string): HttpError {
   return new HttpError(404, `${resource} not found.`, { code: "NOT_FOUND" });
 }

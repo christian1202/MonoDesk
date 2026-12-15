@@ -1,6 +1,16 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type { AdminPromo } from "../../../shared/dto";
-import { PROMO_KINDS, promoValueLabel, type PromoKind } from "../../../shared/promo";
+import { centavosToInput, parsePesoInputToCentavos } from "../../../shared/money";
+import {
+  PROMO_KINDS,
+  PROMO_MAX_FIXED_CENTAVOS,
+  PROMO_MAX_PERCENT,
+  PROMO_MAX_REDEMPTIONS_LIMIT,
+  PROMO_MIN_SUBTOTAL_MAX_CENTAVOS,
+  promoValueLabel,
+  type PromoKind,
+} from "../../../shared/promo";
+import { promoInputSchema } from "../../../shared/schemas";
 import {
   AdminPageHeader,
   AdminPageSkeleton,
@@ -38,21 +48,8 @@ const EMPTY_FORM: FormState = {
   isPublic: true,
 };
 
-/** Pesos typed by an admin ("250", "250.50") -> integer centavos, or null when unreadable. */
-function toCentavos(raw: string): number | null {
-  const trimmed = raw.trim();
-  if (!trimmed) {
-    return null;
-  }
-  const value = Number(trimmed);
-  if (!Number.isFinite(value) || value < 0) {
-    return null;
-  }
-  return Math.round(value * 100);
-}
-
 function centavosToPesosInput(value: number): string {
-  return (value / 100).toFixed(2).replace(/\.00$/, "");
+  return centavosToInput(value).replace(/\.00$/, "");
 }
 
 function formFromPromo(promo: AdminPromo): FormState {
@@ -75,6 +72,7 @@ export default function AdminPromosPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [noticeTone, setNoticeTone] = useState<"info" | "error">("info");
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<keyof FormState, string>>>({});
   const [editingId, setEditingId] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<number | null>(null);
@@ -103,16 +101,19 @@ export default function AdminPromosPage() {
 
   function setField<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((current) => ({ ...current, [key]: value }));
+    setFieldErrors({});
   }
 
   function resetForm() {
     setForm(EMPTY_FORM);
+    setFieldErrors({});
     setEditingId(null);
   }
 
   function startEdit(promo: AdminPromo) {
     setEditingId(promo.id);
     setForm(formFromPromo(promo));
+    setFieldErrors({});
     setNotice(null);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -122,62 +123,94 @@ export default function AdminPromosPage() {
     if (saving) {
       return;
     }
-    const code = form.code.trim().toUpperCase();
-    const description = form.description.trim();
-    if (!code || !description) {
-      report("Enter a code and a short description.", "error");
-      return;
-    }
+    const errors: Partial<Record<keyof FormState, string>> = {};
 
-    let value: number | null;
+    let value: number | null = null;
     if (form.kind === "percent") {
-      value = /^\d+$/.test(form.value.trim()) ? Number(form.value.trim()) : null;
+      const trimmed = form.value.trim();
+      const parsedValue = Number(trimmed);
+      value = /^\d+$/.test(trimmed) && Number.isSafeInteger(parsedValue) ? parsedValue : null;
+      if (value === null || value <= 0) {
+        errors.value = "Enter a whole number percentage, e.g. 10.";
+      }
     } else {
-      value = toCentavos(form.value);
-    }
-    if (value === null || value <= 0) {
-      report(
-        form.kind === "percent"
-          ? "Enter a whole number percentage, e.g. 10."
-          : "Enter an amount in pesos, e.g. 250 or 250.50.",
-        "error",
-      );
-      return;
+      value = parsePesoInputToCentavos(form.value);
+      if (value === null || value <= 0) {
+        errors.value = "Enter an amount in pesos, e.g. 250 or 250.50.";
+      }
     }
 
-    const minSubtotalCentavos = form.minSubtotal.trim() ? toCentavos(form.minSubtotal) : 0;
-    if (minSubtotalCentavos === null) {
-      report("The minimum spend must be a peso amount, or left empty.", "error");
-      return;
+    let minSubtotalCentavos = 0;
+    if (form.minSubtotal.trim()) {
+      const parsedMin = parsePesoInputToCentavos(form.minSubtotal);
+      if (parsedMin === null) {
+        errors.minSubtotal = "The minimum spend must be a peso amount, or left empty.";
+      } else {
+        minSubtotalCentavos = parsedMin;
+      }
     }
 
     let maxRedemptions: number | null = null;
     if (form.maxRedemptions.trim()) {
-      if (!/^\d+$/.test(form.maxRedemptions.trim()) || Number(form.maxRedemptions.trim()) <= 0) {
-        report("The redemption limit must be a whole number, or left empty for unlimited.", "error");
-        return;
+      const trimmed = form.maxRedemptions.trim();
+      const parsedMax = Number(trimmed);
+      if (!/^\d+$/.test(trimmed) || !Number.isSafeInteger(parsedMax) || parsedMax <= 0) {
+        errors.maxRedemptions = "The redemption limit must be a whole number, or left empty for unlimited.";
+      } else {
+        maxRedemptions = parsedMax;
       }
-      maxRedemptions = Number(form.maxRedemptions.trim());
     }
 
-    const payload = {
-      code,
-      description,
+    const parsed = promoInputSchema.safeParse({
+      code: form.code.trim(),
+      description: form.description.trim(),
       kind: form.kind,
-      value,
+      value: value ?? 0,
       minSubtotalCentavos,
       maxRedemptions,
       isActive: form.isActive,
       isPublic: form.isPublic,
+    });
+    const fieldForIssue: Record<string, keyof FormState> = {
+      code: "code",
+      description: "description",
+      kind: "kind",
+      value: "value",
+      minSubtotalCentavos: "minSubtotal",
+      maxRedemptions: "maxRedemptions",
     };
+    let noticeIssue: string | null = null;
+    if (!parsed.success) {
+      for (const issue of parsed.error.issues) {
+        const field = fieldForIssue[String(issue.path[0])];
+        if (field) {
+          if (!errors[field]) {
+            errors[field] = issue.message;
+          }
+        } else {
+          noticeIssue ??= issue.message;
+        }
+      }
+    }
+    const firstError = Object.values(errors)[0] ?? noticeIssue;
+    if (firstError) {
+      setFieldErrors(errors);
+      report(firstError, "error");
+      return;
+    }
+    if (!parsed.success) {
+      report("Check the promo code details.", "error");
+      return;
+    }
 
+    setFieldErrors({});
     setSaving(true);
     try {
       if (editingId === null) {
-        await api("/api/admin/promos", { method: "POST", body: payload });
+        await api("/api/admin/promos", { method: "POST", body: parsed.data });
         report("Promo code created.");
       } else {
-        await api("/api/admin/promos/" + editingId, { method: "PATCH", body: payload });
+        await api("/api/admin/promos/" + editingId, { method: "PATCH", body: parsed.data });
         report("Promo code updated.");
       }
       resetForm();
@@ -250,6 +283,7 @@ export default function AdminPromosPage() {
               label="Code"
               htmlFor="promo-code"
               required
+              error={fieldErrors.code}
               hint="3-24 letters, digits, dashes or underscores. Stored upper-case."
             >
               <input
@@ -263,7 +297,7 @@ export default function AdminPromosPage() {
                 className={inputClass + " font-mono uppercase"}
               />
             </Field>
-            <Field label="Kind" htmlFor="promo-kind" required>
+            <Field label="Kind" htmlFor="promo-kind" required error={fieldErrors.kind}>
               <select
                 id="promo-kind"
                 value={form.kind}
@@ -281,7 +315,12 @@ export default function AdminPromosPage() {
               label={form.kind === "percent" ? "Percent off" : "Amount off (PHP)"}
               htmlFor="promo-value"
               required
-              hint={form.kind === "percent" ? "Whole number from 1 to 90." : "Pesos, e.g. 250 or 250.50."}
+              error={fieldErrors.value}
+              hint={
+                form.kind === "percent"
+                  ? `Whole number from 1 to ${PROMO_MAX_PERCENT}.`
+                  : `Pesos, e.g. 250 or 250.50. Up to ${formatCentavos(PROMO_MAX_FIXED_CENTAVOS)}.`
+              }
             >
               <input
                 id="promo-value"
@@ -292,7 +331,12 @@ export default function AdminPromosPage() {
                 className={inputClass}
               />
             </Field>
-            <Field label="Minimum spend (PHP)" htmlFor="promo-min" hint="Leave empty for no minimum.">
+            <Field
+              label="Minimum spend (PHP)"
+              htmlFor="promo-min"
+              error={fieldErrors.minSubtotal}
+              hint={"Leave empty for no minimum. Up to " + formatCentavos(PROMO_MIN_SUBTOTAL_MAX_CENTAVOS) + "."}
+            >
               <input
                 id="promo-min"
                 value={form.minSubtotal}
@@ -307,6 +351,7 @@ export default function AdminPromosPage() {
                 label="Description"
                 htmlFor="promo-description"
                 required
+                error={fieldErrors.description}
                 hint="Shown to customers when the code applies."
               >
                 <input
@@ -323,7 +368,12 @@ export default function AdminPromosPage() {
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <Field label="Redemption limit" htmlFor="promo-max" hint="Leave empty for unlimited.">
+            <Field
+              label="Redemption limit"
+              htmlFor="promo-max"
+              error={fieldErrors.maxRedemptions}
+              hint={"Leave empty for unlimited. Up to " + PROMO_MAX_REDEMPTIONS_LIMIT.toLocaleString("en-PH") + "."}
+            >
               <input
                 id="promo-max"
                 value={form.maxRedemptions}

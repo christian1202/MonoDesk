@@ -44,6 +44,8 @@ Successful checkout
 
 Admin authentication
   PASS  admin route without cookie returns 401
+  PASS  malformed admin cookie returns 401
+  PASS  admin cookie with invalid base64 signature returns 401
   PASS  wrong password returns 401
   PASS  valid credentials return 200
   PASS  session cookie is issued
@@ -51,6 +53,8 @@ Admin authentication
   PASS  cookie is scoped to /api/admin
   PASS  cookie is SameSite=Lax
   PASS  admin session is accepted
+  PASS  malformed admin product id returns 404
+  PASS  malformed admin order id returns 404
 
 Admin overview and customers
   PASS  overview returns the six core KPIs
@@ -161,8 +165,8 @@ Customer accounts
   PASS  wrong password returns 401
   PASS  login succeeds with remember me
   PASS  remember me issues a 30-day cookie
-  PASS  forgot password answers ok
-  PASS  local environment returns a reset link
+  PASS  forgot password answers ok with the constant response shape
+  PASS  local environment returns a reset link with a token
   PASS  reset password with a valid token succeeds
   PASS  a reset token cannot be reused
   PASS  login works with the new password
@@ -194,7 +198,7 @@ Customer self-service and returns
   PASS  admin can create a product with variants
   PASS  admin can update a variant product
   PASS  store listing uses the cheapest active variant as the effective price
-  ....  order rate limit reached, waiting 60s for the window to reset
+  ....  order placement rate limited, waiting 60s for the window to reset
   PASS  signed-in customer order with a variant is created
   PASS  variant order decrements the selected variant and product stock
   PASS  variant order increments units sold
@@ -243,6 +247,7 @@ Return lifecycle and timeline
   PASS  customer cannot cancel a Completed order
   PASS  customer can request a return on a Completed order
   PASS  a duplicate open return request is rejected with 409
+  PASS  invalid admin returns status is rejected with 400
   PASS  admin returns list includes the new request
 
 Admin operations
@@ -279,5 +284,5 @@ Overview figures reconcile with saved orders
   PASS  overview unique customers match normalized order emails
   PASS  temporary bundle and variant products are deactivated
 
-230 passed, 0 failed
+235 passed, 0 failed
 EXIT:0

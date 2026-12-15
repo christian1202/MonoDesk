@@ -240,9 +240,14 @@ export function Alert({ tone = "info", title, children }: { tone?: AlertTone; ti
   );
 }
 
+export function errorMessage(error: unknown): string {
+  return error instanceof ApiError
+    ? error.message
+    : "We could not reach the server. Check your connection and try again.";
+}
+
 export function ErrorNotice({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
-  const message =
-    error instanceof ApiError ? error.message : "We could not reach the server. Check your connection and try again.";
+  const message = errorMessage(error);
   return (
     <Alert tone="error" title="Something went wrong">
       <p>{message}</p>

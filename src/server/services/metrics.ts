@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import type { Database } from "../db/client";
 import { LOW_STOCK_THRESHOLD } from "../../shared/order-rules";
-import { listAdminProducts } from "./catalog";
+import { listAdminLowStockProducts } from "./catalog";
 
 import type { AdminCustomer, AdminOverview, LowStockProduct, PendingOrderPreview, SalesDay } from "../../shared/dto";
 
@@ -18,6 +18,7 @@ function asString(value: unknown): string {
 
 const SALES_SERIES_DAYS = 14;
 const MANILA_OFFSET_MS = 8 * 60 * 60 * 1000;
+const LOW_STOCK_PREVIEW_LIMIT = 5;
 
 /** Local Manila date (YYYY-MM-DD) for an instant, without relying on the host timezone. */
 function manilaDate(now: number): string {
@@ -36,7 +37,7 @@ function addDays(date: string, days: number): string {
  * at read time, so there is no cache to invalidate when an order or return changes.
  */
 export async function getAdminOverview(db: Database): Promise<AdminOverview> {
-  const [row, salesRows, pendingRows, lowStockPage, returnRows] = await Promise.all([
+  const [row, salesRows, pendingRows, lowStock, returnRows] = await Promise.all([
     db.get<Record<string, unknown>>(sql`
       SELECT
         (SELECT COUNT(*) FROM products) AS total_products,
@@ -64,7 +65,7 @@ export async function getAdminOverview(db: Database): Promise<AdminOverview> {
       ORDER BY o.created_at DESC, o.id DESC
       LIMIT 5
     `),
-    listAdminProducts(db, { status: "active", lowStock: true, pageSize: 100 }),
+    listAdminLowStockProducts(db, LOW_STOCK_PREVIEW_LIMIT),
     db.get<Record<string, unknown>>(sql`
       SELECT
         (SELECT COUNT(*) FROM order_returns WHERE status IN ('Requested', 'Approved')) AS open_returns,
@@ -91,15 +92,7 @@ export async function getAdminOverview(db: Database): Promise<AdminOverview> {
     });
   }
 
-  const lowStockProducts: LowStockProduct[] = lowStockPage.products.slice(0, 5).map((product) => ({
-    id: product.id,
-    name: product.name,
-    slug: product.slug,
-    imageUrl: product.imageUrl,
-    stock: product.stock,
-    isBundle: product.isBundle,
-    hasVariants: product.hasVariants,
-  }));
+  const lowStockProducts: LowStockProduct[] = lowStock.products;
 
   const pendingOrderPreview: PendingOrderPreview[] = pendingRows.map((order) => ({
     id: asNumber(order.id),
@@ -119,7 +112,7 @@ export async function getAdminOverview(db: Database): Promise<AdminOverview> {
     completedSalesCentavos: asNumber(row?.completed_sales),
     salesSeries,
     lowStockThreshold: LOW_STOCK_THRESHOLD,
-    lowStockCount: lowStockPage.total,
+    lowStockCount: lowStock.total,
     lowStockProducts,
     pendingOrderPreview,
     openReturns: asNumber(returnRows?.open_returns),

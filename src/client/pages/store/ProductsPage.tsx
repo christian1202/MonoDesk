@@ -9,6 +9,7 @@ import {
   ErrorNotice,
   inputClass,
   labelClass,
+  linkClass,
   PAGE_SHELL,
   SectionHeading,
   selectClass,
@@ -34,7 +35,7 @@ export function ProductsPage() {
   const [params, setParams] = useSearchParams();
   const { add } = useCart();
   const [search, setSearch] = useState(params.get("q") ?? "");
-  const { categories } = useStoreCategories();
+  const { categories, error: categoriesError, retry: retryCategories } = useStoreCategories();
   const [products, setProducts] = useState<StoreProduct[] | null>(() => {
     const search_ = params.toString();
     return (
@@ -45,6 +46,10 @@ export function ProductsPage() {
   const [error, setError] = useState<unknown>(null);
   const [attempt, setAttempt] = useState(0);
   const skipDebounce = useRef(true);
+  // Keyboard/filter actions can change params while the search debounce is pending;
+  // the timer must merge into the newest params rather than the render that scheduled it.
+  const paramsRef = useRef(params);
+  paramsRef.current = params;
 
   const category = params.get("category") ?? "";
   const sort = params.get("sort") ?? "";
@@ -60,20 +65,20 @@ export function ProductsPage() {
       return;
     }
     const timer = window.setTimeout(() => {
-      const next = new URLSearchParams(params);
+      const current = paramsRef.current;
+      const next = new URLSearchParams(current);
       const value = search.trim();
       if (value) {
         next.set("q", value);
       } else {
         next.delete("q");
       }
-      if (next.toString() !== params.toString()) {
+      if (next.toString() !== current.toString()) {
         setParams(next, { replace: true });
       }
     }, 300);
     return () => window.clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search]);
+  }, [search, setParams]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -198,6 +203,14 @@ export function ProductsPage() {
                 </li>
               ))}
             </ul>
+            {categoriesError ? (
+              <p className="flex flex-wrap items-center gap-1 text-xs leading-relaxed text-muted" role="status">
+                <span>Categories unavailable —</span>
+                <button type="button" onClick={retryCategories} className={linkClass}>
+                  Retry
+                </button>
+              </p>
+            ) : null}
           </div>
 
           <div className="hidden space-y-2 lg:block">

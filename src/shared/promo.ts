@@ -12,6 +12,8 @@ export type PromoKind = (typeof PROMO_KINDS)[number];
 export const PROMO_CODE_PATTERN = /^[A-Z0-9][A-Z0-9_-]{2,23}$/;
 export const PROMO_MAX_PERCENT = 90;
 export const PROMO_MAX_FIXED_CENTAVOS = 10_000_000;
+export const PROMO_MIN_SUBTOTAL_MAX_CENTAVOS = 100_000_000;
+export const PROMO_MAX_REDEMPTIONS_LIMIT = 1_000_000;
 
 export function normalizePromoCode(input: string): string {
   return input.trim().toUpperCase();

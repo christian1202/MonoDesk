@@ -1,11 +1,15 @@
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import type { AdminReturn, OrderReturnSummary } from "../../shared/dto";
-import { RETURN_TRANSITIONS, canTransitionReturn, type ReturnStatus } from "../../shared/order-rules";
+import { RETURN_TRANSITIONS, canTransitionReturn, isOpenReturn, type ReturnStatus } from "../../shared/order-rules";
 import type { ReturnRequestInput, ReturnUpdateInput } from "../../shared/schemas";
 import type { Database } from "../db/client";
 import { orderReturns, orders } from "../db/schema";
 import { HttpError, isUniqueViolation } from "../lib/errors";
 import { nowIso } from "../lib/time";
+import { guestOrderMatch } from "./order-lookup";
+
+const INITIAL_RETURN_STATUS: ReturnStatus = "Requested";
+const COMPLETED_RETURN_STATUS: ReturnStatus = "Received";
 
 function toSummary(row: typeof orderReturns.$inferSelect): OrderReturnSummary {
   return {
@@ -80,12 +84,12 @@ export async function createReturnRequest(
     .select({ status: orderReturns.status })
     .from(orderReturns)
     .where(eq(orderReturns.orderId, orderId));
-  if (existing.some((row) => row.status === "Requested" || row.status === "Approved")) {
+  if (existing.some((row) => isOpenReturn(row.status as ReturnStatus))) {
     throw new HttpError(409, "This order already has a return request in progress.", {
       code: "RETURN_ALREADY_OPEN",
     });
   }
-  if (existing.some((row) => row.status === "Received")) {
+  if (existing.some((row) => row.status === COMPLETED_RETURN_STATUS)) {
     throw new HttpError(409, "This order already has a completed return.", {
       code: "RETURN_ALREADY_COMPLETED",
     });
@@ -102,7 +106,7 @@ export async function createReturnRequest(
         customerEmailNormalized: order.customerEmailNormalized,
         reason: input.reason,
         details: input.details,
-        status: "Requested",
+        status: INITIAL_RETURN_STATUS,
         createdAt: timestamp,
         updatedAt: timestamp,
       })
@@ -129,47 +133,38 @@ export async function createGuestReturnRequest(
   email: string,
   input: ReturnRequestInput,
 ): Promise<OrderReturnSummary> {
-  const [order] = await db
-    .select({ id: orders.id })
-    .from(orders)
-    .where(
-      and(
-        eq(orders.orderNumber, orderNumber.trim().toUpperCase()),
-        eq(orders.customerEmailNormalized, email.trim().toLowerCase()),
-      ),
-    )
-    .limit(1);
+  const [order] = await db.select({ id: orders.id }).from(orders).where(guestOrderMatch(orderNumber, email)).limit(1);
   if (!order) {
     throw new HttpError(404, "No order matches those details.", { code: "ORDER_NOT_FOUND" });
   }
   return createReturnRequest(db, order.id, input);
 }
 
-export async function listAdminReturns(db: Database, query: { status?: ReturnStatus } = {}): Promise<AdminReturn[]> {
-  const conditions = query.status ? [eq(orderReturns.status, query.status)] : [];
-  const rows = await db
-    .select({
-      id: orderReturns.id,
-      orderId: orderReturns.orderId,
-      orderNumber: orderReturns.orderNumber,
-      reason: orderReturns.reason,
-      details: orderReturns.details,
-      status: orderReturns.status,
-      adminNote: orderReturns.adminNote,
-      createdAt: orderReturns.createdAt,
-      updatedAt: orderReturns.updatedAt,
-      resolvedAt: orderReturns.resolvedAt,
-      customerName: orders.customerName,
-      customerEmail: orders.customerEmail,
-      totalCentavos: orders.totalCentavos,
-      itemCount: sql<number>`(SELECT COALESCE(SUM(quantity), 0) FROM order_items WHERE order_id = ${orders.id})`,
-    })
-    .from(orderReturns)
-    .innerJoin(orders, eq(orders.id, orderReturns.orderId))
-    .where(conditions.length > 0 ? and(...conditions) : undefined)
-    .orderBy(desc(orderReturns.createdAt), desc(orderReturns.id));
+const adminReturnSelection = {
+  id: orderReturns.id,
+  orderId: orderReturns.orderId,
+  orderNumber: orderReturns.orderNumber,
+  reason: orderReturns.reason,
+  details: orderReturns.details,
+  status: orderReturns.status,
+  adminNote: orderReturns.adminNote,
+  createdAt: orderReturns.createdAt,
+  updatedAt: orderReturns.updatedAt,
+  resolvedAt: orderReturns.resolvedAt,
+  customerName: orders.customerName,
+  customerEmail: orders.customerEmail,
+  totalCentavos: orders.totalCentavos,
+  itemCount: sql<number>`(SELECT COALESCE(SUM(quantity), 0) FROM order_items WHERE order_id = ${orders.id})`,
+};
 
-  return rows.map((row) => ({
+function selectAdminReturnRows(db: Database) {
+  return db.select(adminReturnSelection).from(orderReturns).innerJoin(orders, eq(orders.id, orderReturns.orderId));
+}
+
+type AdminReturnRow = Awaited<ReturnType<typeof selectAdminReturnRows>>[number];
+
+function toAdminReturn(row: AdminReturnRow): AdminReturn {
+  return {
     id: row.id,
     orderId: row.orderId,
     orderNumber: row.orderNumber,
@@ -184,16 +179,23 @@ export async function listAdminReturns(db: Database, query: { status?: ReturnSta
     customerEmail: row.customerEmail,
     totalCentavos: Number(row.totalCentavos),
     itemCount: Number(row.itemCount),
-  }));
+  };
+}
+
+export async function listAdminReturns(db: Database, query: { status?: ReturnStatus } = {}): Promise<AdminReturn[]> {
+  const conditions = query.status ? [eq(orderReturns.status, query.status)] : [];
+  const rows = await selectAdminReturnRows(db)
+    .where(conditions.length > 0 ? and(...conditions) : undefined)
+    .orderBy(desc(orderReturns.createdAt), desc(orderReturns.id));
+  return rows.map(toAdminReturn);
 }
 
 export async function getAdminReturn(db: Database, id: number): Promise<AdminReturn> {
-  const list = await listAdminReturns(db);
-  const found = list.find((row) => row.id === id);
-  if (!found) {
+  const [row] = await selectAdminReturnRows(db).where(eq(orderReturns.id, id)).limit(1);
+  if (!row) {
     throw new HttpError(404, "Return request not found.", { code: "RETURN_NOT_FOUND" });
   }
-  return found;
+  return toAdminReturn(row);
 }
 
 export async function updateAdminReturn(db: Database, id: number, input: ReturnUpdateInput): Promise<AdminReturn> {
@@ -218,7 +220,7 @@ export async function updateAdminReturn(db: Database, id: number, input: ReturnU
   const patch: Partial<typeof orderReturns.$inferInsert> = {
     status: input.status,
     updatedAt: timestamp,
-    resolvedAt: input.status === "Approved" ? null : timestamp,
+    resolvedAt: isOpenReturn(input.status) ? null : timestamp,
   };
   if (input.adminNote !== undefined) {
     patch.adminNote = input.adminNote.trim() || null;

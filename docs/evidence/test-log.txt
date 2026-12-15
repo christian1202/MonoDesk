@@ -1016,3 +1016,177 @@ Remote data after the probes (read with wrangler d1 execute --remote):
 - Sections 1-15 above remain the transcript of earlier releases; this
   section is the latest verification for the storefront performance,
   add-to-cart and readability pass.
+
+================================================================================
+17. Full-codebase quality sweep (2026-12-15)
+================================================================================
+
+17.1 What changed
+
+The complete application - shared contracts, Worker services, routes and
+middleware, storefront and admin clients, and scripts/config - was
+reviewed in six read-only audits, then refactored in ten disjoint slices
+with independent subagents, followed by a read-only diff review. The
+single-origin edge modular-monolith architecture, every public route and
+the intended product behavior were unchanged.
+
+- Shared contracts: product/variant/bundle/promo limits are named
+  constants in src/shared/schemas.ts and src/shared/promo.ts instead of
+  repeated literals; contactNumberSchema uses the shared
+  normalizePhoneToE164 helper (known dial code, 8-15 digits), and
+  canRequestReturn(orderStatus, latestReturnStatus) is the single return
+  eligibility rule.
+- Auth and security: /api/auth/forgot returns the same shape
+  { ok: true, resetUrl } for known and unknown emails and only echoes a
+  reset link in development (APP_ENV === "development"); reset links are
+  not sent in production unless mail succeeds. Password reset atomically
+  updates the password, consumes the token, invalidates other reset tokens
+  and revokes sessions in one guarded D1 batch; session parsing rejects
+  malformed cookies safely; mail failures are logged without tokens.
+- Server correctness: product create/update (variants and bundle items),
+  order status plus its timeline event, and shared guest-order lookups
+  were consolidated; admin IDs must be positive decimal integers; return
+  status filters are validated; the store cache key is JSON-encoded to
+  avoid delimiter collisions; the edge cache re-drains in-flight writes and
+  re-purges on a generation race; a purge failure is logged without
+  failing a successful write. The order timeline insert is additionally
+  guarded by changes() > 0, so two same-millisecond status updates cannot
+  both insert an event (verified with SQLite: events=1, loser changes()=0).
+  Catalogue admin lists paginate/filter in SQL and overview low-stock reads
+  a bounded query; storefront availability ignores inactive variants.
+- Client: signOut keeps the signed-in state and reports failure unless the
+  server confirms; fetchJson rejects malformed 2xx JSON with a safe
+  INVALID_RESPONSE; invalidateStoreCachePath evicts one in-flight/cached
+  key; SiteHeader shows every category and a retryable error state; checkout
+  promo rechecks abort on change and surface an explicit failure; order
+  handoff storage is validated and best-effort; ProductPage reads cached
+  detail in state and invalidates after a review; the account page is split
+  into profile, password, order-history and shared order components; admin
+  lists share pagination/export query helpers, return status badges and
+  money/limit validation; ConfirmButton moves focus to Cancel.
+- Tooling: npm run typecheck covers worker, app and node configs; oxlint
+  and Prettier are the configured linter/formatter; the UI sweep exits
+  non-zero on console errors, page errors, non-navigation failed requests,
+  violations or small targets; the API test suite retries rate-limited
+  setup, adds malformed-ID, returns-status, malformed-cookie and reset-replay
+  checks; load-test validates positive integer arguments; password hashing
+  reuses the server implementation; the obsolete fetch-images.mjs was
+  deleted. The shared test-cache and test-cart suites grew to 43 and 58
+  checks.
+
+17.2 Local verification after integration
+
+- npm run typecheck: exit 0 (worker, app and node configs).
+- npm run lint: 0 warnings, 0 errors (119 files, 96 rules).
+- npm run format:check: all matched files use Prettier.
+- npm run test:cart: 58 passed, 0 failed.
+- npm run test:cache: 43 passed, 0 failed.
+- npm run test:api (fresh local D1): 235 passed, 0 failed; log
+  docs/evidence/api-test-log.txt.
+- npm run build: exit 0; entry index-DEWqNi4E.js 354.84 kB / gzip
+  109.73 kB (previous release 347.29 / 107.58); CSS index-BaHz6NO2.css
+  59.80 kB / gzip 10.80 kB; worker dist/monodesk/index.js 554.79 kB in the
+  final deploy build.
+- npm run test:ui (fresh local D1, seven viewports): 172 audited pages,
+  79 screenshots, 0 console errors, 0 page errors, 87 navigation-aborted
+  requests, 0 non-navigation failed requests, 0 overflow, 0 small inputs, 0
+  small targets, violations none. Variant Choose an option/hint, listing-card
+  add feedback, and the return lifecycle assertions all passed; the 70,892-byte
+  report was copied byte-exact to docs/evidence/ui-report.json.
+- Cart probe: listing add feedback/header/line, four adds up to stock 4
+  with the stock-cap message on the fifth, 50-line full-cart message,
+  variant selection (variantId 7, Brass), bundle 3-item count, cross-tab
+  sync; 0 failures, 0 errors.
+- Auth-outage probe: /api/auth/me forced to 500, header/mobile retry and
+  /account alert remain, retry recovers; 0 failures after intentional
+  network-error logs.
+- npm run test:load: 1,000 concurrent reads all 200, 0 errors, 994 cache
+  hits / 6 misses; oversell race 3 accepted, 7 rejected, stock and
+  units_sold restored after cancellation. Read-burst timing on this shared
+  local dev host varied across runs (97-368 req/s, p50 2.4-10.0 s); the
+  final run measured 126 req/s, p50 7,506 ms, p95 7,878 ms, p99 7,892 ms.
+  Status/cache/race outcomes were identical; log
+  docs/evidence/load-test-log.txt. No performance optimization was
+  attempted in this sweep; it is a refactor with measured build, browser
+  and load baselines.
+
+17.3 Review follow-ups
+
+A read-only review of the full diff found two low-severity issues, both
+fixed: (1) updateOrderStatus inserted the timeline event via an UPDATE ...
+INSERT batch whose EXISTS check could match a concurrent winner using the
+same millisecond; the insert now also requires changes() > 0, tying it to
+that batch's own update, and SQLite semantics were verified (winner:
+events=1; loser with same timestamp: changes()=0, no insert); (2) the cache
+middleware swallowed purge errors; it now logs the failure with scope and
+message while still letting the successful write return. After the fix:
+typecheck, lint, format:check, test:cart 58 and test:cache 43 passed; the
+API suite was re-run and passed 235/235; cart and auth probes and the load
+test were re-run and passed. The UI sweep was re-run on the final code
+(see 17.2). No blocker/high/medium issues were found; the review's notes
+on the pre-existing /forgot timing difference for existing accounts, no
+automated same-millisecond status test, and SQL pagination parity are
+recorded as remaining gaps rather than regressions.
+
+17.4 Deployment and live verification
+
+- Deployment: XDG_CONFIG_HOME=$PWD/.cache/xdg WRANGLER_LOG_PATH=$PWD/.cache/wrangler
+  npm run deploy, exit 0. Version ID 449a9d0e-a31e-441e-b41a-12d967888afd at
+  https://monodesk.flowcheck.workers.dev. Build: entry index-DEWqNi4E.js
+  354.84 kB / gzip 109.73 kB; CSS index-BaHz6NO2.css 59.80 kB / gzip 10.80 kB;
+  worker dist/monodesk/index.js 554.79 kB. Wrangler read 833 static files and
+  uploaded 39 (794 already uploaded): Total Upload 541.79 KiB / gzip 114.76 KiB,
+  Worker Startup 13 ms. No remote migration or seed.
+- Post-deploy headers: HTML 200 with public,max-age=0,must-revalidate and
+  references index-DEWqNi4E.js + index-BaHz6NO2.css; hashed asset 200 with
+  public,max-age=31536000,immutable; product image 200 with
+  public,max-age=2592000,stale-while-revalidate=86400 and cf-cache-status HIT;
+  product API MISS then HIT; /api/auth/me 200 no-store; admin overview 401
+  no-store.
+- Live rating/cart probe (exit 0, failures [], errors []): star picker default 5,
+  hover 3, click 2, ArrowRight 3 and focus ring at 390/768/1280; mobile
+  catalogue load 2,909 ms with 15 responsive image responses (36,795 bytes) and
+  first 12 cards at currentSrc 480w; listing add "Added to your cart. View cart",
+  header "Cart, 1 item", Brass Task Lamp line; variant page initially "Choose an
+  option", disabled, described by add-to-cart-hint, then "Add to cart" after the
+  first radio, storing variantId 7 / Brass / qty 1; desktop 1280 cards also at
+  480w currentSrc. No order or review was submitted.
+- Live prefetch/stale probe (exit 0, failures [], errors []): mobile idle
+  prefetches for 2 visible cards; tap open 116 ms with 0 API requests; desktop
+  idle prefetches for 6 cards; no-hover open 40 ms with 0 API requests; after
+  16.5 s (past the 15 s catalogue TTL) the cached list painted its first card in
+  41 ms and the delayed list revalidation returned at 1,172 ms. The stale
+  sub-check first used a fixed 1.4 s wait and missed the route-continued response
+  under load; a debug run confirmed the request reached 200, the probe was
+  changed to wait for the response itself (15 s cap), and the rerun passed.
+- Live timing run (heavier host/network load than section 16): cold full load
+  3,077 ms; home to catalogue 40 ms (0 API); first catalogue to product 1,140 ms
+  (4 detail requests, 21 images); back 85 ms; product after hover 59 ms (0 API);
+  product to home 44 ms; repeat home to catalogue 64 ms and products to home
+  113 ms; warm full reload 1,425 ms. Section 16 measured cold 1,690 ms, warm
+  983 ms and first product 318 ms; the differences are shared-host and network
+  variance, not a change in behavior.
+- Remote D1 read-only verification (5 SELECTs, 519 rows read, 0 rows written,
+  changed_db false): products 90, product_variants 10, bundle_items 6,
+  product_images 266, reviews 133, promo_codes 3, orders 1, order_items 1,
+  order_events 2, order_returns 0, users 2; order #7 ORD-20261214-ABS9 status
+  Confirmed; review #134 product 80 rating 5; variants 5 and 6 stock 11;
+  graphite-rollerball-pen stock 30 units_sold 10. Protected live data unchanged.
+- Evidence copied: docs/evidence/live-image-cart-probe.log,
+  docs/evidence/live-rating-performance.log,
+  docs/evidence/live-prefetch-stale-probe.log and docs/evidence/ui-report.json.
+
+17.5 Limits and deferred work
+
+- No Service Worker, no server pagination for the 88-card catalogue grid,
+  admin thumbnails remain plain img elements, and the entry script is
+  109.73 kB gzip against the 90 kB target.
+- Missing /assets/* and /images/* still return the SPA shell with that
+  path's cache headers because static assets bypass the Worker.
+- A bundle added from a listing card still omits its component count in
+  the cart because the list DTO has no component list.
+- Pre-existing /forgot timing still awaits email only for existing
+  accounts; no automated regression test covers the same-millisecond
+  status-event collision or SQL pagination parity for bundle/variant rows.
+- No remote migration or seed was run; the protected live order
+  ORD-20261214-ABS9 and review #134 were not modified.
