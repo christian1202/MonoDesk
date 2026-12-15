@@ -25,16 +25,28 @@ interface RequestOptions {
 const CACHEABLE_STORE_PATH = /^\/api\/store\/(categories|promos|products(?:\/[^/?#]+)?)$/;
 const META_TTL_MS = 30_000;
 const CATALOG_TTL_MS = 15_000;
+// Expired entries survive briefly so a returning page can paint the last known
+// catalogue while its normal mount request revalidates it.
+const META_STALE_MS = 120_000;
+const CATALOG_STALE_MS = 60_000;
 const MAX_STORE_ENTRIES = 60;
 
 interface StoreCacheEntry {
   expiresAt: number;
+  staleUntil: number;
   value: unknown;
 }
 
 const storeCache = new Map<string, StoreCacheEntry>();
 const storeInflight = new Map<string, Promise<unknown>>();
 let storeGeneration = 0;
+const PREFETCH_DELAY_MS = 200;
+const PREFETCH_CONCURRENCY = 3;
+const MAX_PREFETCH_QUEUE = 12;
+const prefetchQueue: string[] = [];
+const prefetchQueued = new Set<string>();
+let prefetchActive = 0;
+let prefetchTimer: number | null = null;
 
 /**
  * Canonical cache key for the public storefront reads. Query order must not create
@@ -67,13 +79,22 @@ function ttlForStoreKey(key: string): number {
     : CATALOG_TTL_MS;
 }
 
+function staleTtlForStoreKey(key: string): number {
+  return key.startsWith("/api/store/categories") || key.startsWith("/api/store/promos")
+    ? META_STALE_MS
+    : CATALOG_STALE_MS;
+}
+
 function readStoreEntry<T>(key: string): T | undefined {
   const entry = storeCache.get(key);
   if (!entry) {
     return undefined;
   }
   if (entry.expiresAt <= Date.now()) {
-    storeCache.delete(key);
+    // The API path treats an expired entry as a miss and revalidates it.
+    if (entry.staleUntil <= Date.now()) {
+      storeCache.delete(key);
+    }
     return undefined;
   }
   // Refresh recency so a small set of hot products survives while the list churns.
@@ -84,7 +105,13 @@ function readStoreEntry<T>(key: string): T | undefined {
 
 function writeStoreEntry(key: string, value: unknown): void {
   storeCache.delete(key);
-  storeCache.set(key, { value, expiresAt: Date.now() + ttlForStoreKey(key) });
+  const now = Date.now();
+  const ttl = ttlForStoreKey(key);
+  storeCache.set(key, {
+    value,
+    expiresAt: now + ttl,
+    staleUntil: now + ttl + staleTtlForStoreKey(key),
+  });
   while (storeCache.size > MAX_STORE_ENTRIES) {
     const oldest = storeCache.keys().next().value as string | undefined;
     if (oldest === undefined) {
@@ -122,10 +149,29 @@ export function clearStoreCache(): void {
   storeCacheChannel?.postMessage("invalidate");
 }
 
-/** Synchronous fresh-cache read used to paint an already-seen page without a skeleton. */
+/**
+ * Synchronous paint-cache read: returns a fresh entry, or a recently expired one
+ * while it is still inside its stale window. Components still run their normal
+ * mount request, which treats the stale entry as a miss and replaces it.
+ */
 export function readStoreCache<T>(path: string): T | undefined {
   const key = storeCacheKey(path);
-  return key ? readStoreEntry<T>(key) : undefined;
+  if (!key) {
+    return undefined;
+  }
+  const fresh = readStoreEntry<T>(key);
+  if (fresh !== undefined) {
+    return fresh;
+  }
+  const entry = storeCache.get(key);
+  if (!entry) {
+    return undefined;
+  }
+  if (entry.staleUntil <= Date.now()) {
+    storeCache.delete(key);
+    return undefined;
+  }
+  return entry.value as T;
 }
 
 function abortError(): DOMException {
@@ -222,6 +268,85 @@ export function prefetchStorePath(path: string): void {
     return;
   }
   void cachedStoreGet<unknown>(key, path).catch(() => undefined);
+}
+
+function connectionAllowsPrefetch(): boolean {
+  if (typeof navigator === "undefined") {
+    return false;
+  }
+  const connection = (navigator as Navigator & {
+    connection?: { saveData?: boolean; effectiveType?: string };
+  }).connection;
+  if (connection?.saveData) {
+    return false;
+  }
+  return connection?.effectiveType !== "slow-2g" && connection?.effectiveType !== "2g";
+}
+
+function schedulePrefetchDrain(delay = PREFETCH_DELAY_MS): void {
+  if (prefetchTimer !== null || prefetchQueue.length === 0) {
+    return;
+  }
+  prefetchTimer = window.setTimeout(() => {
+    prefetchTimer = null;
+    drainPrefetchQueue();
+  }, delay);
+}
+
+function drainPrefetchQueue(): void {
+  if (!connectionAllowsPrefetch()) {
+    for (const path of prefetchQueue) {
+      const key = storeCacheKey(path);
+      if (key) {
+        prefetchQueued.delete(key);
+      }
+    }
+    prefetchQueue.length = 0;
+    return;
+  }
+  while (prefetchActive < PREFETCH_CONCURRENCY && prefetchQueue.length > 0) {
+    const path = prefetchQueue.shift();
+    if (path === undefined) {
+      break;
+    }
+    const key = storeCacheKey(path);
+    if (!key) {
+      continue;
+    }
+    if (readStoreEntry(key) !== undefined || storeInflight.has(key)) {
+      prefetchQueued.delete(key);
+      continue;
+    }
+    prefetchActive += 1;
+    void cachedStoreGet<unknown>(key, path)
+      .catch(() => undefined)
+      .finally(() => {
+        prefetchActive -= 1;
+        prefetchQueued.delete(key);
+        schedulePrefetchDrain(0);
+      });
+  }
+}
+
+/**
+ * Queue a public storefront read for after the current page has settled. Visible
+ * product cards and the home hero use this so a touch tap does not pay the whole
+ * detail request; hover/pointer/focus still use the immediate prefetchStorePath.
+ */
+export function prefetchStorePathSoon(path: string): void {
+  if (typeof window === "undefined" || !connectionAllowsPrefetch()) {
+    return;
+  }
+  const key = storeCacheKey(path);
+  if (!key || readStoreEntry(key) !== undefined || storeInflight.has(key) || prefetchQueued.has(key)) {
+    return;
+  }
+  if (prefetchQueue.length >= MAX_PREFETCH_QUEUE) {
+    return;
+  }
+  prefetchQueued.add(key);
+  prefetchQueue.push(path);
+  schedulePrefetchDrain();
 }
 
 /**

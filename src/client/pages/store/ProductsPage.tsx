@@ -15,7 +15,7 @@ import {
   selectInlineClass,
   Skeleton,
 } from "../../components/ui";
-import { api, readStoreCache } from "../../lib/api";
+import { api, prefetchStorePath, readStoreCache } from "../../lib/api";
 import { useCart } from "../../lib/cart";
 
 const SORT_OPTIONS = [
@@ -127,6 +127,20 @@ export function ProductsPage() {
   const activeFilters = useMemo(() => [query, category, sort].filter(Boolean).length, [query, category, sort]);
   const activeCategory = categories.find((item) => item.slug === category) ?? null;
 
+  const warmCategory = useCallback(
+    (slug: string) => {
+      const next = new URLSearchParams(params);
+      if (slug) {
+        next.set("category", slug);
+      } else {
+        next.delete("category");
+      }
+      const query_ = next.toString();
+      prefetchStorePath("/api/store/products" + (query_ ? "?" + query_ : ""));
+    },
+    [params],
+  );
+
   return (
     <div className={PAGE_SHELL}>
       <SectionHeading
@@ -157,6 +171,9 @@ export function ProductsPage() {
                 <button
                   type="button"
                   onClick={() => update("category", "")}
+                  onPointerEnter={() => warmCategory("")}
+                  onPointerDown={() => warmCategory("")}
+                  onFocus={() => warmCategory("")}
                   aria-pressed={category === ""}
                   className={cx(
                     SHELF_BUTTON,
@@ -171,6 +188,9 @@ export function ProductsPage() {
                   <button
                     type="button"
                     onClick={() => update("category", item.slug)}
+                    onPointerEnter={() => warmCategory(item.slug)}
+                    onPointerDown={() => warmCategory(item.slug)}
+                    onFocus={() => warmCategory(item.slug)}
                     aria-pressed={category === item.slug}
                     className={cx(
                       SHELF_BUTTON,
@@ -256,6 +276,7 @@ export function ProductsPage() {
                   key={product.id}
                   product={product}
                   eager={index < 3}
+                  prefetchWhenVisible={index < 6}
                   onAdd={(item) =>
                     add({
                       productId: item.id,

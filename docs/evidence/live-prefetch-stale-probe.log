@@ -1,0 +1,45 @@
+MOBILE idle detail prefetches: ["/api/store/products/a4-sketchbook","/api/store/products/a4-dot-grid-notebook"]
+MOBILE detail prefetches after scroll: 2
+MOBILE tap-first-product ms=108 apis=[]
+DESKTOP idle detail prefetches: ["/api/store/products/a4-dot-grid-notebook","/api/store/products/a4-sketchbook","/api/store/products/alu-cable-organiser","/api/store/products/alu-pencil-extender","/api/store/products/a5-linen-notebook","/api/store/products/a5-dot-grid-notebook"]
+DESKTOP no-hover-click ms=43 apis=[]
+STALE waited past catalogue TTL
+STALE firstCardMs=28 apiResponsesAtCard=[] apis=[]
+RESULT {
+  "base": "https://monodesk.flowcheck.workers.dev",
+  "failures": [],
+  "errors": [],
+  "mobile": {
+    "idleDetailPrefetches": [
+      "/api/store/products/a4-sketchbook",
+      "/api/store/products/a4-dot-grid-notebook"
+    ],
+    "afterScrollCount": 2,
+    "product": "A4 Dot-Grid Notebook",
+    "openMs": 108,
+    "openApis": []
+  },
+  "desktop": {
+    "idleDetailPrefetches": [
+      "/api/store/products/a4-dot-grid-notebook",
+      "/api/store/products/a4-sketchbook",
+      "/api/store/products/alu-cable-organiser",
+      "/api/store/products/alu-pencil-extender",
+      "/api/store/products/a5-linen-notebook",
+      "/api/store/products/a5-dot-grid-notebook"
+    ],
+    "product": "A4 Dot-Grid Notebook",
+    "openMs": 43,
+    "openApis": []
+  },
+  "stale": {
+    "firstCardMs": 28,
+    "responsesAtCard": [],
+    "apisAtCard": [],
+    "responsesAfter": [
+      1088
+    ],
+    "apiCount": 7
+  }
+}
+EXIT:0

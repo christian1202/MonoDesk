@@ -5,7 +5,7 @@
     "html": {
       "status": 200,
       "cc": "public, max-age=0, must-revalidate",
-      "assetPath": "/assets/index-DyKVEiif.js",
+      "assetPath": "/assets/index-DQtND0KD.js",
       "cssPath": "/assets/index-DttZwN6o.css"
     },
     "asset": {
@@ -145,49 +145,53 @@
     "steps": [
       {
         "label": "cold-full-load-home",
-        "ms": 1365,
+        "ms": 1646,
         "apis": [
           "/api/store/categories",
           "/api/store/promos",
           "/api/store/products",
-          "/api/auth/me"
+          "/api/auth/me",
+          "/api/store/products/brass-task-lamp"
         ],
         "imageRequests": 5,
         "uniqueImages": 5
       },
       {
         "label": "inapp-home-to-products",
-        "ms": 21,
+        "ms": 23,
         "apis": [],
         "imageRequests": 0,
         "uniqueImages": 0
       },
       {
         "label": "inapp-products-to-product",
-        "ms": 223,
+        "ms": 339,
         "apis": [
-          "/api/store/products/a4-dot-grid-notebook"
+          "/api/store/products/a4-dot-grid-notebook",
+          "/api/store/products/a5-linen-notebook",
+          "/api/store/products/a4-sketchbook",
+          "/api/store/products/alu-cable-organiser"
         ],
         "imageRequests": 20,
         "uniqueImages": 20
       },
       {
         "label": "inapp-back-to-products",
-        "ms": 53,
+        "ms": 65,
         "apis": [],
         "imageRequests": 2,
         "uniqueImages": 2
       },
       {
         "label": "inapp-products-to-product-after-hover",
-        "ms": 61,
+        "ms": 59,
         "apis": [],
         "imageRequests": 0,
         "uniqueImages": 0
       },
       {
         "label": "inapp-product-to-home-logo",
-        "ms": 40,
+        "ms": 41,
         "apis": [],
         "imageRequests": 2,
         "uniqueImages": 2
@@ -201,27 +205,30 @@
       },
       {
         "label": "inapp-products-to-home-repeat",
-        "ms": 56,
+        "ms": 68,
         "apis": [],
         "imageRequests": 0,
         "uniqueImages": 0
       },
       {
         "label": "warm-full-reload-home",
-        "ms": 707,
+        "ms": 1000,
         "apis": [
           "/api/store/categories",
           "/api/store/promos",
           "/api/store/products",
-          "/api/auth/me"
+          "/api/auth/me",
+          "/api/store/products/brass-task-lamp"
         ],
         "imageRequests": 5,
         "uniqueImages": 5
       }
     ],
     "hoverPrefetchApis": [
-      "/api/store/products/a4-sketchbook"
+      "/api/store/products/a5-dot-grid-notebook",
+      "/api/store/products/alu-pencil-extender"
     ]
   },
-  "timing": "2026-12-15T05:12:13.675Z"
+  "timing": "2026-12-15T05:44:51.736Z"
 }
+EXIT:0

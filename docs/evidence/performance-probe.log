@@ -1,72 +1,78 @@
-cold-full-load-home ms=755 apis=["/api/store/categories","/api/store/promos","/api/store/products","/api/auth/me","/api/auth/me"]
-inapp-home-to-products ms=29 apis=[]
-inapp-products-to-product ms=251 apis=["/api/store/products/a4-dot-grid-notebook"]
-inapp-back-to-products ms=151 apis=[]
-hover-prefetch-only apis=["/api/store/products/a4-sketchbook"]
-inapp-products-to-product-after-hover ms=86 apis=[]
-inapp-product-to-home-logo ms=31 apis=[]
-inapp-home-to-products-repeat ms=67 apis=[]
-inapp-products-to-home-repeat ms=85 apis=[]
-warm-full-reload-home ms=692 apis=["/api/store/categories","/api/store/promos","/api/store/products","/api/auth/me","/api/auth/me"]
+cold-full-load-home ms=981 apis=["/api/store/categories","/api/store/promos","/api/store/products","/api/auth/me","/api/auth/me","/api/store/products/brass-task-lamp"]
+inapp-home-to-products ms=35 apis=[]
+inapp-products-to-product ms=260 apis=["/api/store/products/a4-dot-grid-notebook"]
+inapp-back-to-products ms=96 apis=["/api/store/products/a5-dot-grid-notebook","/api/store/products/a5-linen-notebook","/api/store/products/a4-sketchbook"]
+hover-prefetch-only apis=["/api/store/products/alu-pencil-extender","/api/store/products/alu-cable-organiser"]
+inapp-products-to-product-after-hover ms=63 apis=[]
+inapp-product-to-home-logo ms=37 apis=[]
+inapp-home-to-products-repeat ms=68 apis=[]
+inapp-products-to-home-repeat ms=101 apis=[]
+warm-full-reload-home ms=853 apis=["/api/store/categories","/api/store/promos","/api/store/products","/api/auth/me","/api/auth/me","/api/store/products/brass-task-lamp"]
 {
   "steps": [
     {
       "label": "cold-full-load-home",
-      "ms": 755,
+      "ms": 981,
       "apis": [
         "/api/store/categories",
         "/api/store/promos",
         "/api/store/products",
         "/api/auth/me",
-        "/api/auth/me"
+        "/api/auth/me",
+        "/api/store/products/brass-task-lamp"
       ]
     },
     {
       "label": "inapp-home-to-products",
-      "ms": 29,
+      "ms": 35,
       "apis": []
     },
     {
       "label": "inapp-products-to-product",
-      "ms": 251,
+      "ms": 260,
       "apis": [
         "/api/store/products/a4-dot-grid-notebook"
       ]
     },
     {
       "label": "inapp-back-to-products",
-      "ms": 151,
-      "apis": []
+      "ms": 96,
+      "apis": [
+        "/api/store/products/a5-dot-grid-notebook",
+        "/api/store/products/a5-linen-notebook",
+        "/api/store/products/a4-sketchbook"
+      ]
     },
     {
       "label": "inapp-products-to-product-after-hover",
-      "ms": 86,
+      "ms": 63,
       "apis": []
     },
     {
       "label": "inapp-product-to-home-logo",
-      "ms": 31,
+      "ms": 37,
       "apis": []
     },
     {
       "label": "inapp-home-to-products-repeat",
-      "ms": 67,
+      "ms": 68,
       "apis": []
     },
     {
       "label": "inapp-products-to-home-repeat",
-      "ms": 85,
+      "ms": 101,
       "apis": []
     },
     {
       "label": "warm-full-reload-home",
-      "ms": 692,
+      "ms": 853,
       "apis": [
         "/api/store/categories",
         "/api/store/promos",
         "/api/store/products",
         "/api/auth/me",
-        "/api/auth/me"
+        "/api/auth/me",
+        "/api/store/products/brass-task-lamp"
       ]
     }
   ],
@@ -75,8 +81,8 @@ warm-full-reload-home ms=692 apis=["/api/store/categories","/api/store/promos","
   "apiHeaders": [
     {
       "path": "/api/store/categories",
-      "edge": "HIT",
-      "cache": "HIT",
+      "edge": "MISS",
+      "cache": "MISS",
       "cc": "public, max-age=0, must-revalidate"
     },
     {
@@ -87,6 +93,12 @@ warm-full-reload-home ms=692 apis=["/api/store/categories","/api/store/promos","
     },
     {
       "path": "/api/store/products",
+      "edge": "MISS",
+      "cache": "MISS",
+      "cc": "public, max-age=0, must-revalidate"
+    },
+    {
+      "path": "/api/store/products/brass-task-lamp",
       "edge": "MISS",
       "cache": "MISS",
       "cc": "public, max-age=0, must-revalidate"
@@ -98,7 +110,31 @@ warm-full-reload-home ms=692 apis=["/api/store/categories","/api/store/promos","
       "cc": "public, max-age=0, must-revalidate"
     },
     {
+      "path": "/api/store/products/a5-dot-grid-notebook",
+      "edge": "MISS",
+      "cache": "MISS",
+      "cc": "public, max-age=0, must-revalidate"
+    },
+    {
+      "path": "/api/store/products/a5-linen-notebook",
+      "edge": "MISS",
+      "cache": "MISS",
+      "cc": "public, max-age=0, must-revalidate"
+    },
+    {
       "path": "/api/store/products/a4-sketchbook",
+      "edge": "MISS",
+      "cache": "MISS",
+      "cc": "public, max-age=0, must-revalidate"
+    },
+    {
+      "path": "/api/store/products/alu-pencil-extender",
+      "edge": "MISS",
+      "cache": "MISS",
+      "cc": "public, max-age=0, must-revalidate"
+    },
+    {
+      "path": "/api/store/products/alu-cable-organiser",
       "edge": "MISS",
       "cache": "MISS",
       "cc": "public, max-age=0, must-revalidate"
@@ -120,6 +156,13 @@ warm-full-reload-home ms=692 apis=["/api/store/categories","/api/store/promos","
       "edge": "HIT",
       "cache": "HIT",
       "cc": "public, max-age=0, must-revalidate"
+    },
+    {
+      "path": "/api/store/products/brass-task-lamp",
+      "edge": "HIT",
+      "cache": "HIT",
+      "cc": "public, max-age=0, must-revalidate"
     }
   ]
 }
+EXIT:0

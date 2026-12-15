@@ -1,6 +1,7 @@
+import { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import type { StoreProduct } from "../../shared/dto";
-import { prefetchStorePath } from "../lib/api";
+import { prefetchStorePath, prefetchStorePathSoon } from "../lib/api";
 import { formatCentavos } from "../lib/format";
 import { StarRating } from "./StarRating";
 import { Button } from "./ui";
@@ -9,17 +10,42 @@ interface ProductCardProps {
   product: StoreProduct;
   onAdd: (product: StoreProduct) => void;
   eager?: boolean;
+  /** Warm the detail endpoint once the card enters the viewport; capped by the caller. */
+  prefetchWhenVisible?: boolean;
 }
 
 const CARD_LINK_BUTTON =
   "inline-flex h-11 min-h-11 items-center justify-center rounded-control border border-line-strong bg-surface px-3.5 text-xs font-medium tracking-wide text-ink transition-colors hover:border-ink/40 hover:bg-paper-deep focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent/25 sm:h-9 sm:min-h-9";
 
-export function ProductCard({ product, onAdd, eager = false }: ProductCardProps) {
+export function ProductCard({ product, onAdd, eager = false, prefetchWhenVisible = true }: ProductCardProps) {
   const lowStock = product.inStock && product.stock <= 5;
-  const prefetch = () => prefetchStorePath("/api/store/products/" + encodeURIComponent(product.slug));
+  const detailPath = "/api/store/products/" + encodeURIComponent(product.slug);
+  const prefetch = () => prefetchStorePath(detailPath);
+  const cardRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (!prefetchWhenVisible) {
+      return;
+    }
+    const node = cardRef.current;
+    if (!node || typeof IntersectionObserver === "undefined") {
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          observer.disconnect();
+          prefetchStorePathSoon(detailPath);
+        }
+      },
+      { rootMargin: "160px 0px" },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [detailPath, prefetchWhenVisible]);
 
   return (
-    <article className="group flex h-full flex-col">
+    <article ref={cardRef} className="group flex h-full flex-col">
       <Link
         to={"/products/" + product.slug}
         className="block overflow-hidden rounded-surface border border-line bg-paper-deep"

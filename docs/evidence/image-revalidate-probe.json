@@ -1,0 +1,169 @@
+{
+  "normalReload": {
+    "requests": 87,
+    "byStatus": {
+      "200": 87
+    },
+    "servedFromCache": 87,
+    "cacheControl": [
+      "public, max-age=2592000, stale-while-revalidate=86400"
+    ],
+    "conditionalRequests": 0,
+    "p50ms": 0,
+    "p95ms": 0,
+    "sample": [
+      {
+        "file": "a4-dot-grid-notebook-1.webp",
+        "status": 200,
+        "ms": 0,
+        "cache": true,
+        "ifNoneMatch": "",
+        "cc": "public, max-age=2592000, stale-while-revalidate=86400"
+      },
+      {
+        "file": "a4-sketchbook-1.webp",
+        "status": 200,
+        "ms": 0,
+        "cache": true,
+        "ifNoneMatch": "",
+        "cc": "public, max-age=2592000, stale-while-revalidate=86400"
+      },
+      {
+        "file": "a5-dot-grid-notebook-1.webp",
+        "status": 200,
+        "ms": 0,
+        "cache": true,
+        "ifNoneMatch": "",
+        "cc": "public, max-age=2592000, stale-while-revalidate=86400"
+      }
+    ],
+    "last": [
+      {
+        "file": "wax-seal-sticks-1.webp",
+        "status": 200,
+        "ms": 0,
+        "cache": true,
+        "ifNoneMatch": ""
+      },
+      {
+        "file": "weekly-desk-pad-1.webp",
+        "status": 200,
+        "ms": 0,
+        "cache": true,
+        "ifNoneMatch": ""
+      }
+    ]
+  },
+  "hardReloadFast3G": {
+    "requests": 87,
+    "byStatus": {
+      "200": 87
+    },
+    "servedFromCache": 87,
+    "cacheControl": [
+      "public, max-age=2592000, stale-while-revalidate=86400"
+    ],
+    "conditionalRequests": 0,
+    "p50ms": 0,
+    "p95ms": 0,
+    "sample": [
+      {
+        "file": "a4-dot-grid-notebook-1.webp",
+        "status": 200,
+        "ms": 0,
+        "cache": true,
+        "ifNoneMatch": "",
+        "cc": "public, max-age=2592000, stale-while-revalidate=86400"
+      },
+      {
+        "file": "a4-sketchbook-1.webp",
+        "status": 200,
+        "ms": 0,
+        "cache": true,
+        "ifNoneMatch": "",
+        "cc": "public, max-age=2592000, stale-while-revalidate=86400"
+      },
+      {
+        "file": "a5-dot-grid-notebook-1.webp",
+        "status": 200,
+        "ms": 0,
+        "cache": true,
+        "ifNoneMatch": "",
+        "cc": "public, max-age=2592000, stale-while-revalidate=86400"
+      }
+    ],
+    "last": [
+      {
+        "file": "wax-seal-sticks-1.webp",
+        "status": 200,
+        "ms": 0,
+        "cache": true,
+        "ifNoneMatch": ""
+      },
+      {
+        "file": "weekly-desk-pad-1.webp",
+        "status": 200,
+        "ms": 0,
+        "cache": true,
+        "ifNoneMatch": ""
+      }
+    ]
+  },
+  "normalReloadAfterHard": {
+    "requests": 87,
+    "byStatus": {
+      "200": 87
+    },
+    "servedFromCache": 87,
+    "cacheControl": [
+      "public, max-age=2592000, stale-while-revalidate=86400"
+    ],
+    "conditionalRequests": 0,
+    "p50ms": 0,
+    "p95ms": 0,
+    "sample": [
+      {
+        "file": "a4-dot-grid-notebook-1.webp",
+        "status": 200,
+        "ms": 0,
+        "cache": true,
+        "ifNoneMatch": "",
+        "cc": "public, max-age=2592000, stale-while-revalidate=86400"
+      },
+      {
+        "file": "a4-sketchbook-1.webp",
+        "status": 200,
+        "ms": 0,
+        "cache": true,
+        "ifNoneMatch": "",
+        "cc": "public, max-age=2592000, stale-while-revalidate=86400"
+      },
+      {
+        "file": "a5-dot-grid-notebook-1.webp",
+        "status": 200,
+        "ms": 0,
+        "cache": true,
+        "ifNoneMatch": "",
+        "cc": "public, max-age=2592000, stale-while-revalidate=86400"
+      }
+    ],
+    "last": [
+      {
+        "file": "wax-seal-sticks-1.webp",
+        "status": 200,
+        "ms": 0,
+        "cache": true,
+        "ifNoneMatch": ""
+      },
+      {
+        "file": "weekly-desk-pad-1.webp",
+        "status": 200,
+        "ms": 0,
+        "cache": true,
+        "ifNoneMatch": ""
+      }
+    ]
+  },
+  "errors": [],
+  "firstVisitImages": 87
+}

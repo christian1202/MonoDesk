@@ -1,0 +1,43 @@
+MOBILE idle detail prefetches: ["/api/store/products/a4-dot-grid-notebook","/api/store/products/a4-sketchbook"]
+MOBILE detail prefetches after scroll: 2
+MOBILE tap-first-product ms=98 apis=[]
+DESKTOP idle detail prefetches: ["/api/store/products/a5-linen-notebook","/api/store/products/alu-cable-organiser","/api/store/products/a5-dot-grid-notebook","/api/store/products/alu-pencil-extender","/api/store/products/a4-dot-grid-notebook","/api/store/products/a4-sketchbook"]
+DESKTOP no-hover-click ms=75 apis=[]
+STALE waited past catalogue TTL
+STALE firstCardMs=27 apiResponsesAtCard=[] apis=[]
+RESULT {
+  "failures": [],
+  "errors": [],
+  "mobile": {
+    "idleDetailPrefetches": [
+      "/api/store/products/a4-dot-grid-notebook",
+      "/api/store/products/a4-sketchbook"
+    ],
+    "afterScrollCount": 2,
+    "product": "A4 Dot-Grid Notebook",
+    "openMs": 98,
+    "openApis": []
+  },
+  "desktop": {
+    "idleDetailPrefetches": [
+      "/api/store/products/a5-linen-notebook",
+      "/api/store/products/alu-cable-organiser",
+      "/api/store/products/a5-dot-grid-notebook",
+      "/api/store/products/alu-pencil-extender",
+      "/api/store/products/a4-dot-grid-notebook",
+      "/api/store/products/a4-sketchbook"
+    ],
+    "product": "A4 Dot-Grid Notebook",
+    "openMs": 75,
+    "openApis": []
+  },
+  "stale": {
+    "firstCardMs": 27,
+    "responsesAtCard": [],
+    "apisAtCard": [],
+    "responsesAfter": [
+      1111
+    ],
+    "apiCount": 7
+  }
+}

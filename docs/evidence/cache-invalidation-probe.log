@@ -28,7 +28,7 @@
     {
       "step": "create-category",
       "status": 201,
-      "id": 5
+      "id": 6
     },
     {
       "step": "categories-after-create",

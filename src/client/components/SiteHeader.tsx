@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import type { StoreCategory } from "../../shared/dto";
-import { api, readStoreCache } from "../lib/api";
+import { api, prefetchStorePath, readStoreCache } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { useCart } from "../lib/cart";
 import { cx, linkClass, PAGE_CONTAINER } from "./ui";
@@ -33,6 +33,10 @@ export function SiteHeader() {
       .catch(() => setCategories([]));
     return () => controller.abort();
   }, []);
+
+  const warmCategory = (slug: string) => {
+    prefetchStorePath("/api/store/products?" + new URLSearchParams({ category: slug }).toString());
+  };
 
   async function handleSignOut() {
     await signOut();
@@ -73,6 +77,9 @@ export function SiteHeader() {
             <NavLink
               key={category.id}
               to={"/products?category=" + category.slug}
+              onPointerEnter={() => warmCategory(category.slug)}
+              onPointerDown={() => warmCategory(category.slug)}
+              onFocus={() => warmCategory(category.slug)}
               className={({ isActive }) => cx(NAV_LINK, isActive && NAV_ACTIVE)}
             >
               {category.name}
@@ -170,6 +177,9 @@ export function SiteHeader() {
                 key={category.id}
                 to={"/products?category=" + category.slug}
                 onClick={() => setMenuOpen(false)}
+                onPointerEnter={() => warmCategory(category.slug)}
+                onPointerDown={() => warmCategory(category.slug)}
+                onFocus={() => warmCategory(category.slug)}
                 className={({ isActive }) => cx(MENU_ITEM, "justify-between", isActive && "font-medium")}
               >
                 {category.name}

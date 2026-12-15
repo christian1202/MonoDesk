@@ -8,7 +8,7 @@
     {
       "step": "page2-login",
       "url": "http://localhost:5173/account",
-      "ms": 68,
+      "ms": 85,
       "authApis": []
     },
     {

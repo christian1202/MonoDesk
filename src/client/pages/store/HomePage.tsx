@@ -17,7 +17,7 @@ import {
   SectionHeading,
   Skeleton,
 } from "../../components/ui";
-import { api, readStoreCache } from "../../lib/api";
+import { api, prefetchStorePath, prefetchStorePathSoon, readStoreCache } from "../../lib/api";
 import { useCart } from "../../lib/cart";
 import { formatCentavos } from "../../lib/format";
 
@@ -90,6 +90,25 @@ export function HomePage() {
   const heroProduct =
     catalog?.products.find((product) => product.slug === "brass-task-lamp") ?? catalog?.products[0] ?? null;
   const featured = catalog?.products.slice(0, 4) ?? [];
+  const heroPath = heroProduct
+    ? "/api/store/products/" + encodeURIComponent(heroProduct.slug)
+    : null;
+
+  useEffect(() => {
+    if (heroPath) {
+      prefetchStorePathSoon(heroPath);
+    }
+  }, [heroPath]);
+
+  const warmHero = () => {
+    if (heroPath) {
+      prefetchStorePath(heroPath);
+    }
+  };
+
+  const warmCategory = (slug: string) => {
+    prefetchStorePath("/api/store/products?" + new URLSearchParams({ category: slug }).toString());
+  };
 
   return (
     <div>
@@ -146,6 +165,9 @@ export function HomePage() {
             {heroProduct ? (
               <Link
                 to={"/products/" + heroProduct.slug}
+                onPointerEnter={warmHero}
+                onPointerDown={warmHero}
+                onFocus={warmHero}
                 className="absolute -bottom-5 left-4 right-4 flex items-center justify-between gap-4 rounded-surface border border-line bg-surface px-4 py-3 shadow-pop transition-colors hover:border-line-strong hover:bg-paper-deep focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent/25 sm:left-6 sm:right-auto sm:w-72"
               >
                 <span>
@@ -185,6 +207,9 @@ export function HomePage() {
                 <Link
                   key={category.id}
                   to={"/products?category=" + category.slug}
+                  onPointerEnter={() => warmCategory(category.slug)}
+                  onPointerDown={() => warmCategory(category.slug)}
+                  onFocus={() => warmCategory(category.slug)}
                   className={cx(CARD_INTERACTIVE, "group flex flex-col justify-between gap-6 p-4 sm:p-5")}
                 >
                   <span className="font-display text-lg leading-snug sm:text-xl">{category.name}</span>

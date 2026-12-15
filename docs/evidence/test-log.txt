@@ -722,3 +722,143 @@ Remote data after the probes (read with wrangler d1 execute --remote):
 - Sections 1-13 above remain the transcript of earlier releases; this
   section is the latest verification for the rating and performance
   release.
+
+15. 50-80 ms performance pass - idle prefetch, stale paint and image diagnosis (latest)
+---------------------------------------------------------------------------------------
+15.1 Changes
+- Product cards prefetch their detail on visibility: ProductCard adds an
+  IntersectionObserver (rootMargin 160px) that queues prefetchStorePathSoon
+  for its detail endpoint and disconnects after the first intersection.
+  ProductsPage marks only the first six cards (prefetchWhenVisible);
+  ProductCard defaults to on, so home and related-product cards also warm.
+  The queue waits 200 ms, runs at most 3 requests at once, holds at most
+  12 entries, skips saveData and slow-2g/2g connections, and drops the
+  queue on such connections.
+- Stale initial paint: src/client/lib/api.ts keeps expired entries for an
+  extra 60 s (catalogue) or 120 s (categories/promos). readStoreCache can
+  return that value synchronously, while the normal mount request treats
+  it as a miss and revalidates. Writes still clear the cache and broadcast
+  to other tabs.
+- Category and hero warming: SiteHeader, HomePage and ProductsPage
+  prefetch category-filtered lists on hover, pointerdown and focus;
+  HomePage also queues the hero product's detail once the catalogue has
+  loaded.
+- No server, edge-cache or static-header changes in this round. The 5 s
+  edge TTL, public JSON revalidation, 1-year hashed assets and 30-day
+  product-image cache stay as they were; a real network request remains
+  bound by its round-trip time.
+
+15.2 Local verification
+- Typecheck: npm run typecheck exit 0.
+- Build: npm run build exit 0; worker dist/monodesk/index.js 539.94 kB;
+  client index-DQtND0KD.js 431.81 kB (gzip 128.71 kB); index-DttZwN6o.css
+  59.60 kB (gzip 10.77 kB); 287 static files. Wrangler dry-run: Total
+  Upload 527.28 KiB / gzip 111.10 KiB.
+- API acceptance: npm run test:api 230 passed, 0 failed after db:reset and
+  a dev restart; docs/evidence/api-test-log.txt.
+- UI sweep: npm run test:ui EXIT 0; 172 audited pages, 79 screenshots,
+  7 widths (360/390/430/768/834/1024/1280), 0 console errors, 0 page
+  errors, 0 overflow, 0 small inputs, 0 small targets, violations none,
+  expected delete-guard 409 noise 1; review submitted/stored/titleShown.
+  docs/evidence/ui-report.json and docs/evidence/screenshots/ (79 files,
+  all matching the report) were refreshed.
+- Rating picker: .cache/run/rating-probe.mjs PASS at 390 and 1280 px:
+  default 5, hover star 3 fills 3, click 2 selects 2, ArrowRight selects
+  3, focus ring visible, 0 errors.
+- Performance probe (local): cold home 981 ms; home->products 35 ms with
+  0 API calls; first products->product 260 ms with 1 detail request;
+  back 96 ms with 3 background detail prefetches; after-hover product
+  63 ms with 0 API calls; product->home 37 ms; repeat home->products 68
+  ms and products->home 101 ms; warm full reload 853 ms; store reads
+  report x-edge-cache MISS then HIT. failures [] and errors [].
+- Prefetch/stale probe (local): at 390 px, two visible cards queued
+  a4-dot-grid-notebook and a4-sketchbook; the first tap opened in 98 ms
+  with 0 detail requests. At 1280 px, six cards queued; a programmatic
+  no-hover click opened in 75 ms with 0 detail requests. After waiting
+  16.5 s (past the 15 s catalogue TTL) with /api/store/products delayed
+  900 ms, the stale first card painted at 27 ms and the delayed list
+  response arrived at 1,111 ms. failures [] and errors [].
+- Cache invalidation and cross-tab probes passed again: categories MISS
+  then HIT; admin create/delete invalidates the next public read; private
+  and admin routes are no-store; CSP and X-Frame-Options are present on
+  hits and misses; a second tab signing in makes the first tab refetch
+  promos, categories and products. Logs: cache-invalidation-probe.log
+  and cross-tab-cache-probe.log.
+- Probe corrections: a generated regex literal failed with
+  "SyntaxError: Invalid regular expression flags"; replaced with URL
+  predicates. The prefetch/stale probe initially asserted before mounting
+  the list request; the assertion was removed.
+
+15.3 Deployment and live verification
+- npm run deploy EXIT 0 (log .cache/run/deploy.log): 15 static files
+  uploaded, 267 already uploaded, 287 read; Total Upload 527.28 KiB /
+  gzip 111.10 KiB; Worker Startup Time 25 ms; version
+  8c997dd2-c3d8-40d0-b757-88694c1f27f1 at
+  https://monodesk.flowcheck.workers.dev.
+- Live HTML references /assets/index-DQtND0KD.js and
+  /assets/index-DttZwN6o.css. Headers: HTML 200 public,max-age=0,
+  must-revalidate; hashed asset 200 public,max-age=31536000,immutable;
+  product image 200 public,max-age=2592000,
+  stale-while-revalidate=86400 (cf-cache-status HIT); public API product
+  MISS then HIT with public,max-age=0,must-revalidate; /api/auth/me 200
+  no-store; /api/admin/overview 401 no-store.
+- Live rating picker at 390, 768 and 1280 px: initial 5, hover star 3
+  fills 3, click 2 selects 2, ArrowRight selects 3, focus ring visible,
+  0 failures and 0 errors (live-rating-performance.log).
+- Live prefetch/stale probe (live-prefetch-stale-probe.log): 2 visible
+  cards prefetched at 390 px and 6 at 1280 px; mobile tap opened in
+  108 ms and desktop no-hover click in 43 ms, both with 0 detail
+  requests; the stale first card painted at 28 ms before a 900 ms
+  delayed catalogue revalidation returned at 1,088 ms.
+- Live navigation probe (live-rating-performance.log): cold full load
+  1,646 ms; home->products 23 ms with no list/category/promo/auth API;
+  first products->product 339 ms (detail request before prefetch
+  finished); back 65 ms; after-hover product 59 ms with no API calls;
+  product->home 41 ms; repeat home->products 66 ms and products->home
+  68 ms; warm full reload 1,000 ms. Background idle detail prefetches
+  occur during in-app steps and were allowed by the final probe; only
+  non-detail API calls fail it. First two probe runs failed only because
+  their assertions counted those background prefetches as failures.
+- Image cache diagnosis on the deployed origin: a cold /products visit
+  requested 87 images, all 200, p50 193 ms, p95 336 ms, slowest 577 ms,
+  all with Cache-Control public,max-age=2592000,
+  stale-while-revalidate=86400. A normal reload served 87/87 from cache
+  at 0 ms with 0 conditional requests. The attempted CDP ignoreCache /
+  Fast 3G hard-reload run still served all 87 from cache, so the exact
+  304 rows from the user's DevTools trace were not reproduced.
+- Remote data was read-only and unchanged: 90 products, 10 variants, 6
+  bundle items, 266 images, 133 reviews, 3 promos, 1 order, 1 order
+  item, 2 events, 0 returns, 2 users; order #7 ORD-20261214-ABS9 is
+  Confirmed; review #134 belongs to product 80; variant 5 and 6 stock 11;
+  graphite-rollerball-pen stock 30 and units_sold 10. No remote migration
+  or seed was run and no probe data was left behind.
+- docs/evidence/live/ still holds 55 captures; the live probe refreshed
+  its rating-picker and product-review captures. docs/evidence/
+  screenshots/ holds 79 captures matching ui-report.json.
+
+15.4 The 304 diagnosis and limits
+- The pasted DevTools rows were all 304 for 18 catalogue images, each
+  567-590 ms and 0.7-0.8 kB. A 304 has no image body: the 0.7-0.8 kB is
+  headers. The 567-590 ms matches the deterministic 562.5 ms Fast 3G
+  round-trip latency plus 5-28 ms of server time. In the live probe a
+  normal reload never revalidated: all 87 images were served from cache
+  at 0 ms. Likely causes are cached entries stored before the previous
+  release set image caching headers (a one-time migration), or DevTools
+  "Disable cache" / a hard reload forcing revalidation. This is an
+  inference: the exact 304 trace was not reproduced.
+- The 50-80 ms target is met by cached and prefetched in-app transitions
+  (23-68 ms, desktop prefetched open 43 ms, stale paint 27-28 ms), not by
+  a cold or revalidated network request: a request under Fast 3G cannot
+  finish faster than the 562.5 ms round trip, and the cold full load
+  remains 1,646 ms. Normal cached asset loads are 0 ms on reload.
+- Not covered: Chromium at emulated widths only; no Safari, Firefox or
+  physical-device run. The 3 min 53 s demo video predates this and all
+  later releases. No Service Worker, responsive image srcset variants,
+  image-grid pagination or server cache-policy change was made this
+  round. Expired browser entries can paint for up to 60 s (catalogue)
+  or 120 s (categories/promos) while revalidating; catalogue pages issue
+  up to six speculative detail requests (the queue cap is 12 and skips
+  saveData/2G). Image paths are not content-hashed, so replacing art at
+  the same path can stay cached in browsers for up to 30 days.
+- Sections 1-14 above remain the transcript of earlier releases; this
+  section is the latest verification for the 50-80 ms performance pass.
