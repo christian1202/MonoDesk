@@ -119,6 +119,8 @@ const report = {
     productReviews: {},
     paymentGrid: {},
     adminNav: {},
+    adminMenu: {},
+    adminSticky: {},
   },
   violations: [],
 };
@@ -316,26 +318,84 @@ for (const viewport of VIEWPORTS) {
     if (label === "admin-overview") {
       await page.goto(BASE + path, { waitUntil: "networkidle" });
       rows.push(await audit(page, viewport, path));
-      report.checks.adminNav[viewport.width] = await page.evaluate(() => {
-        const visible = (element) => {
-          const rect = element.getBoundingClientRect();
-          return rect.width > 0 && rect.height > 0;
+      const menuButton = page.locator('button[aria-controls="admin-mobile-nav"]').first();
+      const menuButtonVisible = (await menuButton.count()) > 0 && (await menuButton.isVisible());
+      const measureAdminNav = () =>
+        page.evaluate(() => {
+          const visible = (element) => {
+            const rect = element.getBoundingClientRect();
+            return rect.width > 0 && rect.height > 0;
+          };
+          const nav = Array.from(document.querySelectorAll('nav[aria-label="Admin"]')).find(visible) ?? null;
+          const links = nav ? Array.from(nav.querySelectorAll("a")).filter(visible) : [];
+          return {
+            navVisible: Boolean(nav),
+            links: links.length,
+            rows: new Set(links.map((link) => Math.round(link.getBoundingClientRect().top))).size,
+            allInsideViewport: nav
+              ? Array.from(nav.querySelectorAll("a")).every((link) => {
+                  const rect = link.getBoundingClientRect();
+                  return rect.left >= -1 && rect.right <= window.innerWidth + 1;
+                })
+              : false,
+            navOverflow: nav ? nav.scrollWidth - nav.clientWidth : 0,
+          };
+        });
+      if (viewport.width < 768) {
+        const before = {
+          visible: menuButtonVisible,
+          expanded: await menuButton.getAttribute("aria-expanded"),
+          label: await menuButton.getAttribute("aria-label"),
         };
-        const nav = Array.from(document.querySelectorAll('nav[aria-label="Admin"]')).find(visible) ?? null;
-        const links = nav ? Array.from(nav.querySelectorAll("a")).filter(visible) : [];
+        if (menuButtonVisible) {
+          await menuButton.click();
+          await page.waitForSelector("#admin-mobile-nav", { state: "visible", timeout: 4000 }).catch(() => undefined);
+        }
+        report.checks.adminMenu[viewport.width] = {
+          before,
+          open: {
+            visible: await page
+              .locator("#admin-mobile-nav")
+              .isVisible()
+              .catch(() => false),
+            expanded: await menuButton.getAttribute("aria-expanded"),
+            label: await menuButton.getAttribute("aria-label"),
+          },
+        };
+        report.checks.adminNav[viewport.width] = await measureAdminNav();
+        if (menuButtonVisible) {
+          await menuButton.click();
+          await page.waitForSelector("#admin-mobile-nav", { state: "hidden", timeout: 4000 }).catch(() => undefined);
+        }
+        report.checks.adminMenu[viewport.width].afterClose = {
+          visible: await page
+            .locator("#admin-mobile-nav")
+            .isVisible()
+            .catch(() => false),
+          expanded: await menuButton.getAttribute("aria-expanded"),
+          label: await menuButton.getAttribute("aria-label"),
+        };
+      } else {
+        report.checks.adminMenu[viewport.width] = { buttonVisible: menuButtonVisible };
+        report.checks.adminNav[viewport.width] = await measureAdminNav();
+      }
+      await page.evaluate(() => window.scrollTo(0, 600));
+      await page.waitForTimeout(150);
+      report.checks.adminSticky[viewport.width] = await page.evaluate(() => {
+        const aside = document.querySelector("aside");
+        const button = document.querySelector('button[aria-controls="admin-mobile-nav"]');
+        const rect = aside?.getBoundingClientRect();
+        const buttonRect = button?.getBoundingClientRect();
         return {
-          navVisible: Boolean(nav),
-          links: links.length,
-          rows: new Set(links.map((link) => Math.round(link.getBoundingClientRect().top))).size,
-          allInsideViewport: nav
-            ? Array.from(nav.querySelectorAll("a")).every((link) => {
-                const rect = link.getBoundingClientRect();
-                return rect.left >= -1 && rect.right <= window.innerWidth + 1;
-              })
-            : false,
-          navOverflow: nav ? nav.scrollWidth - nav.clientWidth : 0,
+          scrollY: Math.round(window.scrollY),
+          asideTop: rect ? Math.round(rect.top) : null,
+          asideVisible: Boolean(rect && rect.height > 0 && rect.bottom > 0),
+          buttonVisible: Boolean(buttonRect && buttonRect.width > 0 && buttonRect.height > 0),
+          maxScroll: Math.max(0, document.documentElement.scrollHeight - window.innerHeight),
         };
       });
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.waitForTimeout(100);
       if (viewport.width === 1280) {
         report.checks.adminOverview = await page.evaluate(() => {
           const alertsSection = document.getElementById("alerts-heading")?.closest("section") ?? null;
@@ -1390,7 +1450,35 @@ for (const width of widths) {
   if (!nav || !nav.navVisible || nav.links !== 8 || !nav.allInsideViewport || nav.navOverflow > 1) {
     report.violations.push("the admin navigation is clipped or missing sections at " + width + "px");
   } else if (width < 768 && nav.rows !== 2) {
-    report.violations.push("the admin mobile navigation is not a two-row grid at " + width + "px");
+    report.violations.push("the admin mobile menu is not a two-row grid at " + width + "px");
+  }
+  const menu = report.checks.adminMenu[width];
+  const sticky = report.checks.adminSticky[width];
+  if (width < 768) {
+    if (!menu?.before?.visible || menu.before.expanded !== "false" || menu.before.label !== "Open admin menu") {
+      report.violations.push("the admin mobile menu button is missing or mislabelled at " + width + "px");
+    }
+    if (!menu?.open?.visible || menu.open.expanded !== "true" || menu.open.label !== "Close admin menu") {
+      report.violations.push("the admin hamburger did not open a labelled menu at " + width + "px");
+    }
+    if (
+      !menu?.afterClose ||
+      menu.afterClose.visible ||
+      menu.afterClose.expanded !== "false" ||
+      menu.afterClose.label !== "Open admin menu"
+    ) {
+      report.violations.push("the admin mobile menu did not close cleanly at " + width + "px");
+    }
+    if (!sticky || sticky.scrollY < 100 || sticky.asideTop !== 0 || !sticky.asideVisible || !sticky.buttonVisible) {
+      report.violations.push("the admin mobile bar did not stay pinned while scrolling at " + width + "px");
+    }
+  } else {
+    if (menu?.buttonVisible) {
+      report.violations.push("the admin mobile menu button is shown on desktop at " + width + "px");
+    }
+    if (!sticky || sticky.asideTop !== 0 || !sticky.asideVisible) {
+      report.violations.push("the admin sidebar did not stay pinned while scrolling at " + width + "px");
+    }
   }
 }
 
@@ -1528,6 +1616,8 @@ console.log(
 );
 console.log("header icons:", JSON.stringify(report.checks.headerIcons));
 console.log("maps:", JSON.stringify(report.checks.maps));
+console.log("admin menu:", JSON.stringify(report.checks.adminMenu));
+console.log("admin sticky:", JSON.stringify(report.checks.adminSticky));
 console.log("admin orders:", JSON.stringify(report.checks.adminOrders));
 console.log("admin overview:", JSON.stringify(report.checks.adminOverview));
 console.log("admin products:", JSON.stringify(report.checks.adminProducts));

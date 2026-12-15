@@ -1190,3 +1190,101 @@ recorded as remaining gaps rather than regressions.
   status-event collision or SQL pagination parity for bundle/variant rows.
 - No remote migration or seed was run; the protected live order
   ORD-20261214-ABS9 and review #134 were not modified.
+
+
+================================================================================
+18. Admin sticky bar and mobile hamburger (2026-12-15)
+================================================================================
+
+18.1 What changed
+
+- AdminLayout.tsx: below md, the eight-section workspace grid no longer sits
+  inline above the page. A sticky dark top bar (aside sticky top-0 z-40) holds
+  the brand, the Console badge and a 44 px hamburger labelled "Open admin
+  menu"/"Close admin menu" with aria-expanded and aria-controls. The panel is
+  mounted below the bar (id admin-mobile-nav, hidden until open) and contains
+  the same two-row 4x2 workspace grid and account row. Escape closes it and
+  returns focus to the button; a pathname change closes it. The panel scrolls
+  within the viewport if needed. At md+ the existing 256 px sidebar is
+  unchanged and remains sticky; the mobile button is hidden. Shared helpers
+  AdminBrand, ConsoleBadge, HamburgerIcon, AdminNav and AdminAccount keep the
+  mobile and desktop variants on one implementation.
+- scripts/ui-check.mjs: records adminMenu (before, open, afterClose; desktop
+  buttonVisible false) and adminSticky (scroll 600, asideTop 0, asideVisible,
+  buttonVisible) and adds violations for the labels, expanded state, open
+  panel, Escape/focus, navigation close and sticky bar. The existing adminNav
+  checks still require 8 links, 2 rows below 768 px, viewport fit and no
+  overflow.
+- .cache/run/admin-nav-probe.mjs: focused Playwright probe at 440x956,
+  390x844, 768x1024 and 1280x900. Asserts the 44 px button label/expanded
+  state, hidden then open panel, 8 links in 2 rows, account email, panel below
+  the bar, no horizontal overflow, Escape returning focus, scroll 700 keeping
+  aside at top with the button visible, navigation closing the menu, and the
+  unchanged sticky desktop sidebar. Captures closed/open/scrolled mobile
+  shots and desktop/tablet shots.
+
+18.2 Local verification
+
+- npm run typecheck (worker, app, node) exit 0; npm run lint 0 warnings/0
+  errors across 119 files; npm run format:check passed; test:cart 58 passed/0
+  failed; test:cache 43 passed/0 failed; API suite 235 passed/0 failed on a
+  fresh local reset (docs/evidence/api-test-log.txt).
+- Build: entry index-DmpAMuYA.js 354.84 kB / gzip 109.73 kB; CSS
+  index-Jt4SqjGd.css 60.23 kB / gzip 10.86 kB; worker dist/monodesk/index.js
+  554.79 kB. The CSS grew slightly from the layout edits; the entry script and
+  worker sizes are unchanged from section 17.
+- Full UI sweep: 172 audited pages at seven widths (360..1280), 79 screenshots,
+  0 console errors, 0 page errors, 91 navigation-aborted failed requests and 0
+  non-navigation failed requests, 0 overflow, 0 small inputs, 0 small targets,
+  violations none. The new checks recorded adminMenu before/open/afterClose
+  at 360/390/430 (Open admin menu -> close -> hidden; desktop buttonVisible
+  false) and adminSticky asideTop 0/asideVisible true at all widths (hamburger
+  visible at 360/390/430). Report copied to docs/evidence/ui-report.json.
+- Focused admin probe: exit 0, failures [], errors [] against local dev after
+  the UI sweep. Screenshots .cache/run/admin-nav-440-open.png and
+  admin-nav-440-scrolled.png reviewed: the opened bar shows the X icon and
+  the two-row grid plus the account row; the scrolled capture shows the bar
+  pinned with content slid underneath. Local log in
+  docs/evidence/admin-nav-probe.log.
+
+18.3 Deployment and live verification
+
+- Deploy: XDG_CONFIG_HOME=$PWD/.cache/xdg WRANGLER_LOG_PATH=$PWD/.cache/wrangler
+  npm run deploy, exit 0. Version ID ddba861e-15c1-4c75-8b7e-a2d56e602689 at
+  https://monodesk.flowcheck.workers.dev. Wrangler read 833 static files and
+  uploaded 37 (796 already uploaded): Total Upload 541.79 KiB / gzip 114.76
+  KiB, Worker Startup 14 ms. Build: entry index-DmpAMuYA.js 354.84/109.73 kB,
+  CSS index-Jt4SqjGd.css 60.23/10.86 kB, worker 554.79 kB. No remote migration
+  or seed.
+- Live headers/assets: HTML 200 with public,max-age=0,must-revalidate
+  referencing assets/index-DmpAMuYA.js and assets/index-Jt4SqjGd.css;
+  /api/auth/me 200 no-store.
+- Live admin probe (BASE=https://monodesk.flowcheck.workers.dev): exit 0,
+  failures [], errors []. Same assertions at 440x956, 390x844, 768x1024 and
+  1280x900; 440 and 390 menu opens, Escape/focus, sticky scroll and navigation
+  close passed; 768 desktop sidebar displayed without the mobile button. Seven
+  new captures added to docs/evidence/live/:
+  live-390-admin-menu-{closed,open,scrolled}.png,
+  live-440-admin-menu-{closed,open,scrolled}.png and
+  live-768-admin-nav.png. Log: docs/evidence/live-admin-nav-probe.log. The
+  live run only signed in and navigated the admin console; no order, review or
+  catalogue write was made.
+- Remote D1 read-only (one aggregate SELECT, 514 rows read, 0 rows written,
+  changed_db false): products 90, variants 10, bundle_items 6, product_images
+  266, reviews 133, promo_codes 3, orders 1, order_items 1, order_events 2,
+  order_returns 0, users 2; order #7 ORD-20261214-ABS9 Confirmed; review #134
+  product 80 rating 5; variants 5 and 6 stock 11;
+  graphite-rollerball-pen stock 30 units_sold 10. Protected live data
+  unchanged.
+
+18.4 Limits
+
+- The mobile menu is a disclosure panel, not a modal dialog: it does not trap
+  focus or lock background scroll. Escape closes it and returns focus to the
+  trigger; its links and account actions remain keyboard reachable. At md+
+  the sidebar keeps its previous sticky layout; only the sub-md presentation
+  changed.
+- No route content, API, schema or data changed; no remote migration or seed
+  was run. Screenshots and the UI sweep reflect a local seeded database. The
+  entry script remains 109.73 kB gzip against the 90 kB target; deferred items
+  from 17.5 still stand.

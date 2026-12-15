@@ -64,6 +64,148 @@ function NavGlyph({ d }: { d: string }) {
   );
 }
 
+const ADMIN_MOBILE_MENU_ID = "admin-mobile-nav";
+
+function AdminBrand() {
+  return (
+    <Link to="/admin/overview" className="inline-flex items-center gap-2.5 font-display text-xl leading-none">
+      <span
+        aria-hidden="true"
+        className="grid size-8 place-items-center rounded-control bg-paper/10 font-sans text-xs font-medium tracking-[0.08em] text-paper"
+      >
+        M
+      </span>
+      <span>
+        MonoDesk<span className="text-accent">.</span>
+      </span>
+    </Link>
+  );
+}
+
+function ConsoleBadge() {
+  return (
+    <span className="rounded-pill border border-paper/25 px-2 py-0.5 text-[9px] uppercase tracking-[0.16em] text-paper/70">
+      Console
+    </span>
+  );
+}
+
+function HamburgerIcon({ open }: { open: boolean }) {
+  return (
+    <span className="relative block h-3 w-4">
+      <span
+        className={cx("absolute left-0 h-px w-4 bg-current transition-transform", open ? "top-1.5 rotate-45" : "top-0")}
+      />
+      <span className={cx("absolute left-0 top-1.5 h-px w-4 bg-current transition-opacity", open && "opacity-0")} />
+      <span
+        className={cx(
+          "absolute left-0 h-px w-4 bg-current transition-transform",
+          open ? "top-1.5 -rotate-45" : "top-3",
+        )}
+      />
+    </span>
+  );
+}
+
+function AdminNav({ variant }: { variant: "sidebar" | "grid" }) {
+  const sidebar = variant === "sidebar";
+  return (
+    <nav aria-label="Admin" className={sidebar ? "hidden px-3 md:block" : "px-3 py-3"}>
+      <p
+        className={cx(
+          "pb-2 text-[10px] font-medium uppercase tracking-[0.2em] text-paper/40",
+          sidebar ? "px-3" : "px-1",
+        )}
+      >
+        Workspace
+      </p>
+      <ul className={sidebar ? "space-y-1" : "grid grid-cols-4 gap-1"}>
+        {NAV.map((item) => (
+          <li key={item.to} className={sidebar ? undefined : "min-w-0"}>
+            <NavLink
+              to={item.to}
+              className={({ isActive }) =>
+                cx(
+                  sidebar
+                    ? "group flex items-center gap-3 rounded-control px-3 py-2.5 text-sm transition-colors"
+                    : "flex min-h-[3.75rem] flex-col items-center justify-center gap-1.5 rounded-control px-1 py-2 text-center text-[11px] leading-tight transition-colors",
+                  isActive
+                    ? sidebar
+                      ? "bg-paper text-ink shadow-card"
+                      : "bg-paper text-ink"
+                    : "text-paper/65 hover:bg-paper/10 hover:text-paper",
+                )
+              }
+            >
+              {({ isActive }) => (
+                <>
+                  <span
+                    className={cx(
+                      sidebar && "transition-colors",
+                      isActive ? "text-accent" : sidebar ? "text-paper/45 group-hover:text-paper/80" : "text-paper/45",
+                    )}
+                  >
+                    <NavGlyph d={item.icon} />
+                  </span>
+                  <span className={sidebar ? "flex-1" : "whitespace-nowrap"}>{item.label}</span>
+                  {sidebar && isActive ? <span aria-hidden="true" className="size-1.5 rounded-pill bg-accent" /> : null}
+                </>
+              )}
+            </NavLink>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
+function AdminAccount({
+  email,
+  initial,
+  signingOut,
+  onSignOut,
+}: {
+  email: string;
+  initial: string;
+  signingOut: boolean;
+  onSignOut: () => void;
+}) {
+  return (
+    <div className="border-t border-paper/10 px-4 py-3 text-xs md:px-5 md:py-5">
+      <div className="flex items-center gap-3 md:block md:space-y-3">
+        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+          <span
+            aria-hidden="true"
+            className="grid size-8 shrink-0 place-items-center rounded-pill bg-paper/10 text-[11px] font-medium text-paper/80"
+          >
+            {initial}
+          </span>
+          <div className="min-w-0">
+            <p className="hidden text-paper/50 md:block">Signed in as</p>
+            <p className="truncate text-paper/90">{email}</p>
+          </div>
+        </div>
+        <div className="flex shrink-0 items-center gap-x-3 md:flex-wrap md:gap-x-4 md:gap-y-1 md:pt-1">
+          <Link
+            to="/"
+            className="inline-flex min-h-11 items-center text-paper/70 underline underline-offset-4 hover:text-paper sm:min-h-0"
+          >
+            View store
+          </Link>
+          <button
+            type="button"
+            onClick={onSignOut}
+            disabled={signingOut}
+            className="inline-flex min-h-11 items-center text-paper/70 underline underline-offset-4 hover:text-paper disabled:opacity-50 sm:min-h-0"
+          >
+            {signingOut ? "Signing out" : "Sign out"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function AdminLayout() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -72,6 +214,8 @@ export default function AdminLayout() {
   >({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [signingOut, setSigningOut] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
   // Keep the path in a ref so the session check below can redirect after a 401
   // without depending on the route. The old dependency on location.pathname made
   // every admin click tear the page down, re-check /api/admin/me and remount the
@@ -83,6 +227,22 @@ export default function AdminLayout() {
   // session check. The ref always holds the current navigator.
   const navigateRef = useRef(navigate);
   navigateRef.current = navigate;
+
+  // Close the mobile menu whenever a link changes the route.
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setMenuOpen(false);
+      menuButtonRef.current?.focus();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [menuOpen]);
 
   useEffect(() => {
     let active = true;
@@ -174,117 +334,43 @@ export default function AdminLayout() {
 
   return (
     <div className="flex min-h-dvh flex-col bg-paper md:flex-row">
-      <aside className="flex flex-col justify-between border-b border-paper/10 bg-ink text-paper md:sticky md:top-0 md:h-dvh md:w-64 md:shrink-0 md:overflow-y-auto md:border-b-0 md:border-r">
-        <div>
-          <div className="flex items-center justify-between gap-3 px-5 pb-5 pt-6">
-            <Link to="/admin/overview" className="inline-flex items-center gap-2.5 font-display text-xl leading-none">
-              <span
-                aria-hidden="true"
-                className="grid size-8 place-items-center rounded-control bg-paper/10 font-sans text-xs font-medium tracking-[0.08em] text-paper"
-              >
-                M
-              </span>
-              <span>
-                MonoDesk<span className="text-accent">.</span>
-              </span>
-            </Link>
-            <span className="rounded-pill border border-paper/25 px-2 py-0.5 text-[9px] uppercase tracking-[0.16em] text-paper/70">
-              Console
-            </span>
-          </div>
-          <nav aria-label="Admin" className="hidden px-3 md:block">
-            <p className="px-3 pb-2 text-[10px] font-medium uppercase tracking-[0.2em] text-paper/40">Workspace</p>
-            <ul className="space-y-1">
-              {NAV.map((item) => (
-                <li key={item.to}>
-                  <NavLink
-                    to={item.to}
-                    className={({ isActive }) =>
-                      cx(
-                        "group flex items-center gap-3 rounded-control px-3 py-2.5 text-sm transition-colors",
-                        isActive ? "bg-paper text-ink shadow-card" : "text-paper/65 hover:bg-paper/10 hover:text-paper",
-                      )
-                    }
-                  >
-                    {({ isActive }) => (
-                      <>
-                        <span
-                          className={cx(
-                            "transition-colors",
-                            isActive ? "text-accent" : "text-paper/45 group-hover:text-paper/80",
-                          )}
-                        >
-                          <NavGlyph d={item.icon} />
-                        </span>
-                        <span className="flex-1">{item.label}</span>
-                        {isActive ? <span aria-hidden="true" className="size-1.5 rounded-pill bg-accent" /> : null}
-                      </>
-                    )}
-                  </NavLink>
-                </li>
-              ))}
-            </ul>
-          </nav>
-          <nav aria-label="Admin" className="border-t border-paper/10 px-3 py-3 md:hidden">
-            <p className="px-1 pb-2 text-[10px] font-medium uppercase tracking-[0.2em] text-paper/40">Workspace</p>
-            <ul className="grid grid-cols-4 gap-1">
-              {NAV.map((item) => (
-                <li key={item.to} className="min-w-0">
-                  <NavLink
-                    to={item.to}
-                    className={({ isActive }) =>
-                      cx(
-                        "flex min-h-[3.75rem] flex-col items-center justify-center gap-1.5 rounded-control px-1 py-2 text-center text-[11px] leading-tight transition-colors",
-                        isActive ? "bg-paper text-ink" : "text-paper/65 hover:bg-paper/10 hover:text-paper",
-                      )
-                    }
-                  >
-                    {({ isActive }) => (
-                      <>
-                        <span className={isActive ? "text-accent" : "text-paper/45"}>
-                          <NavGlyph d={item.icon} />
-                        </span>
-                        <span className="whitespace-nowrap">{item.label}</span>
-                      </>
-                    )}
-                  </NavLink>
-                </li>
-              ))}
-            </ul>
-          </nav>
-        </div>
-
-        <div className="border-t border-paper/10 px-4 py-3 text-xs md:px-5 md:py-5">
-          <div className="flex items-center gap-3 md:block md:space-y-3">
-            <div className="flex min-w-0 flex-1 items-center gap-2.5">
-              <span
-                aria-hidden="true"
-                className="grid size-8 shrink-0 place-items-center rounded-pill bg-paper/10 text-[11px] font-medium text-paper/80"
-              >
-                {initial}
-              </span>
-              <div className="min-w-0">
-                <p className="hidden text-paper/50 md:block">Signed in as</p>
-                <p className="truncate text-paper/90">{state.email}</p>
-              </div>
-            </div>
-            <div className="flex shrink-0 items-center gap-x-3 md:flex-wrap md:gap-x-4 md:gap-y-1 md:pt-1">
-              <Link
-                to="/"
-                className="inline-flex min-h-11 items-center text-paper/70 underline underline-offset-4 hover:text-paper sm:min-h-0"
-              >
-                View store
-              </Link>
+      <aside className="sticky top-0 z-40 flex flex-col justify-between border-b border-paper/10 bg-ink text-paper md:h-dvh md:w-64 md:shrink-0 md:overflow-y-auto md:border-b-0 md:border-r">
+        <div className="relative md:hidden">
+          <div className="flex items-center justify-between gap-3 px-5 py-4">
+            <AdminBrand />
+            <div className="flex items-center gap-1.5">
+              <ConsoleBadge />
               <button
+                ref={menuButtonRef}
                 type="button"
-                onClick={signOut}
-                disabled={signingOut}
-                className="inline-flex min-h-11 items-center text-paper/70 underline underline-offset-4 hover:text-paper disabled:opacity-50 sm:min-h-0"
+                aria-expanded={menuOpen}
+                aria-controls={ADMIN_MOBILE_MENU_ID}
+                aria-label={menuOpen ? "Close admin menu" : "Open admin menu"}
+                onClick={() => setMenuOpen((open) => !open)}
+                className="inline-flex size-11 items-center justify-center rounded-control text-paper transition-colors hover:bg-paper/10 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent/40"
               >
-                {signingOut ? "Signing out" : "Sign out"}
+                <HamburgerIcon open={menuOpen} />
               </button>
             </div>
           </div>
+          <div
+            id={ADMIN_MOBILE_MENU_ID}
+            hidden={!menuOpen}
+            className="absolute inset-x-0 top-full z-50 max-h-[calc(100dvh-4.75rem)] overflow-y-auto overscroll-contain border-y border-paper/10 bg-ink"
+          >
+            <AdminNav variant="grid" />
+            <AdminAccount email={state.email} initial={initial} signingOut={signingOut} onSignOut={signOut} />
+          </div>
+        </div>
+        <div className="hidden md:flex md:min-h-0 md:flex-1 md:flex-col md:justify-between">
+          <div>
+            <div className="flex items-center justify-between gap-3 px-5 pb-5 pt-6">
+              <AdminBrand />
+              <ConsoleBadge />
+            </div>
+            <AdminNav variant="sidebar" />
+          </div>
+          <AdminAccount email={state.email} initial={initial} signingOut={signingOut} onSignOut={signOut} />
         </div>
       </aside>
 
