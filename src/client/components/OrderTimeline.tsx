@@ -57,9 +57,7 @@ export function OrderTimeline({ events, showInternal = false }: OrderTimelinePro
           <div
             className={cx(
               "space-y-2 rounded-surface border p-3.5",
-              event.isCustomerVisible
-                ? "border-line bg-surface"
-                : "border-dashed border-line-strong bg-paper-deep/70",
+              event.isCustomerVisible ? "border-line bg-surface" : "border-dashed border-line-strong bg-paper-deep/70",
             )}
           >
             <div className="flex flex-wrap items-center gap-2">

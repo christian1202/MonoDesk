@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
-import type { StoreCategory } from "../../shared/dto";
-import { api, prefetchStorePath, readStoreCache } from "../lib/api";
+import { prefetchStorePath } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { useCart } from "../lib/cart";
+import { storePagePrefetchHandlers } from "../lib/store-routes";
+import { useStoreCategories } from "../lib/use-store-categories";
 import { cx, linkClass, PAGE_CONTAINER } from "./ui";
 import { CartIcon, UserIcon } from "./icons";
 
@@ -16,23 +17,17 @@ const MENU_ITEM =
   "flex min-h-11 items-center gap-2 rounded-control border-b border-line py-3 text-sm text-ink transition-colors hover:text-accent focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent/25";
 const DROPDOWN_ITEM =
   "flex min-h-11 w-full items-center px-4 text-left text-sm text-ink-soft transition-colors hover:bg-paper-deep hover:text-ink focus-visible:bg-paper-deep focus-visible:text-ink focus-visible:outline-none";
+const ACCOUNT_UNAVAILABLE_LABEL = "Account unavailable";
+const ACCOUNT_UNAVAILABLE_MESSAGE = "We could not load your account right now.";
+const RETRY_LABEL = "Try again";
 
 export function SiteHeader() {
   const { totalQuantity } = useCart();
-  const { user, loading, signOut } = useAuth();
+  const { status, user, signOut, retry } = useAuth();
   const navigate = useNavigate();
-  const [categories, setCategories] = useState<StoreCategory[]>(
-    () => readStoreCache<{ categories: StoreCategory[] }>("/api/store/categories")?.categories ?? [],
-  );
+  const { categories } = useStoreCategories();
   const [menuOpen, setMenuOpen] = useState(false);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    api<{ categories: StoreCategory[] }>("/api/store/categories", { signal: controller.signal })
-      .then((body) => setCategories(body.categories))
-      .catch(() => setCategories([]));
-    return () => controller.abort();
-  }, []);
+  const accountPage = user ? "AccountPage" : "LoginPage";
 
   const warmCategory = (slug: string) => {
     prefetchStorePath("/api/store/products?" + new URLSearchParams({ category: slug }).toString());
@@ -88,21 +83,25 @@ export function SiteHeader() {
         </nav>
 
         <div className="flex items-center gap-1">
-          {loading ? null : user ? (
+          {status === "loading" ? null : user ? (
             <details className="group relative hidden lg:block">
               <summary className="flex h-11 cursor-pointer list-none items-center gap-2 rounded-control pl-1 pr-3 text-[11px] font-medium uppercase tracking-[0.18em] text-ink transition-colors hover:bg-paper-deep focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent/25 [&::-webkit-details-marker]:hidden">
-                <span className="grid size-8 place-items-center rounded-pill bg-ink text-paper"><UserIcon className="size-4" /></span>
-                <span className="hidden max-w-24 truncate normal-case tracking-normal xl:inline">{user.name.split(" ")[0]}</span>
+                <span className="grid size-8 place-items-center rounded-pill bg-ink text-paper">
+                  <UserIcon className="size-4" />
+                </span>
+                <span className="hidden max-w-24 truncate normal-case tracking-normal xl:inline">
+                  {user.name.split(" ")[0]}
+                </span>
               </summary>
               <div className="absolute right-0 top-12 w-56 overflow-hidden rounded-surface border border-line bg-surface shadow-pop">
                 <div className="border-b border-line px-4 py-3">
                   <p className="truncate text-sm font-medium text-ink">{user.name}</p>
                   <p className="truncate text-xs text-muted">{user.email}</p>
                 </div>
-                <Link to="/account" className={DROPDOWN_ITEM}>
+                <Link to="/account" {...storePagePrefetchHandlers("AccountPage")} className={DROPDOWN_ITEM}>
                   Profile and orders
                 </Link>
-                <Link to="/track-order" className={DROPDOWN_ITEM}>
+                <Link to="/track-order" {...storePagePrefetchHandlers("TrackOrderPage")} className={DROPDOWN_ITEM}>
                   Track an order
                 </Link>
                 <button type="button" onClick={handleSignOut} className={DROPDOWN_ITEM}>
@@ -110,9 +109,21 @@ export function SiteHeader() {
                 </button>
               </div>
             </details>
+          ) : status === "unavailable" ? (
+            <div className="hidden items-center gap-2 lg:flex" role="status">
+              <span className="text-xs text-muted">{ACCOUNT_UNAVAILABLE_LABEL}</span>
+              <button
+                type="button"
+                onClick={() => void retry()}
+                className={cx("inline-flex min-h-11 items-center text-xs font-medium text-ink", linkClass)}
+              >
+                {RETRY_LABEL}
+              </button>
+            </div>
           ) : (
             <Link
               to="/login"
+              {...storePagePrefetchHandlers("LoginPage")}
               className="hidden h-11 items-center gap-2 whitespace-nowrap rounded-control px-3 text-[11px] font-medium uppercase tracking-[0.18em] text-ink transition-colors hover:bg-paper-deep focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent/25 lg:inline-flex"
             >
               <UserIcon className="size-4" />
@@ -120,16 +131,29 @@ export function SiteHeader() {
             </Link>
           )}
 
-          <Link
-            to={user ? "/account" : "/login"}
-            aria-label={user ? "Your account" : "Sign in"}
-            className={cx(ICON_BUTTON, "lg:hidden")}
-          >
-            <UserIcon className="size-5" />
-          </Link>
+          {status === "unavailable" ? (
+            <button
+              type="button"
+              onClick={() => void retry()}
+              aria-label="Retry loading your account"
+              className={cx(ICON_BUTTON, "lg:hidden")}
+            >
+              <UserIcon className="size-5" />
+            </button>
+          ) : (
+            <Link
+              to={user ? "/account" : "/login"}
+              {...storePagePrefetchHandlers(accountPage)}
+              aria-label={user ? "Your account" : "Sign in"}
+              className={cx(ICON_BUTTON, "lg:hidden")}
+            >
+              <UserIcon className="size-5" />
+            </Link>
+          )}
 
           <Link
             to="/cart"
+            {...storePagePrefetchHandlers("CartPage")}
             aria-label={"Cart, " + totalQuantity + (totalQuantity === 1 ? " item" : " items")}
             className="relative inline-flex h-11 items-center gap-1.5 rounded-control px-2.5 text-[11px] font-medium uppercase tracking-[0.18em] text-ink transition-colors hover:bg-paper-deep focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent/25 sm:gap-2 sm:px-3"
           >
@@ -150,11 +174,22 @@ export function SiteHeader() {
           >
             <span className="relative block h-3 w-4">
               <span
-                className={cx("absolute left-0 h-px w-4 bg-current transition-transform", menuOpen ? "top-1.5 rotate-45" : "top-0")}
+                className={cx(
+                  "absolute left-0 h-px w-4 bg-current transition-transform",
+                  menuOpen ? "top-1.5 rotate-45" : "top-0",
+                )}
               />
-              <span className={cx("absolute left-0 top-1.5 h-px w-4 bg-current transition-opacity", menuOpen && "opacity-0")} />
               <span
-                className={cx("absolute left-0 h-px w-4 bg-current transition-transform", menuOpen ? "top-1.5 -rotate-45" : "top-3")}
+                className={cx(
+                  "absolute left-0 top-1.5 h-px w-4 bg-current transition-opacity",
+                  menuOpen && "opacity-0",
+                )}
+              />
+              <span
+                className={cx(
+                  "absolute left-0 h-px w-4 bg-current transition-transform",
+                  menuOpen ? "top-1.5 -rotate-45" : "top-3",
+                )}
               />
             </span>
           </button>
@@ -162,7 +197,11 @@ export function SiteHeader() {
       </div>
 
       {menuOpen ? (
-        <nav id="mobile-menu" className="max-h-[calc(100dvh-6rem)] overflow-y-auto overscroll-contain border-t border-line bg-paper lg:hidden" aria-label="Store">
+        <nav
+          id="mobile-menu"
+          className="max-h-[calc(100dvh-6rem)] overflow-y-auto overscroll-contain border-t border-line bg-paper lg:hidden"
+          aria-label="Store"
+        >
           <div className={cx(PAGE_CONTAINER, "pb-4 pt-2")}>
             <NavLink
               to="/products"
@@ -195,6 +234,7 @@ export function SiteHeader() {
                   <div className="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-sm">
                     <Link
                       to="/account"
+                      {...storePagePrefetchHandlers("AccountPage")}
                       onClick={() => setMenuOpen(false)}
                       className={cx("inline-flex min-h-11 items-center font-medium text-ink", linkClass)}
                     >
@@ -202,6 +242,7 @@ export function SiteHeader() {
                     </Link>
                     <Link
                       to="/track-order"
+                      {...storePagePrefetchHandlers("TrackOrderPage")}
                       onClick={() => setMenuOpen(false)}
                       className={cx("inline-flex min-h-11 items-center text-ink", linkClass)}
                     >
@@ -216,12 +257,24 @@ export function SiteHeader() {
                     </button>
                   </div>
                 </div>
+              ) : status === "unavailable" ? (
+                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+                  <span className="text-sm text-muted">{ACCOUNT_UNAVAILABLE_MESSAGE}</span>
+                  <button
+                    type="button"
+                    onClick={() => void retry()}
+                    className={cx("inline-flex min-h-11 items-center font-medium text-ink", linkClass)}
+                  >
+                    {RETRY_LABEL}
+                  </button>
+                </div>
               ) : (
                 <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
                   <span className="text-sm text-muted">Have an account?</span>
                   <span className="flex items-center gap-4 text-sm">
                     <Link
                       to="/login"
+                      {...storePagePrefetchHandlers("LoginPage")}
                       onClick={() => setMenuOpen(false)}
                       className={cx("inline-flex min-h-11 items-center font-medium text-ink", linkClass)}
                     >
@@ -229,6 +282,7 @@ export function SiteHeader() {
                     </Link>
                     <Link
                       to="/register"
+                      {...storePagePrefetchHandlers("RegisterPage")}
                       onClick={() => setMenuOpen(false)}
                       className={cx("inline-flex min-h-11 items-center text-ink", linkClass)}
                     >

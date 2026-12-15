@@ -116,8 +116,8 @@ export function ConfirmationPage() {
               Thank you, {order.customerName.split(" ")[0]}.
             </h1>
             <p className="mt-3 text-sm leading-relaxed text-muted">
-              Your order is saved and the stock is reserved. Keep the order number below for tracking; the timeline
-              on this page shows updates from the studio.
+              Your order is saved and the stock is reserved. Keep the order number below for tracking; the timeline on
+              this page shows updates from the studio.
             </p>
           </div>
           <div className="flex flex-wrap gap-3 md:shrink-0">
@@ -180,9 +180,7 @@ export function ConfirmationPage() {
               </div>
               {order.discountCentavos > 0 ? (
                 <div className="flex items-center justify-between gap-4">
-                  <dt className="text-muted">
-                    {order.promoCode ? "Promo " + order.promoCode : "Promo discount"}
-                  </dt>
+                  <dt className="text-muted">{order.promoCode ? "Promo " + order.promoCode : "Promo discount"}</dt>
                   <dd className="tabular-nums text-[#3f6b52]">− {formatCentavos(order.discountCentavos)}</dd>
                 </div>
               ) : null}
@@ -192,8 +190,8 @@ export function ConfirmationPage() {
               </div>
             </dl>
             <p className="mt-4 rounded-surface bg-paper-deep px-3 py-2 text-xs leading-relaxed text-muted">
-              Prices and product names on this order are frozen at the moment of purchase, even if the catalogue
-              changes later.
+              Prices and product names on this order are frozen at the moment of purchase, even if the catalogue changes
+              later.
             </p>
           </section>
 

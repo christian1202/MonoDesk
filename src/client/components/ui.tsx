@@ -76,8 +76,7 @@ const BUTTON_SIZES: Record<ButtonSize, string> = {
   lg: "h-12 min-h-12 px-6 text-[15px]",
 };
 
-const BUTTON_BASE =
-  `inline-flex items-center justify-center gap-2 rounded-control font-medium tracking-wide transition-[background-color,border-color,color] duration-150 ${FOCUS_RING} disabled:cursor-not-allowed disabled:opacity-50`;
+const BUTTON_BASE = `inline-flex items-center justify-center gap-2 rounded-control font-medium tracking-wide transition-[background-color,border-color,color] duration-150 ${FOCUS_RING} disabled:cursor-not-allowed disabled:opacity-50`;
 
 interface ButtonStyleOptions {
   variant?: ButtonVariant;
@@ -103,14 +102,11 @@ export function Button({
   className,
   disabled,
   children,
+  type = "button",
   ...rest
 }: ButtonProps) {
   return (
-    <button
-      className={buttonClass({ variant, size, className })}
-      disabled={disabled || loading}
-      {...rest}
-    >
+    <button type={type} className={buttonClass({ variant, size, className })} disabled={disabled || loading} {...rest}>
       {loading ? <Spinner className="size-3.5" /> : null}
       {children}
     </button>
@@ -121,7 +117,10 @@ export function Spinner({ className }: { className?: string }) {
   return (
     <span
       aria-hidden="true"
-      className={cx("inline-block size-4 animate-spin rounded-pill border-2 border-current border-t-transparent", className)}
+      className={cx(
+        "inline-block size-4 animate-spin rounded-pill border-2 border-current border-t-transparent",
+        className,
+      )}
     />
   );
 }
@@ -231,7 +230,10 @@ const ALERT_TONES: Record<AlertTone, string> = {
 
 export function Alert({ tone = "info", title, children }: { tone?: AlertTone; title?: string; children?: ReactNode }) {
   return (
-    <div className={cx("rounded-surface border px-4 py-3 text-sm leading-relaxed", ALERT_TONES[tone])} role={tone === "error" ? "alert" : undefined}>
+    <div
+      className={cx("rounded-surface border px-4 py-3 text-sm leading-relaxed", ALERT_TONES[tone])}
+      role={tone === "error" ? "alert" : undefined}
+    >
       {title ? <p className="mb-1 font-medium">{title}</p> : null}
       {children}
     </div>
@@ -240,9 +242,7 @@ export function Alert({ tone = "info", title, children }: { tone?: AlertTone; ti
 
 export function ErrorNotice({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
   const message =
-    error instanceof ApiError
-      ? error.message
-      : "We could not reach the server. Check your connection and try again.";
+    error instanceof ApiError ? error.message : "We could not reach the server. Check your connection and try again.";
   return (
     <Alert tone="error" title="Something went wrong">
       <p>{message}</p>
@@ -253,7 +253,11 @@ export function ErrorNotice({ error, onRetry }: { error: unknown; onRetry?: () =
         <button
           type="button"
           onClick={onRetry}
-          className={cx("mt-1 inline-flex min-h-11 items-center rounded-control text-xs font-medium sm:min-h-0", linkClass, FOCUS_RING)}
+          className={cx(
+            "mt-1 inline-flex min-h-11 items-center rounded-control text-xs font-medium sm:min-h-0",
+            linkClass,
+            FOCUS_RING,
+          )}
         >
           Try again
         </button>

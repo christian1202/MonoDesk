@@ -1,9 +1,19 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import type { AdminCategory, AdminProduct } from "../../../shared/dto";
-import { LOW_STOCK_THRESHOLD } from "../../../shared/order-rules";
+import { CART_MAX_QUANTITY_PER_LINE, LOW_STOCK_THRESHOLD } from "../../../shared/order-rules";
 import { AdminPageHeader, AdminPageSkeleton, Card, ConfirmButton, TableShell, Td, Th } from "../../components/admin";
-import { Alert, Button, EmptyState, ErrorNotice, Field, cx, inputClass, selectClass, textareaClass } from "../../components/ui";
+import {
+  Alert,
+  Button,
+  EmptyState,
+  ErrorNotice,
+  Field,
+  cx,
+  inputClass,
+  selectClass,
+  textareaClass,
+} from "../../components/ui";
 import { api, ApiError, fieldErrors } from "../../lib/api";
 import { formatCentavos, formatDateTime, pluralise } from "../../lib/format";
 
@@ -383,9 +393,7 @@ export default function AdminProductsPage() {
   function updateBundleQuantity(index: number, quantity: string) {
     updateForm((current) => ({
       ...current,
-      bundleItems: current.bundleItems.map((item, itemIndex) =>
-        itemIndex === index ? { ...item, quantity } : item,
-      ),
+      bundleItems: current.bundleItems.map((item, itemIndex) => (itemIndex === index ? { ...item, quantity } : item)),
     }));
   }
 
@@ -475,9 +483,10 @@ export default function AdminProductsPage() {
           !/^\d+$/.test(item.quantity.trim()) ||
           !Number.isInteger(quantity) ||
           quantity < 1 ||
-          quantity > 99
+          quantity > CART_MAX_QUANTITY_PER_LINE
         ) {
-          errors["bundleItems." + index + ".quantity"] = "Quantity must be a whole number from 1 to 99";
+          errors["bundleItems." + index + ".quantity"] =
+            "Quantity must be a whole number from 1 to " + CART_MAX_QUANTITY_PER_LINE;
         }
       });
     } else {
@@ -555,7 +564,7 @@ export default function AdminProductsPage() {
       ? 0
       : variantsPayload.length > 0
         ? variantsPayload.reduce((sum, variant) => sum + (variant.isActive ? variant.stock : 0), 0)
-        : parseStockInput(form.stock) ?? 0;
+        : (parseStockInput(form.stock) ?? 0);
     const payload: ProductPayload = {
       name,
       categoryId: Number.isInteger(parsedCategoryId) && parsedCategoryId > 0 ? parsedCategoryId : 0,
@@ -823,7 +832,9 @@ export default function AdminProductsPage() {
                   rows={4}
                   onChange={(event) => updateForm((current) => ({ ...current, images: event.target.value }))}
                   className={textareaClass}
-                  placeholder={"/images/products/example-1.webp\n/images/products/example-2.webp\n/images/products/example-3.webp"}
+                  placeholder={
+                    "/images/products/example-1.webp\n/images/products/example-2.webp\n/images/products/example-3.webp"
+                  }
                 />
               </Field>
             </div>
@@ -843,9 +854,7 @@ export default function AdminProductsPage() {
                 <input
                   type="checkbox"
                   checked={form.isActive}
-                  onChange={(event) =>
-                    updateForm((current) => ({ ...current, isActive: event.target.checked }))
-                  }
+                  onChange={(event) => updateForm((current) => ({ ...current, isActive: event.target.checked }))}
                   className="size-4 accent-[#17181a]"
                 />
                 Visible on the storefront
@@ -894,10 +903,7 @@ export default function AdminProductsPage() {
                 ) : (
                   <div className="flex flex-wrap items-end gap-3">
                     <div className="min-w-[220px] flex-1">
-                      <label
-                        htmlFor="bundle-component"
-                        className="mb-1.5 block text-[13px] font-medium text-ink-soft"
-                      >
+                      <label htmlFor="bundle-component" className="mb-1.5 block text-[13px] font-medium text-ink-soft">
                         Component product
                       </label>
                       <select
@@ -975,7 +981,7 @@ export default function AdminProductsPage() {
                               id={"bundle-" + index + "-quantity"}
                               type="number"
                               min={1}
-                              max={99}
+                              max={CART_MAX_QUANTITY_PER_LINE}
                               value={item.quantity}
                               onChange={(event) => updateBundleQuantity(index, event.target.value)}
                               className={inputClass}
@@ -1009,8 +1015,7 @@ export default function AdminProductsPage() {
                       Variants
                     </h3>
                     <p className="text-xs text-muted">
-                      Optional. Leave empty for a single-SKU product. Product stock is the sum of active variant
-                      stock.
+                      Optional. Leave empty for a single-SKU product. Product stock is the sum of active variant stock.
                     </p>
                   </div>
                   <Button
@@ -1031,10 +1036,7 @@ export default function AdminProductsPage() {
                 ) : (
                   <ul className="space-y-4">
                     {form.variants.map((variant, index) => (
-                      <li
-                        key={variant.key}
-                        className="space-y-3 rounded-surface border border-line bg-paper/40 p-4"
-                      >
+                      <li key={variant.key} className="space-y-3 rounded-surface border border-line bg-paper/40 p-4">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <p className="text-xs font-medium uppercase tracking-[0.14em] text-muted">
                             Variant {index + 1}
@@ -1303,9 +1305,7 @@ export default function AdminProductsPage() {
                         </span>
                         <span className="text-xs text-muted tabular-nums">
                           {pluralise(product.variants.length, "variant")}
-                          {product.isBundle
-                            ? " · " + pluralise(product.bundleItems.length, "component")
-                            : ""}
+                          {product.isBundle ? " · " + pluralise(product.bundleItems.length, "component") : ""}
                         </span>
                       </div>
                     </Td>

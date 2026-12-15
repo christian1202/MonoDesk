@@ -51,9 +51,7 @@ export function AuthLayout({ eyebrow, title, description, children, footer }: Au
 
         {/* min-w-0 keeps the dial-code select intrinsic width from widening the grid track past the viewport. */}
         <section className="order-1 w-full max-w-xl min-w-0 justify-self-center lg:order-2 lg:max-w-none">
-          <div className="h-full rounded-panel border border-line bg-surface p-5 shadow-panel sm:p-8">
-            {children}
-          </div>
+          <div className="h-full rounded-panel border border-line bg-surface p-5 shadow-panel sm:p-8">{children}</div>
         </section>
       </div>
       {footer ? <div className="mt-5 text-center text-sm text-muted">{footer}</div> : null}

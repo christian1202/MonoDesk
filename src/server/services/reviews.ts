@@ -44,7 +44,9 @@ export async function listProductReviews(db: Database, productId: number, limit 
   const summary: ReviewSummary = {
     count: Number(stats?.count ?? 0),
     average: Number(stats?.average ?? 0),
-    distribution: [1, 2, 3, 4, 5].map((star) => Number((stats as Record<string, unknown> | undefined)?.[`s${star}`] ?? 0)),
+    distribution: [1, 2, 3, 4, 5].map((star) =>
+      Number((stats as Record<string, unknown> | undefined)?.[`s${star}`] ?? 0),
+    ),
   };
 
   const items = await db

@@ -73,7 +73,9 @@ export default function AdminCustomersPage() {
                     <Td>
                       <span className="block text-xs">{formatPhoneDisplay(customer.contactNumber)}</span>
                       <span className="block text-xs text-muted">{countryName(customer.deliveryCountry)}</span>
-                      <span className="block max-w-[240px] truncate text-xs text-muted">{customer.deliveryAddress}</span>
+                      <span className="block max-w-[240px] truncate text-xs text-muted">
+                        {customer.deliveryAddress}
+                      </span>
                       <MapsLink
                         address={customer.deliveryAddress}
                         country={countryName(customer.deliveryCountry)}
@@ -99,7 +101,9 @@ export default function AdminCustomersPage() {
                     <p className="truncate font-medium">{customer.name}</p>
                     <p className="truncate text-xs text-muted">{customer.email}</p>
                   </div>
-                  <span className="whitespace-nowrap text-xs text-muted tabular-nums">{customer.orderCount} orders</span>
+                  <span className="whitespace-nowrap text-xs text-muted tabular-nums">
+                    {customer.orderCount} orders
+                  </span>
                 </div>
                 <p className="text-xs text-muted">
                   {formatPhoneDisplay(customer.contactNumber)} · {countryName(customer.deliveryCountry)}

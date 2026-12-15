@@ -33,7 +33,6 @@ const HELP_LINKS = [
   { label: "Terms & Conditions", to: "/terms" },
 ];
 
-
 const RETURN_TONES: Record<ReturnStatus, string> = {
   Requested: "bg-[#f5eddd] text-[#7a5a20] border-[#e2d2b2]",
   Approved: "bg-[#e6f1ef] text-[#2c625a] border-[#c3ded9]",
@@ -65,9 +64,7 @@ export function OrderTimeline({ events }: { events: readonly OrderEvent[] | null
   const visible = (events ?? []).filter((event) => event.isCustomerVisible !== false);
   if (visible.length === 0) {
     return (
-      <p className="text-sm leading-relaxed text-muted">
-        Timeline updates will appear here as your order moves along.
-      </p>
+      <p className="text-sm leading-relaxed text-muted">Timeline updates will appear here as your order moves along.</p>
     );
   }
 
@@ -121,12 +118,16 @@ export function ReturnSummaryCard({ latestReturn }: { latestReturn: OrderReturnS
         </div>
         <div>
           <dt className="text-[11px] uppercase tracking-[0.16em] text-muted">Details</dt>
-          <dd className="mt-0.5 whitespace-pre-line break-words leading-relaxed text-ink-soft">{latestReturn.details}</dd>
+          <dd className="mt-0.5 whitespace-pre-line break-words leading-relaxed text-ink-soft">
+            {latestReturn.details}
+          </dd>
         </div>
         {latestReturn.adminNote ? (
           <div>
             <dt className="text-[11px] uppercase tracking-[0.16em] text-muted">Note from our team</dt>
-            <dd className="mt-0.5 whitespace-pre-line break-words leading-relaxed text-ink-soft">{latestReturn.adminNote}</dd>
+            <dd className="mt-0.5 whitespace-pre-line break-words leading-relaxed text-ink-soft">
+              {latestReturn.adminNote}
+            </dd>
           </div>
         ) : null}
       </dl>
@@ -134,7 +135,9 @@ export function ReturnSummaryCard({ latestReturn }: { latestReturn: OrderReturnS
         <p className="text-xs leading-relaxed text-muted">We will review your request and update this status.</p>
       ) : null}
       {latestReturn.status === "Approved" ? (
-        <p className="text-xs leading-relaxed text-muted">Your return is approved. We will mark it received once the item reaches us.</p>
+        <p className="text-xs leading-relaxed text-muted">
+          Your return is approved. We will mark it received once the item reaches us.
+        </p>
       ) : null}
     </div>
   );
@@ -321,7 +324,10 @@ export function OrderActions({
       const fields = caught instanceof ApiError ? fieldErrors(caught) : {};
       setReasonError(fields.reason ?? null);
       setDetailsError(fields.details ?? null);
-      if (Object.keys(fields).length === 0 || (caught instanceof ApiError && (caught.status === 409 || caught.status === 404))) {
+      if (
+        Object.keys(fields).length === 0 ||
+        (caught instanceof ApiError && (caught.status === 409 || caught.status === 404))
+      ) {
         setError(orderActionErrorMessage(caught, "return", isGuest));
       }
       if (caught instanceof ApiError && (caught.status === 409 || caught.status === 404)) {
@@ -494,7 +500,7 @@ export function OrderActions({
 }
 
 export function AccountPage() {
-  const { user, loading, setUser, signOut } = useAuth();
+  const { status, user, loading, setUser, signOut, retry } = useAuth();
   const navigate = useNavigate();
   const saved = splitE164(user?.contactNumber);
 
@@ -568,9 +574,7 @@ export function AccountPage() {
       return next;
     });
     try {
-      const body = await api<{ order: OrderDetail }>(
-        "/api/account/orders/" + encodeURIComponent(orderNumber),
-      );
+      const body = await api<{ order: OrderDetail }>("/api/account/orders/" + encodeURIComponent(orderNumber));
       setOrderDetails((previous) => ({ ...previous, [body.order.orderNumber]: body.order }));
     } catch (caught) {
       setDetailErrors((previous) => ({
@@ -614,6 +618,18 @@ export function AccountPage() {
   }
 
   if (loading) return <PageLoader label="Loading your account" />;
+  if (status === "unavailable") {
+    return (
+      <div className="mx-auto max-w-lg px-4 py-20">
+        <Alert tone="error" title="We could not load your account">
+          <p>Check your connection and try again. You have not been signed out.</p>
+          <Button type="button" variant="secondary" size="sm" className="mt-3" onClick={() => void retry()}>
+            Try again
+          </Button>
+        </Alert>
+      </div>
+    );
+  }
   if (!user) return <Navigate to="/login" replace state={{ from: "/account" }} />;
 
   async function saveProfile(event: FormEvent) {
@@ -642,7 +658,8 @@ export function AccountPage() {
       const fields = error instanceof ApiError ? fieldErrors(error) : {};
       setProfileState({
         tone: "error",
-        message: Object.values(fields)[0] ?? (error instanceof ApiError ? error.message : "Could not save your profile."),
+        message:
+          Object.values(fields)[0] ?? (error instanceof ApiError ? error.message : "Could not save your profile."),
       });
     } finally {
       setSavingProfile(false);
@@ -674,7 +691,8 @@ export function AccountPage() {
       const fields = error instanceof ApiError ? fieldErrors(error) : {};
       setPasswordState({
         tone: "error",
-        message: Object.values(fields)[0] ?? (error instanceof ApiError ? error.message : "Could not update your password."),
+        message:
+          Object.values(fields)[0] ?? (error instanceof ApiError ? error.message : "Could not update your password."),
       });
     } finally {
       setSavingPassword(false);
@@ -698,7 +716,10 @@ export function AccountPage() {
     <div className="mx-auto max-w-[1100px] px-4 py-8 sm:px-6 sm:py-12">
       <header className="flex flex-col gap-5 border-b border-line pb-8 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 items-center gap-4">
-          <span aria-hidden="true" className="grid size-14 shrink-0 place-items-center rounded-pill bg-ink text-base font-medium text-paper">
+          <span
+            aria-hidden="true"
+            className="grid size-14 shrink-0 place-items-center rounded-pill bg-ink text-base font-medium text-paper"
+          >
             {initials}
           </span>
           <div className="min-w-0">
@@ -787,63 +808,65 @@ export function AccountPage() {
 
         <div className="space-y-6">
           <section className="space-y-5 rounded-panel border border-line bg-surface p-5 sm:p-8">
-          <SectionHeading title="Password" description="Changing it signs out every other device." />
-          {passwordState ? <Alert tone={passwordState.tone}>{passwordState.message}</Alert> : null}
-          <form className="space-y-4" onSubmit={savePassword}>
-            <Field label="Current password" htmlFor="acc-current" required>
-              <input
-                id="acc-current"
-                type="password"
-                autoComplete="current-password"
-                className={inputClass}
-                value={passwords.currentPassword}
-                onChange={(event) => setPasswords({ ...passwords, currentPassword: event.target.value })}
-                required
-              />
-            </Field>
-            <div className="space-y-2">
-              <Field label="New password" htmlFor="acc-new" required>
+            <SectionHeading title="Password" description="Changing it signs out every other device." />
+            {passwordState ? <Alert tone={passwordState.tone}>{passwordState.message}</Alert> : null}
+            <form className="space-y-4" onSubmit={savePassword}>
+              <Field label="Current password" htmlFor="acc-current" required>
                 <input
-                  id="acc-new"
+                  id="acc-current"
                   type="password"
-                  autoComplete="new-password"
-                  spellCheck={false}
-                  aria-describedby="password-rules"
+                  autoComplete="current-password"
                   className={inputClass}
-                  value={passwords.newPassword}
-                  onChange={(event) => setPasswords({ ...passwords, newPassword: event.target.value })}
+                  value={passwords.currentPassword}
+                  onChange={(event) => setPasswords({ ...passwords, currentPassword: event.target.value })}
                   required
                 />
               </Field>
-              <PasswordStrength value={passwords.newPassword} />
-            </div>
-            <Field
-              label="Confirm new password"
-              htmlFor="acc-confirm"
-              required
-              error={
-                passwords.confirm && passwords.confirm !== passwords.newPassword && passwords.confirm.length >= passwords.newPassword.length
-                  ? "Passwords do not match."
-                  : undefined
-              }
-            >
-              <input
-                id="acc-confirm"
-                type="password"
-                autoComplete="new-password"
-                spellCheck={false}
-                className={inputClass}
-                value={passwords.confirm}
-                onChange={(event) => setPasswords({ ...passwords, confirm: event.target.value })}
+              <div className="space-y-2">
+                <Field label="New password" htmlFor="acc-new" required>
+                  <input
+                    id="acc-new"
+                    type="password"
+                    autoComplete="new-password"
+                    spellCheck={false}
+                    aria-describedby="password-rules"
+                    className={inputClass}
+                    value={passwords.newPassword}
+                    onChange={(event) => setPasswords({ ...passwords, newPassword: event.target.value })}
+                    required
+                  />
+                </Field>
+                <PasswordStrength value={passwords.newPassword} />
+              </div>
+              <Field
+                label="Confirm new password"
+                htmlFor="acc-confirm"
                 required
-              />
-            </Field>
-            <div className="border-t border-line pt-5">
-              <Button type="submit" variant="secondary" loading={savingPassword} className="w-full sm:w-auto">
-                Update password
-              </Button>
-            </div>
-          </form>
+                error={
+                  passwords.confirm &&
+                  passwords.confirm !== passwords.newPassword &&
+                  passwords.confirm.length >= passwords.newPassword.length
+                    ? "Passwords do not match."
+                    : undefined
+                }
+              >
+                <input
+                  id="acc-confirm"
+                  type="password"
+                  autoComplete="new-password"
+                  spellCheck={false}
+                  className={inputClass}
+                  value={passwords.confirm}
+                  onChange={(event) => setPasswords({ ...passwords, confirm: event.target.value })}
+                  required
+                />
+              </Field>
+              <div className="border-t border-line pt-5">
+                <Button type="submit" variant="secondary" loading={savingPassword} className="w-full sm:w-auto">
+                  Update password
+                </Button>
+              </div>
+            </form>
           </section>
 
           <section className="rounded-panel border border-line bg-surface p-5 sm:p-6">

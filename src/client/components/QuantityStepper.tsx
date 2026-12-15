@@ -9,7 +9,14 @@ interface QuantityStepperProps {
   label?: string;
 }
 
-export function QuantityStepper({ value, max, min = 1, disabled = false, onChange, label = "Quantity" }: QuantityStepperProps) {
+export function QuantityStepper({
+  value,
+  max,
+  min = 1,
+  disabled = false,
+  onChange,
+  label = "Quantity",
+}: QuantityStepperProps) {
   const cap = Math.max(min, max);
   return (
     <div className="inline-flex items-center rounded-control border border-line-strong bg-surface">

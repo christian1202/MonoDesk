@@ -90,24 +90,80 @@ interface SeedVariant {
 /** Fictional demo options on five products. The stock split equals the product's total stock. */
 const VARIANTS: Record<string, SeedVariant[]> = {
   "graphite-pencil-set": [
-    { name: "Graphite", finish: "Matte", material: "Graphite", sku: "MD-PENCIL-GRAPHITE", priceCentavos: 34_000, stock: 18 },
+    {
+      name: "Graphite",
+      finish: "Matte",
+      material: "Graphite",
+      sku: "MD-PENCIL-GRAPHITE",
+      priceCentavos: 34_000,
+      stock: 18,
+    },
     { name: "Walnut", finish: "Satin", material: "Walnut", sku: "MD-PENCIL-WALNUT", priceCentavos: 36_000, stock: 18 },
   ],
   "kraft-pocket-notebook": [
-    { name: "Kraft", finish: "Natural", material: "Kraft paper", sku: "MD-POCKET-KRAFT", priceCentavos: 24_000, stock: 24 },
-    { name: "Charcoal", finish: "Matte", material: "Kraft paper", sku: "MD-POCKET-CHARCOAL", priceCentavos: 24_000, stock: 24 },
+    {
+      name: "Kraft",
+      finish: "Natural",
+      material: "Kraft paper",
+      sku: "MD-POCKET-KRAFT",
+      priceCentavos: 24_000,
+      stock: 24,
+    },
+    {
+      name: "Charcoal",
+      finish: "Matte",
+      material: "Kraft paper",
+      sku: "MD-POCKET-CHARCOAL",
+      priceCentavos: 24_000,
+      stock: 24,
+    },
   ],
   "felt-desk-mat-charcoal": [
-    { name: "Charcoal", color: "Charcoal", material: "Wool felt", sku: "MD-MAT-CHARCOAL", priceCentavos: 129_000, stock: 11 },
-    { name: "Forest", color: "Forest green", material: "Wool felt", sku: "MD-MAT-FOREST", priceCentavos: 129_000, stock: 11 },
+    {
+      name: "Charcoal",
+      color: "Charcoal",
+      material: "Wool felt",
+      sku: "MD-MAT-CHARCOAL",
+      priceCentavos: 129_000,
+      stock: 11,
+    },
+    {
+      name: "Forest",
+      color: "Forest green",
+      material: "Wool felt",
+      sku: "MD-MAT-FOREST",
+      priceCentavos: 129_000,
+      stock: 11,
+    },
   ],
   "brass-pen-cup": [
     { name: "Brass", finish: "Brushed", material: "Brass", sku: "MD-CUP-BRASS", priceCentavos: 72_000, stock: 14 },
-    { name: "Blackened brass", finish: "Blackened", material: "Brass", sku: "MD-CUP-BLACK", priceCentavos: 78_000, stock: 14 },
+    {
+      name: "Blackened brass",
+      finish: "Blackened",
+      material: "Brass",
+      sku: "MD-CUP-BLACK",
+      priceCentavos: 78_000,
+      stock: 14,
+    },
   ],
   "cork-tealight-set": [
-    { name: "Natural cork", color: "Natural", material: "Cork", sku: "MD-TEALIGHT-NATURAL", priceCentavos: 58_000, stock: 14 },
-    { name: "Charcoal", color: "Charcoal", material: "Cork", sku: "MD-TEALIGHT-CHARCOAL", priceCentavos: 58_000, stock: 14 },
+    {
+      name: "Natural cork",
+      color: "Natural",
+      material: "Cork",
+      sku: "MD-TEALIGHT-NATURAL",
+      priceCentavos: 58_000,
+      stock: 14,
+    },
+    {
+      name: "Charcoal",
+      color: "Charcoal",
+      material: "Cork",
+      sku: "MD-TEALIGHT-CHARCOAL",
+      priceCentavos: 58_000,
+      stock: 14,
+    },
   ],
 };
 
@@ -126,7 +182,8 @@ const BUNDLES: SeedBundle[] = [
   {
     slug: "writers-desk-set",
     name: "Writer's Desk Set",
-    description: "A rollerball pen, an A5 dot-grid notebook and a brass bookmark set, bundled for the desk you actually write at.",
+    description:
+      "A rollerball pen, an A5 dot-grid notebook and a brass bookmark set, bundled for the desk you actually write at.",
     category: "writing-tools",
     image: "/images/products/a5-dot-grid-notebook-1.webp",
     priceCentavos: 74_900,
@@ -139,7 +196,8 @@ const BUNDLES: SeedBundle[] = [
   {
     slug: "starter-desk-kit",
     name: "Starter Desk Kit",
-    description: "Cork coasters, a cable keeper set and a felt keyboard rest: the small pieces that make a first desk feel finished.",
+    description:
+      "Cork coasters, a cable keeper set and a felt keyboard rest: the small pieces that make a first desk feel finished.",
     category: "desk-accessories",
     image: "/images/products/cork-coaster-set-1.webp",
     priceCentavos: 159_000,

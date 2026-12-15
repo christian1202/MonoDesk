@@ -5,8 +5,8 @@
     "html": {
       "status": 200,
       "cc": "public, max-age=0, must-revalidate",
-      "assetPath": "/assets/index-DQtND0KD.js",
-      "cssPath": "/assets/index-DttZwN6o.css"
+      "assetPath": "/assets/index-HD-zO05K.js",
+      "cssPath": "/assets/index-BVEArtyf.css"
     },
     "asset": {
       "status": 200,
@@ -145,7 +145,7 @@
     "steps": [
       {
         "label": "cold-full-load-home",
-        "ms": 1646,
+        "ms": 1690,
         "apis": [
           "/api/store/categories",
           "/api/store/promos",
@@ -158,26 +158,26 @@
       },
       {
         "label": "inapp-home-to-products",
-        "ms": 23,
+        "ms": 32,
         "apis": [],
         "imageRequests": 0,
         "uniqueImages": 0
       },
       {
         "label": "inapp-products-to-product",
-        "ms": 339,
+        "ms": 318,
         "apis": [
           "/api/store/products/a4-dot-grid-notebook",
-          "/api/store/products/a5-linen-notebook",
+          "/api/store/products/alu-pencil-extender",
           "/api/store/products/a4-sketchbook",
           "/api/store/products/alu-cable-organiser"
         ],
-        "imageRequests": 20,
-        "uniqueImages": 20
+        "imageRequests": 21,
+        "uniqueImages": 21
       },
       {
         "label": "inapp-back-to-products",
-        "ms": 65,
+        "ms": 76,
         "apis": [],
         "imageRequests": 2,
         "uniqueImages": 2
@@ -186,12 +186,12 @@
         "label": "inapp-products-to-product-after-hover",
         "ms": 59,
         "apis": [],
-        "imageRequests": 0,
-        "uniqueImages": 0
+        "imageRequests": 1,
+        "uniqueImages": 1
       },
       {
         "label": "inapp-product-to-home-logo",
-        "ms": 41,
+        "ms": 42,
         "apis": [],
         "imageRequests": 2,
         "uniqueImages": 2
@@ -205,14 +205,14 @@
       },
       {
         "label": "inapp-products-to-home-repeat",
-        "ms": 68,
+        "ms": 97,
         "apis": [],
         "imageRequests": 0,
         "uniqueImages": 0
       },
       {
         "label": "warm-full-reload-home",
-        "ms": 1000,
+        "ms": 983,
         "apis": [
           "/api/store/categories",
           "/api/store/promos",
@@ -225,10 +225,10 @@
       }
     ],
     "hoverPrefetchApis": [
-      "/api/store/products/a5-dot-grid-notebook",
-      "/api/store/products/alu-pencil-extender"
+      "/api/store/products/a5-linen-notebook",
+      "/api/store/products/a5-dot-grid-notebook"
     ]
   },
-  "timing": "2026-12-15T05:44:51.736Z"
+  "timing": "2026-12-15T06:44:36.323Z"
 }
 EXIT:0

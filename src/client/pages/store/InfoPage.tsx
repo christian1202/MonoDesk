@@ -1,14 +1,6 @@
 import { Link, useParams } from "react-router-dom";
 import { INFO_ARTICLES } from "../../lib/info-content";
-import {
-  calloutClass,
-  cx,
-  EmptyState,
-  Eyebrow,
-  linkClass,
-  PROSE_SHELL,
-  proseTextClass,
-} from "../../components/ui";
+import { calloutClass, cx, EmptyState, Eyebrow, linkClass, PROSE_SHELL, proseTextClass } from "../../components/ui";
 
 export function InfoPage() {
   const { slug = "" } = useParams();

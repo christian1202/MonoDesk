@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import type { StoreCategory, StoreProduct } from "../../../shared/dto";
+import type { StoreProduct } from "../../../shared/dto";
 import { ProductCard } from "../../components/ProductCard";
 import {
   Button,
@@ -16,7 +16,8 @@ import {
   Skeleton,
 } from "../../components/ui";
 import { api, prefetchStorePath, readStoreCache } from "../../lib/api";
-import { useCart } from "../../lib/cart";
+import { cartLineFromProduct, useCart } from "../../lib/cart";
+import { useStoreCategories } from "../../lib/use-store-categories";
 
 const SORT_OPTIONS = [
   { value: "", label: "Featured" },
@@ -33,9 +34,7 @@ export function ProductsPage() {
   const [params, setParams] = useSearchParams();
   const { add } = useCart();
   const [search, setSearch] = useState(params.get("q") ?? "");
-  const [categories, setCategories] = useState<StoreCategory[]>(
-    () => readStoreCache<{ categories: StoreCategory[] }>("/api/store/categories")?.categories ?? [],
-  );
+  const { categories } = useStoreCategories();
   const [products, setProducts] = useState<StoreProduct[] | null>(() => {
     const search_ = params.toString();
     return (
@@ -75,14 +74,6 @@ export function ProductsPage() {
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search]);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    api<{ categories: StoreCategory[] }>("/api/store/categories", { signal: controller.signal })
-      .then((body) => setCategories(body.categories))
-      .catch(() => setCategories([]));
-    return () => controller.abort();
-  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -177,7 +168,9 @@ export function ProductsPage() {
                   aria-pressed={category === ""}
                   className={cx(
                     SHELF_BUTTON,
-                    category === "" ? "bg-paper-deep font-medium text-ink" : "bg-surface text-ink-soft lg:bg-transparent",
+                    category === ""
+                      ? "bg-paper-deep font-medium text-ink"
+                      : "bg-surface text-ink-soft lg:bg-transparent",
                   )}
                 >
                   All products
@@ -194,7 +187,9 @@ export function ProductsPage() {
                     aria-pressed={category === item.slug}
                     className={cx(
                       SHELF_BUTTON,
-                      category === item.slug ? "bg-paper-deep font-medium text-ink" : "bg-surface text-ink-soft lg:bg-transparent",
+                      category === item.slug
+                        ? "bg-paper-deep font-medium text-ink"
+                        : "bg-surface text-ink-soft lg:bg-transparent",
                     )}
                   >
                     <span>{item.name}</span>
@@ -209,7 +204,12 @@ export function ProductsPage() {
             <label htmlFor="sort" className={cx("block", labelClass)}>
               Sort
             </label>
-            <select id="sort" value={sort} onChange={(event) => update("sort", event.target.value)} className={selectClass}>
+            <select
+              id="sort"
+              value={sort}
+              onChange={(event) => update("sort", event.target.value)}
+              className={selectClass}
+            >
               {SORT_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.label}
@@ -228,7 +228,11 @@ export function ProductsPage() {
         <div className="min-w-0 space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3 text-xs text-muted">
             <p className="leading-relaxed">
-              {products === null ? "Loading products" : products.length === 1 ? "1 product" : products.length + " products"}
+              {products === null
+                ? "Loading products"
+                : products.length === 1
+                  ? "1 product"
+                  : products.length + " products"}
               {query ? " for “" + query + "”" : ""}
             </p>
             <label className="flex items-center gap-2 lg:hidden">
@@ -277,15 +281,7 @@ export function ProductsPage() {
                   product={product}
                   eager={index < 3}
                   prefetchWhenVisible={index < 6}
-                  onAdd={(item) =>
-                    add({
-                      productId: item.id,
-                      slug: item.slug,
-                      name: item.name,
-                      imageUrl: item.imageUrl,
-                      priceCentavos: item.priceCentavos,
-                    })
-                  }
+                  onAdd={(item) => add(cartLineFromProduct(item), 1, { stock: item.stock })}
                 />
               ))}
             </div>

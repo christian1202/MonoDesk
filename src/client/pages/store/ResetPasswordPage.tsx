@@ -62,12 +62,22 @@ export function ResetPasswordPage() {
         </div>
 
         {message ? <Alert tone="error">{message}</Alert> : null}
-        {done ? <Alert tone="success" title="Password updated">Redirecting you to sign in…</Alert> : null}
+        {done ? (
+          <Alert tone="success" title="Password updated">
+            Redirecting you to sign in…
+          </Alert>
+        ) : null}
         {!token ? <Alert tone="error">This link is missing its token. Request a fresh reset email.</Alert> : null}
 
         {!done ? (
           <form className="space-y-4" onSubmit={handleSubmit}>
-            <Field label="New password" htmlFor="password" error={errors.password} hint="At least 8 characters, with a letter and a number." required>
+            <Field
+              label="New password"
+              htmlFor="password"
+              error={errors.password}
+              hint="At least 8 characters, with a letter and a number."
+              required
+            >
               <input
                 id="password"
                 name="password"

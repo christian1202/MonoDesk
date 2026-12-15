@@ -1,0 +1,11 @@
+SIMPLE card feedback: "Added to your cart. View cart" header: Cart, 1 item cart: [ { name: 'Brass Task Lamp', qty: 1 } ]
+CLAMP stock: 4 messages: ["Added to your cart. View cart","Added to your cart. View cart","Added to your cart. View cart","Added to your cart. View cart","Your cart already has the most we can supply (4)."] qty: 4 header: Cart, 4 items
+FULL beforeHeader: Cart, 50 items feedback: "Your cart already holds 50 different items, the most it can take. Remove one to add another." lines: 50
+VARIANT initial: {"label":"Choose an option","disabled":true,"describedBy":"add-to-cart-hint","hint":"Choose an option above before adding this product to your cart.","hintRole":"status","radios":2} afterChoice: {"label":"Add to cart","disabled":false} added: true cart: [
+  { name: 'Brass Pen Cup', variantId: 7, variantName: 'Brass', qty: 1 }
+]
+BUNDLE added: true line: [ { name: "Writer's Desk Set", bundleItemCount: 3 } ] cartIncludes: true
+CROSS-TAB header: Cart, 1 item tab2HasProduct: true
+FAILURES []
+ERRORS []
+EXIT:0

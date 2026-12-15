@@ -1,30 +1,40 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import type { ProductReview, ProductReviews, StoreProduct, StoreProductDetail, StoreProductImage } from "../../../shared/dto";
+import type { ProductDetailResponse, ProductReviews, StoreProductImage } from "../../../shared/dto";
+import { LOW_STOCK_THRESHOLD } from "../../../shared/order-rules";
 import { ProductCard } from "../../components/ProductCard";
+import { ProductImage } from "../../components/ProductImage";
+import { ProductReviewsSection } from "../../components/ProductReviewsSection";
 import { QuantityStepper } from "../../components/QuantityStepper";
-import { StarRating, StarRatingInput } from "../../components/StarRating";
+import { StarRating } from "../../components/StarRating";
+import { Alert, Button, EmptyState, ErrorNotice, Eyebrow, Skeleton } from "../../components/ui";
+import { api, ApiError, readStoreCache } from "../../lib/api";
 import {
-  Alert,
-  Button,
-  EmptyState,
-  ErrorNotice,
-  Eyebrow,
-  Field,
-  Skeleton,
-  inputClass,
-  textareaClass,
-} from "../../components/ui";
-import { api, ApiError, fieldErrors, readStoreCache } from "../../lib/api";
-import { useAuth } from "../../lib/auth";
-import { useCart } from "../../lib/cart";
-import { formatCentavos, formatDate, pluralise } from "../../lib/format";
+  cartLineFromProduct,
+  getProductPurchaseState,
+  useCart,
+  type CartAddResult,
+  type ProductPurchaseReason,
+} from "../../lib/cart";
+import { describeCartAddResult } from "../../lib/cart-feedback";
+import { formatCentavos, pluralise } from "../../lib/format";
 
-type ProductDetailResponse = {
-  product: StoreProductDetail;
-  images: StoreProductImage[];
-  related: StoreProduct[];
-};
+function purchaseButtonLabel(reason: ProductPurchaseReason | null): string {
+  switch (reason) {
+    case "choose_option":
+      return "Choose an option";
+    case "out_of_stock":
+      return "Out of stock";
+    case "bundle_unavailable":
+      return "Bundle unavailable";
+    case "variant_unavailable":
+      return "Option unavailable";
+    case "inactive":
+      return "Unavailable";
+    default:
+      return "Add to cart";
+  }
+}
 
 export function ProductPage() {
   const { slug = "" } = useParams();
@@ -42,20 +52,9 @@ export function ProductPage() {
   const [notFound, setNotFound] = useState(false);
   const [quantity, setQuantity] = useState(1);
   const [selectedVariantId, setSelectedVariantId] = useState<number | null>(null);
-  const [added, setAdded] = useState(false);
+  const [addResult, setAddResult] = useState<CartAddResult | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [activeImage, setActiveImage] = useState(0);
-  const { user } = useAuth();
-  const [reviewForm, setReviewForm] = useState({ authorName: "", rating: 5, title: "", body: "" });
-  const [reviewing, setReviewing] = useState(false);
-  const [reviewError, setReviewError] = useState<unknown>(null);
-  const [reviewSuccess, setReviewSuccess] = useState(false);
-
-  useEffect(() => {
-    if (user?.name) {
-      setReviewForm((current) => (current.authorName ? current : { ...current, authorName: user.name }));
-    }
-  }, [user]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -63,10 +62,8 @@ export function ProductPage() {
     setNotFound(false);
     setQuantity(1);
     setSelectedVariantId(null);
-    setAdded(false);
+    setAddResult(null);
     setActiveImage(0);
-    setReviewError(null);
-    setReviewSuccess(false);
     api<ProductDetailResponse>(requestPath, {
       signal: controller.signal,
     })
@@ -100,7 +97,7 @@ export function ProductPage() {
     (variantId: number) => {
       setSelectedVariantId(variantId);
       setQuantity(1);
-      setAdded(false);
+      setAddResult(null);
       setActiveImage(0);
       const next = new URLSearchParams(searchParams);
       next.set("variant", String(variantId));
@@ -109,51 +106,24 @@ export function ProductPage() {
     [searchParams, setSearchParams],
   );
 
-  async function submitReview(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (reviewing || !data) {
-      return;
-    }
-    setReviewing(true);
-    setReviewError(null);
-    setReviewSuccess(false);
-    try {
-      const body = await api<{ review: ProductReview; reviews: ProductReviews }>(
-        "/api/store/products/" + encodeURIComponent(slug) + "/reviews",
-        {
-          method: "POST",
-          body: {
-            authorName: reviewForm.authorName,
-            rating: reviewForm.rating,
-            title: reviewForm.title,
-            body: reviewForm.body,
+  function handleReviewsPublished(nextReviews: ProductReviews) {
+    setLoaded((current) => {
+      if (!current || current.slug !== slug) {
+        return current;
+      }
+      return {
+        slug,
+        data: {
+          ...current.data,
+          product: {
+            ...current.data.product,
+            reviews: nextReviews,
+            ratingAverage: nextReviews.summary.average,
+            reviewCount: nextReviews.summary.count,
           },
         },
-      );
-      setLoaded((current) => {
-        if (!current || current.slug !== slug) {
-          return current;
-        }
-        return {
-          slug,
-          data: {
-            ...current.data,
-            product: {
-              ...current.data.product,
-              reviews: body.reviews,
-              ratingAverage: body.reviews.summary.average,
-              reviewCount: body.reviews.summary.count,
-            },
-          },
-        };
-      });
-      setReviewForm((current) => ({ ...current, rating: 5, title: "", body: "" }));
-      setReviewSuccess(true);
-    } catch (reason: unknown) {
-      setReviewError(reason);
-    } finally {
-      setReviewing(false);
-    }
+      };
+    });
   }
 
   const addToCart = useCallback(() => {
@@ -161,43 +131,24 @@ export function ProductPage() {
       return;
     }
     const product = data.product;
-    const variants = product.hasVariants ? product.variants : [];
-    const variant = variants.find((entry) => entry.id === selectedVariantId) ?? null;
-    const bundleAvailable =
-      !product.isBundle ||
-      (product.inStock &&
-        product.stock > 0 &&
-        product.bundleItems.every((component) => component.inStock && component.stock >= component.quantity));
-    const available = product.hasVariants
-      ? Boolean(variant && variant.inStock && variant.stock > 0)
-      : product.inStock && product.stock > 0 && bundleAvailable;
-    // A variant product must never reach the cart without an explicit option.
-    if (!available || (product.hasVariants && !variant)) {
+    const variant = product.hasVariants
+      ? (product.variants.find((entry) => entry.id === selectedVariantId) ?? null)
+      : null;
+    const purchase = getProductPurchaseState(product, variant);
+    if (!purchase.canAdd) {
       return;
     }
-    add(
-      {
-        productId: product.id,
-        variantId: variant?.id ?? null,
-        variantName: variant?.name ?? null,
-        slug: product.slug,
-        name: product.name,
-        imageUrl: variant?.imageUrl ?? product.imageUrl,
-        priceCentavos: variant?.priceCentavos ?? product.priceCentavos,
-        bundleItemCount: product.isBundle ? product.bundleItems.length : undefined,
-      },
-      quantity,
-    );
-    setAdded(true);
+    const result = add(cartLineFromProduct(product, variant), quantity, { stock: purchase.stock });
+    setAddResult(result);
   }, [add, data, quantity, selectedVariantId]);
 
   useEffect(() => {
-    if (!added) {
+    if (!addResult) {
       return;
     }
-    const timer = window.setTimeout(() => setAdded(false), 4000);
+    const timer = window.setTimeout(() => setAddResult(null), 6000);
     return () => window.clearTimeout(timer);
-  }, [added]);
+  }, [addResult]);
 
   if (notFound) {
     return (
@@ -240,17 +191,13 @@ export function ProductPage() {
   const { product: item, related } = data;
   const variants = item.hasVariants ? item.variants : [];
   const selectedVariant = variants.find((variant) => variant.id === selectedVariantId) ?? null;
-  const bundleAvailable =
-    !item.isBundle ||
-    (item.inStock &&
-      item.stock > 0 &&
-      item.bundleItems.every((component) => component.inStock && component.stock >= component.quantity));
-  const effectivePrice = selectedVariant ? selectedVariant.priceCentavos : item.priceCentavos;
-  const effectiveStock = selectedVariant ? selectedVariant.stock : item.stock;
-  const effectiveInStock = item.hasVariants
-    ? Boolean(selectedVariant && selectedVariant.inStock && selectedVariant.stock > 0)
-    : item.inStock && bundleAvailable && item.stock > 0;
-  const maxQuantity = Math.min(99, Math.max(1, effectiveStock));
+  const purchase = getProductPurchaseState(item, selectedVariant);
+  const bundleAvailable = !item.isBundle || purchase.available;
+  const effectivePrice = purchase.priceCentavos;
+  const effectiveStock = purchase.stock;
+  const effectiveInStock = purchase.available;
+  const maxQuantity = purchase.maxQuantity;
+  const addFeedback = addResult ? describeCartAddResult(addResult) : null;
   const baseGallery: StoreProductImage[] =
     data.images.length > 0 ? data.images : [{ url: item.imageUrl, alt: item.name }];
   const variantImageUrl = selectedVariant?.imageUrl ?? null;
@@ -269,11 +216,9 @@ export function ProductPage() {
   const bundlePieceCount = item.bundleItems.reduce((total, component) => total + component.quantity, 0);
   const hasSelectedAttributes = Boolean(
     selectedVariant &&
-      (selectedVariant.finish || selectedVariant.color || selectedVariant.material || selectedVariant.sku),
+    (selectedVariant.finish || selectedVariant.color || selectedVariant.material || selectedVariant.sku),
   );
-  const reviews = item.reviews;
-  const reviewFieldErrors = fieldErrors(reviewError);
-  const distributionMax = Math.max(1, ...reviews.summary.distribution);
+  const reviewResetKey = slug + ":" + attempt;
 
   return (
     <div className="mx-auto max-w-[1200px] px-4 py-8 sm:px-6">
@@ -296,13 +241,13 @@ export function ProductPage() {
       <div className="grid grid-cols-1 gap-10 lg:grid-cols-[1.1fr_0.9fr] lg:gap-14">
         <div className="lg:sticky lg:top-28 lg:self-start">
           <div className="overflow-hidden rounded-surface border border-line bg-paper-deep">
-            <img
+            <ProductImage
               key={active.url}
               src={active.url}
               alt={active.alt}
-              width={1200}
-              height={900}
+              loading="eager"
               fetchPriority="high"
+              sizes="(min-width: 1024px) 640px, calc(100vw - 32px)"
               className="aspect-[4/3] w-full object-cover"
             />
           </div>
@@ -329,17 +274,16 @@ export function ProductPage() {
                   aria-pressed={index === activeIndex}
                   className={
                     "shrink-0 overflow-hidden rounded-surface border bg-paper-deep " +
-                    (index === activeIndex
-                      ? "border-ink"
-                      : "border-line hover:border-line-strong")
+                    (index === activeIndex ? "border-ink" : "border-line hover:border-line-strong")
                   }
                 >
-                  <img
+                  <ProductImage
                     src={image.url}
                     alt=""
                     width={160}
                     height={120}
                     loading="lazy"
+                    sizes="96px"
                     className="h-16 w-20 object-cover sm:h-20 sm:w-24"
                   />
                 </button>
@@ -387,7 +331,7 @@ export function ProductPage() {
                     : item.hasVariants
                       ? "This option is out of stock"
                       : "Currently out of stock"
-                  : effectiveStock <= 5
+                  : effectiveStock <= LOW_STOCK_THRESHOLD
                     ? "Only " + effectiveStock + " left in stock"
                     : "In stock, ships in two working days"}
             </p>
@@ -430,15 +374,13 @@ export function ProductPage() {
                           <span className="block text-[11px] text-muted">
                             {unavailable
                               ? "Out of stock"
-                              : variant.stock <= 5
+                              : variant.stock <= LOW_STOCK_THRESHOLD
                                 ? "Only " + variant.stock + " left"
                                 : "In stock"}
                           </span>
                         </span>
                       </span>
-                      <span className="shrink-0 text-sm tabular-nums">
-                        {formatCentavos(variant.priceCentavos)}
-                      </span>
+                      <span className="shrink-0 text-sm tabular-nums">{formatCentavos(variant.priceCentavos)}</span>
                     </label>
                   );
                 })}
@@ -495,12 +437,13 @@ export function ProductPage() {
                   const componentAvailable = component.inStock && component.stock >= component.quantity;
                   return (
                     <li key={component.productId} className="flex items-start gap-3 p-3">
-                      <img
+                      <ProductImage
                         src={component.imageUrl}
                         alt=""
                         width={80}
                         height={60}
                         loading="lazy"
+                        sizes="64px"
                         className="h-14 w-16 shrink-0 rounded-[6px] border border-line bg-paper-deep object-cover"
                       />
                       <div className="min-w-0 flex-1">
@@ -538,7 +481,7 @@ export function ProductPage() {
               ) : null}
               <p className="mt-1 text-xs text-muted">
                 {bundleAvailable
-                  ? item.stock <= 5
+                  ? item.stock <= LOW_STOCK_THRESHOLD
                     ? "Only " + item.stock + " bundle" + (item.stock === 1 ? "" : "s") + " left in stock"
                     : "In stock, ships in two working days"
                   : "This bundle cannot be shipped right now because a component is unavailable."}
@@ -548,37 +491,45 @@ export function ProductPage() {
 
           <div className="space-y-3 border-t border-line pt-5">
             <div className="flex flex-wrap items-center gap-4">
-              <QuantityStepper
-                value={quantity}
-                max={maxQuantity}
-                disabled={!effectiveInStock}
-                onChange={setQuantity}
-              />
+              <QuantityStepper value={quantity} max={maxQuantity} disabled={!purchase.canAdd} onChange={setQuantity} />
               <Button
                 size="lg"
                 className="flex-1 sm:flex-none sm:px-10"
-                disabled={!effectiveInStock}
+                disabled={!purchase.canAdd}
+                aria-describedby={item.hasVariants && !selectedVariant ? "add-to-cart-hint" : undefined}
                 onClick={addToCart}
               >
-                {effectiveInStock || (item.hasVariants && !selectedVariant)
-                  ? "Add to cart"
-                  : item.isBundle
-                    ? "Bundle unavailable"
-                    : "Out of stock"}
+                {purchaseButtonLabel(purchase.reason)}
               </Button>
             </div>
             {item.hasVariants && !selectedVariant ? (
-              <p className="text-xs text-muted" role="status">
+              <p id="add-to-cart-hint" className="text-xs text-muted" role="status">
                 Choose an option above before adding this product to your cart.
               </p>
             ) : null}
-            {added ? (
-              <Alert tone="success">
-                Added {quantity} × {item.name}
-                {selectedVariant ? " — " + selectedVariant.name : ""} to your cart.{" "}
-                <Link to="/cart" className="font-medium underline underline-offset-4">
-                  View cart
-                </Link>
+            {addResult && addFeedback ? (
+              <Alert tone={addFeedback.tone}>
+                {addResult.status === "added" ? (
+                  <>
+                    Added {addResult.addedQuantity} × {item.name}
+                    {selectedVariant ? " — " + selectedVariant.name : ""} to your cart.{" "}
+                    <Link to="/cart" className="font-medium underline underline-offset-4">
+                      View cart
+                    </Link>
+                  </>
+                ) : (
+                  <>
+                    {addFeedback.message}
+                    {addResult.addedQuantity > 0 ? (
+                      <>
+                        {" "}
+                        <Link to="/cart" className="font-medium underline underline-offset-4">
+                          View cart
+                        </Link>
+                      </>
+                    ) : null}
+                  </>
+                )}
               </Alert>
             ) : null}
           </div>
@@ -608,149 +559,12 @@ export function ProductPage() {
         </div>
       </div>
 
-      <section id="reviews" className="mt-20 border-t border-line pt-10">
-        <div className="grid grid-cols-1 gap-10 lg:grid-cols-[0.85fr_1.15fr] lg:gap-14">
-          <div>
-            <Eyebrow>Reviews</Eyebrow>
-            <h2 className="mt-2 text-2xl sm:text-3xl">What owners say</h2>
-
-            <div className="mt-5 flex items-end gap-4">
-              <p className="font-display text-5xl leading-none tabular-nums">
-                {reviews.summary.count > 0 ? reviews.summary.average.toFixed(1) : "—"}
-              </p>
-              <div className="pb-1">
-                <StarRating value={reviews.summary.average} count={reviews.summary.count} size="md" />
-                <p className="mt-1 text-xs text-muted">{pluralise(reviews.summary.count, "review")}</p>
-              </div>
-            </div>
-
-            <dl className="mt-6 space-y-2">
-              {[5, 4, 3, 2, 1].map((star) => {
-                const amount = reviews.summary.distribution[star - 1] ?? 0;
-                return (
-                  <div key={star} className="flex items-center gap-3 text-xs text-muted">
-                    <dt className="w-14 shrink-0 tabular-nums">{star} star</dt>
-                    <dd className="flex flex-1 items-center gap-3">
-                      <span className="h-1.5 flex-1 overflow-hidden rounded-pill bg-paper-deep" aria-hidden="true">
-                        <span
-                          className="block h-full rounded-pill bg-accent"
-                          style={{ width: Math.round((amount / distributionMax) * 100) + "%" }}
-                        />
-                      </span>
-                      <span className="w-8 text-right tabular-nums">{amount}</span>
-                    </dd>
-                  </div>
-                );
-              })}
-            </dl>
-
-            <p className="mt-4 text-xs leading-relaxed text-muted">
-              Seeded reviews on this demo store are fictional examples. Reviews written here are published right
-              away and can be removed by the store team.
-            </p>
-
-            <form onSubmit={submitReview} className="mt-6 space-y-4 border-t border-line pt-6" noValidate>
-              <h3 className="text-lg">Write a review</h3>
-              {reviewError ? <ErrorNotice error={reviewError} /> : null}
-              {reviewSuccess ? (
-                <Alert tone="success">Thank you. Your review is now on the page.</Alert>
-              ) : null}
-
-              <fieldset>
-                <legend className="mb-2 flex items-center gap-1 text-[13px] font-medium text-ink-soft">
-                  Your rating
-                  <span className="text-accent">*</span>
-                </legend>
-                <StarRatingInput
-                  name="reviewRating"
-                  value={reviewForm.rating}
-                  onChange={(rating) => setReviewForm((current) => ({ ...current, rating }))}
-                  ariaLabel="Your rating"
-                  ariaInvalid={Boolean(reviewFieldErrors.rating)}
-                  ariaDescribedBy={reviewFieldErrors.rating ? "reviewRatingError" : undefined}
-                />
-                {reviewFieldErrors.rating ? (
-                  <p id="reviewRatingError" className="mt-1.5 text-xs text-[#7c3a34]" role="alert">
-                    {reviewFieldErrors.rating}
-                  </p>
-                ) : null}
-              </fieldset>
-
-              <Field label="Your name" htmlFor="reviewAuthor" required error={reviewFieldErrors.authorName}>
-                <input
-                  id="reviewAuthor"
-                  name="reviewAuthor"
-                  autoComplete="name"
-                  value={reviewForm.authorName}
-                  maxLength={80}
-                  onChange={(event) =>
-                    setReviewForm((current) => ({ ...current, authorName: event.target.value }))
-                  }
-                  className={inputClass}
-                  aria-invalid={Boolean(reviewFieldErrors.authorName)}
-                />
-              </Field>
-              <Field
-                label="Headline"
-                htmlFor="reviewTitle"
-                required
-                error={reviewFieldErrors.title}
-                hint="A few words that sum it up."
-              >
-                <input
-                  id="reviewTitle"
-                  name="reviewTitle"
-                  value={reviewForm.title}
-                  maxLength={100}
-                  onChange={(event) => setReviewForm((current) => ({ ...current, title: event.target.value }))}
-                  className={inputClass}
-                  aria-invalid={Boolean(reviewFieldErrors.title)}
-                />
-              </Field>
-              <Field label="Your review" htmlFor="reviewBody" required error={reviewFieldErrors.body}>
-                <textarea
-                  id="reviewBody"
-                  name="reviewBody"
-                  value={reviewForm.body}
-                  maxLength={1500}
-                  rows={4}
-                  onChange={(event) => setReviewForm((current) => ({ ...current, body: event.target.value }))}
-                  className={textareaClass}
-                  aria-invalid={Boolean(reviewFieldErrors.body)}
-                  placeholder="How does it feel in daily use? What surprised you?"
-                />
-              </Field>
-              <Button type="submit" loading={reviewing}>
-                Publish review
-              </Button>
-            </form>
-          </div>
-
-          <div className={reviews.items.length === 0 ? "hidden lg:block" : undefined}>
-            {reviews.items.length === 0 ? (
-              <EmptyState
-                title="No reviews yet"
-                description="Be the first to tell other desk people what this piece is like in daily use."
-              />
-            ) : (
-              <ul className="divide-y divide-line border-y border-line">
-                {reviews.items.map((review) => (
-                  <li key={review.id} className="py-5">
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                      <StarRating value={review.rating} size="sm" showValue={false} count={1} />
-                      <h3 className="text-base font-medium text-ink">{review.title}</h3>
-                    </div>
-                    <p className="mt-1 text-xs text-muted">
-                      {review.authorName} · {formatDate(review.createdAt)}
-                    </p>
-                    <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-ink-soft">{review.body}</p>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </div>
-      </section>
+      <ProductReviewsSection
+        slug={slug}
+        reviews={item.reviews}
+        resetKey={reviewResetKey}
+        onReviewsPublished={handleReviewsPublished}
+      />
 
       {related.length > 0 ? (
         <section className="mt-20 border-t border-line pt-10">
@@ -760,15 +574,7 @@ export function ProductPage() {
               <ProductCard
                 key={relatedItem.id}
                 product={relatedItem}
-                onAdd={(next) =>
-                  add({
-                    productId: next.id,
-                    slug: next.slug,
-                    name: next.name,
-                    imageUrl: next.imageUrl,
-                    priceCentavos: next.priceCentavos,
-                  })
-                }
+                onAdd={(next) => add(cartLineFromProduct(next), 1, { stock: next.stock })}
               />
             ))}
           </div>

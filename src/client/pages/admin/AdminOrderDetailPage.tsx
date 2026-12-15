@@ -57,13 +57,10 @@ export default function AdminOrderDetailPage() {
     setActionError(null);
     setNotice(null);
     try {
-      const body = await api<{ order: OrderDetail }>(
-        "/api/admin/orders/" + encodeURIComponent(orderId) + "/status",
-        {
-          method: "PATCH",
-          body: { status, note: statusNote.trim() },
-        },
-      );
+      const body = await api<{ order: OrderDetail }>("/api/admin/orders/" + encodeURIComponent(orderId) + "/status", {
+        method: "PATCH",
+        body: { status, note: statusNote.trim() },
+      });
       setOrder(body.order);
       setStatusNote("");
       setNotice("Order moved to " + body.order.status + ".");
@@ -92,13 +89,10 @@ export default function AdminOrderDetailPage() {
     setNoteError(null);
     setNotice(null);
     try {
-      const body = await api<{ order: OrderDetail }>(
-        "/api/admin/orders/" + encodeURIComponent(orderId) + "/notes",
-        {
-          method: "POST",
-          body: { note: trimmed, isCustomerVisible: noteVisible },
-        },
-      );
+      const body = await api<{ order: OrderDetail }>("/api/admin/orders/" + encodeURIComponent(orderId) + "/notes", {
+        method: "POST",
+        body: { note: trimmed, isCustomerVisible: noteVisible },
+      });
       setOrder(body.order);
       setNoteText("");
       setNotice("Note added to the timeline.");
@@ -233,9 +227,7 @@ export default function AdminOrderDetailPage() {
               </div>
               {order.discountCentavos > 0 ? (
                 <div className="flex items-center justify-between gap-4">
-                  <dt className="text-muted">
-                    Promo{order.promoCode ? " " + order.promoCode : ""}
-                  </dt>
+                  <dt className="text-muted">Promo{order.promoCode ? " " + order.promoCode : ""}</dt>
                   <dd className="tabular-nums text-[#3f6b52]">− {formatCentavos(order.discountCentavos)}</dd>
                 </div>
               ) : null}
@@ -331,9 +323,7 @@ export default function AdminOrderDetailPage() {
           </p>
 
           {order.availableStatuses.length === 0 ? (
-            <Alert tone="info">
-              This order is {order.status.toLowerCase()} and has no further transitions.
-            </Alert>
+            <Alert tone="info">This order is {order.status.toLowerCase()} and has no further transitions.</Alert>
           ) : (
             <>
               <Field

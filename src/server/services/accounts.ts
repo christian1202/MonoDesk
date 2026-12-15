@@ -40,11 +40,7 @@ function toAccountUser(row: typeof users.$inferSelect): AccountUser {
 }
 
 export async function findUserByEmail(db: Database, email: string): Promise<typeof users.$inferSelect | null> {
-  const [row] = await db
-    .select()
-    .from(users)
-    .where(eq(users.emailNormalized, email.trim().toLowerCase()))
-    .limit(1);
+  const [row] = await db.select().from(users).where(eq(users.emailNormalized, email.trim().toLowerCase())).limit(1);
   return row ?? null;
 }
 
@@ -93,7 +89,8 @@ export async function registerUser(
 export async function authenticate(db: Database, email: string, password: string): Promise<AccountUser> {
   const row = await findUserByEmail(db, email);
   // Always run the hash comparison so a missing account and a wrong password cost the same.
-  const stored = row?.passwordHash ?? "pbkdf2-sha256$100000$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
+  const stored =
+    row?.passwordHash ?? "pbkdf2-sha256$100000$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
   const matches = await verifyPassword(password, stored);
   if (!row || !matches) {
     throw new HttpError(401, "Email or password is incorrect.", { code: "INVALID_CREDENTIALS" });
@@ -207,10 +204,7 @@ export async function changePassword(
     .where(and(eq(userSessions.userId, userId), ne(userSessions.id, await sha256Hex(currentSessionToken))));
 }
 
-export async function startPasswordReset(
-  db: Database,
-  email: string,
-): Promise<{ token: string; name: string } | null> {
+export async function startPasswordReset(db: Database, email: string): Promise<{ token: string; name: string } | null> {
   const row = await findUserByEmail(db, email);
   if (!row) {
     // No enumeration: the route answers exactly as it would for a real account.

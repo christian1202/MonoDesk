@@ -6,15 +6,12 @@ import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
  * SQLite triggers), while this file powers typed queries.
  */
 
-export const categories = sqliteTable(
-  "categories",
-  {
-    id: integer("id").primaryKey({ autoIncrement: true }),
-    name: text("name").notNull(),
-    slug: text("slug").notNull().unique(),
-    createdAt: text("created_at").notNull(),
-  },
-);
+export const categories = sqliteTable("categories", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  name: text("name").notNull(),
+  slug: text("slug").notNull().unique(),
+  createdAt: text("created_at").notNull(),
+});
 
 export const products = sqliteTable(
   "products",

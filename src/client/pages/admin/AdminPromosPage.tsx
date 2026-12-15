@@ -1,7 +1,16 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type { AdminPromo } from "../../../shared/dto";
 import { PROMO_KINDS, promoValueLabel, type PromoKind } from "../../../shared/promo";
-import { AdminPageHeader, AdminPageSkeleton, Card, ConfirmButton, LazyListFooter, TableShell, Td, Th } from "../../components/admin";
+import {
+  AdminPageHeader,
+  AdminPageSkeleton,
+  Card,
+  ConfirmButton,
+  LazyListFooter,
+  TableShell,
+  Td,
+  Th,
+} from "../../components/admin";
 import { Alert, Button, EmptyState, ErrorNotice, Field, inputClass, selectClass } from "../../components/ui";
 import { api, ApiError } from "../../lib/api";
 import { formatCentavos, formatDate } from "../../lib/format";
@@ -237,7 +246,12 @@ export default function AdminPromosPage() {
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field label="Code" htmlFor="promo-code" required hint="3-24 letters, digits, dashes or underscores. Stored upper-case.">
+            <Field
+              label="Code"
+              htmlFor="promo-code"
+              required
+              hint="3-24 letters, digits, dashes or underscores. Stored upper-case."
+            >
               <input
                 id="promo-code"
                 value={form.code}
@@ -289,7 +303,12 @@ export default function AdminPromosPage() {
               />
             </Field>
             <div className="sm:col-span-2">
-              <Field label="Description" htmlFor="promo-description" required hint="Shown to customers when the code applies.">
+              <Field
+                label="Description"
+                htmlFor="promo-description"
+                required
+                hint="Shown to customers when the code applies."
+              >
                 <input
                   id="promo-description"
                   value={form.description}
@@ -314,7 +333,10 @@ export default function AdminPromosPage() {
                 className={inputClass}
               />
             </Field>
-            <label htmlFor="promo-active" className="flex min-h-11 items-start gap-3 rounded-control border border-line-strong bg-surface px-3.5 py-3 text-sm sm:min-h-0">
+            <label
+              htmlFor="promo-active"
+              className="flex min-h-11 items-start gap-3 rounded-control border border-line-strong bg-surface px-3.5 py-3 text-sm sm:min-h-0"
+            >
               <input
                 id="promo-active"
                 type="checkbox"
@@ -327,7 +349,10 @@ export default function AdminPromosPage() {
                 <span className="block text-xs text-muted">Inactive codes are rejected at checkout.</span>
               </span>
             </label>
-            <label htmlFor="promo-public" className="flex min-h-11 items-start gap-3 rounded-control border border-line-strong bg-surface px-3.5 py-3 text-sm sm:min-h-0">
+            <label
+              htmlFor="promo-public"
+              className="flex min-h-11 items-start gap-3 rounded-control border border-line-strong bg-surface px-3.5 py-3 text-sm sm:min-h-0"
+            >
               <input
                 id="promo-public"
                 type="checkbox"
@@ -380,12 +405,12 @@ export default function AdminPromosPage() {
                   <tr key={promo.id} className="transition-colors hover:bg-paper-deep/50">
                     <Td>
                       <span className="block font-mono text-xs font-medium text-ink">{promo.code}</span>
-                      <span className="mt-0.5 block max-w-[16rem] truncate text-xs text-muted">{promo.description}</span>
+                      <span className="mt-0.5 block max-w-[16rem] truncate text-xs text-muted">
+                        {promo.description}
+                      </span>
                     </Td>
                     <Td>{promoValueLabel(promo.kind, promo.value)}</Td>
-                    <Td>
-                      {promo.minSubtotalCentavos > 0 ? formatCentavos(promo.minSubtotalCentavos) : "None"}
-                    </Td>
+                    <Td>{promo.minSubtotalCentavos > 0 ? formatCentavos(promo.minSubtotalCentavos) : "None"}</Td>
                     <Td align="right">
                       {promo.redemptionCount} / {promo.maxRedemptions === null ? "∞" : promo.maxRedemptions}
                     </Td>

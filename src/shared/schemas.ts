@@ -60,7 +60,10 @@ export const contactNumberSchema = z
   .min(1, "Phone number is required")
   .max(40, "Phone number is too long")
   .transform((value) => "+" + value.replace(/\D/g, ""))
-  .refine((value) => /^\+\d{8,15}$/.test(value), "Enter a phone number with 8 to 15 digits, including the country code");
+  .refine(
+    (value) => /^\+\d{8,15}$/.test(value),
+    "Enter a phone number with 8 to 15 digits, including the country code",
+  );
 
 export const countryCodeSchema = z
   .string()
@@ -95,28 +98,28 @@ export const reviewInputSchema = z.object({
 });
 
 const promoBaseObject = z.object({
-    code: z
-      .string()
-      .trim()
-      .transform((value) => value.toUpperCase())
-      .refine((value) => PROMO_CODE_PATTERN.test(value), "Use 3 to 24 letters, digits, dashes or underscores"),
-    description: trimmed(1, 120, "Description is required"),
-    kind: z.enum(PROMO_KINDS, "Choose percent or fixed"),
-    value: z.number().int("Discount must be a whole number").positive("Discount must be greater than zero"),
-    minSubtotalCentavos: z
-      .number()
-      .int("Minimum subtotal must be a whole number of centavos")
-      .min(0, "Minimum subtotal cannot be negative")
-      .max(100_000_000, "Minimum subtotal is too large"),
-    maxRedemptions: z
-      .number()
-      .int("Usage limit must be a whole number")
-      .positive("Usage limit must be greater than zero")
-      .max(1_000_000, "Usage limit is too large")
-      .nullable()
-      .optional(),
-    isActive: z.boolean(),
-    isPublic: z.boolean(),
+  code: z
+    .string()
+    .trim()
+    .transform((value) => value.toUpperCase())
+    .refine((value) => PROMO_CODE_PATTERN.test(value), "Use 3 to 24 letters, digits, dashes or underscores"),
+  description: trimmed(1, 120, "Description is required"),
+  kind: z.enum(PROMO_KINDS, "Choose percent or fixed"),
+  value: z.number().int("Discount must be a whole number").positive("Discount must be greater than zero"),
+  minSubtotalCentavos: z
+    .number()
+    .int("Minimum subtotal must be a whole number of centavos")
+    .min(0, "Minimum subtotal cannot be negative")
+    .max(100_000_000, "Minimum subtotal is too large"),
+  maxRedemptions: z
+    .number()
+    .int("Usage limit must be a whole number")
+    .positive("Usage limit must be greater than zero")
+    .max(1_000_000, "Usage limit is too large")
+    .nullable()
+    .optional(),
+  isActive: z.boolean(),
+  isPublic: z.boolean(),
 });
 
 // Creation applies the defaults; PATCH uses the base object so unmentioned fields are
@@ -179,7 +182,8 @@ const optionalVariantImage = z
   .nullish()
   .transform((value) => (value && value.length > 0 ? value : null))
   .refine(
-    (value) => value === null || (/^(\/images\/[A-Za-z0-9._\-/]+|https:\/\/[^\s]+)$/.test(value) && !value.includes("..")),
+    (value) =>
+      value === null || (/^(\/images\/[A-Za-z0-9._\-/]+|https:\/\/[^\s]+)$/.test(value) && !value.includes("..")),
     "Use a local /images/ path or an https:// URL",
   );
 
@@ -196,7 +200,11 @@ export const productVariantInputSchema = z.object({
     .int("Variant price must be a whole number of centavos")
     .positive("Variant price must be greater than zero")
     .max(100_000_000, "Variant price is too large"),
-  stock: z.number().int("Variant stock must be a whole number").min(0, "Variant stock cannot be negative").max(1_000_000),
+  stock: z
+    .number()
+    .int("Variant stock must be a whole number")
+    .min(0, "Variant stock cannot be negative")
+    .max(1_000_000),
   imageUrl: optionalVariantImage,
   isActive: z.boolean(),
 });
@@ -207,7 +215,7 @@ export const bundleItemInputSchema = z.object({
     .number()
     .int("Bundle quantity must be a whole number")
     .min(1, "Bundle quantity must be at least 1")
-    .max(99, "Bundle quantity must be 99 or fewer"),
+    .max(CART_MAX_QUANTITY_PER_LINE, `Bundle quantity must be ${CART_MAX_QUANTITY_PER_LINE} or fewer`),
 });
 
 const productBaseObject = z.object({
@@ -227,10 +235,7 @@ const productBaseObject = z.object({
   bundleItems: z.array(bundleItemInputSchema).max(20, "Use at most 20 components per bundle"),
 });
 
-function validateProductShape(
-  value: z.infer<typeof productBaseObject>,
-  context: z.RefinementCtx,
-) {
+function validateProductShape(value: z.infer<typeof productBaseObject>, context: z.RefinementCtx) {
   if (value.isBundle && value.variants.length > 0) {
     context.addIssue({
       code: "custom",
@@ -320,7 +325,6 @@ export const returnUpdateSchema = z.object({
   status: z.enum(["Approved", "Declined", "Received"], "Choose Approved, Declined or Received"),
   adminNote: z.string().trim().max(500, "Notes must be 500 characters or fewer").optional(),
 });
-
 
 /**
  * Built from PASSWORD_RULES so the strength meter on the client and this validator

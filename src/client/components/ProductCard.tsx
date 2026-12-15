@@ -1,27 +1,38 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import type { CartAddResult } from "../../shared/cart";
 import type { StoreProduct } from "../../shared/dto";
+import { LOW_STOCK_THRESHOLD } from "../../shared/order-rules";
 import { prefetchStorePath, prefetchStorePathSoon } from "../lib/api";
+import { describeCartAddResult, type CartFeedback } from "../lib/cart-feedback";
 import { formatCentavos } from "../lib/format";
+import { ProductImage } from "./ProductImage";
 import { StarRating } from "./StarRating";
 import { Button } from "./ui";
 
 interface ProductCardProps {
   product: StoreProduct;
-  onAdd: (product: StoreProduct) => void;
+  onAdd: (product: StoreProduct) => CartAddResult;
   eager?: boolean;
   /** Warm the detail endpoint once the card enters the viewport; capped by the caller. */
   prefetchWhenVisible?: boolean;
 }
 
+const CARD_FEEDBACK_TONE: Record<CartFeedback["tone"], string> = {
+  success: "text-success",
+  warning: "text-warning",
+  error: "text-danger",
+};
+
 const CARD_LINK_BUTTON =
   "inline-flex h-11 min-h-11 items-center justify-center rounded-control border border-line-strong bg-surface px-3.5 text-xs font-medium tracking-wide text-ink transition-colors hover:border-ink/40 hover:bg-paper-deep focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent/25 sm:h-9 sm:min-h-9";
 
 export function ProductCard({ product, onAdd, eager = false, prefetchWhenVisible = true }: ProductCardProps) {
-  const lowStock = product.inStock && product.stock <= 5;
+  const lowStock = product.inStock && product.stock <= LOW_STOCK_THRESHOLD;
   const detailPath = "/api/store/products/" + encodeURIComponent(product.slug);
   const prefetch = () => prefetchStorePath(detailPath);
   const cardRef = useRef<HTMLElement | null>(null);
+  const [feedback, setFeedback] = useState<CartFeedback | null>(null);
 
   useEffect(() => {
     if (!prefetchWhenVisible) {
@@ -44,6 +55,18 @@ export function ProductCard({ product, onAdd, eager = false, prefetchWhenVisible
     return () => observer.disconnect();
   }, [detailPath, prefetchWhenVisible]);
 
+  useEffect(() => {
+    if (!feedback) {
+      return;
+    }
+    const timer = window.setTimeout(() => setFeedback(null), 6000);
+    return () => window.clearTimeout(timer);
+  }, [feedback]);
+
+  function addToCart() {
+    setFeedback(describeCartAddResult(onAdd(product)));
+  }
+
   return (
     <article ref={cardRef} className="group flex h-full flex-col">
       <Link
@@ -54,13 +77,10 @@ export function ProductCard({ product, onAdd, eager = false, prefetchWhenVisible
         onPointerEnter={prefetch}
         onPointerDown={prefetch}
       >
-        <img
+        <ProductImage
           src={product.imageUrl}
           alt=""
-          width={1200}
-          height={900}
-          loading={eager ? "eager" : "lazy"}
-          decoding="async"
+          eager={eager}
           className="aspect-[4/3] w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
         />
       </Link>
@@ -138,13 +158,30 @@ export function ProductCard({ product, onAdd, eager = false, prefetchWhenVisible
                 size="sm"
                 variant="secondary"
                 disabled={!product.inStock}
-                onClick={() => onAdd(product)}
+                onClick={addToCart}
                 className="w-full xl:w-auto xl:flex-1"
               >
                 Add to cart
               </Button>
             )}
           </div>
+          {feedback ? (
+            <p
+              role={feedback.tone === "error" ? "alert" : "status"}
+              aria-live={feedback.tone === "error" ? "assertive" : "polite"}
+              className={"text-[11px] leading-snug " + CARD_FEEDBACK_TONE[feedback.tone]}
+            >
+              {feedback.message}
+              {feedback.tone === "success" ? (
+                <>
+                  {" "}
+                  <Link to="/cart" className="font-medium underline underline-offset-2">
+                    View cart
+                  </Link>
+                </>
+              ) : null}
+            </p>
+          ) : null}
         </div>
       </div>
     </article>

@@ -1,6 +1,15 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type { AdminCategory } from "../../../shared/dto";
-import { AdminPageHeader, AdminPageSkeleton, Card, ConfirmButton, LazyListFooter, TableShell, Td, Th } from "../../components/admin";
+import {
+  AdminPageHeader,
+  AdminPageSkeleton,
+  Card,
+  ConfirmButton,
+  LazyListFooter,
+  TableShell,
+  Td,
+  Th,
+} from "../../components/admin";
 import { Alert, Button, EmptyState, ErrorNotice } from "../../components/ui";
 import { api, ApiError } from "../../lib/api";
 import { formatDate } from "../../lib/format";
@@ -111,7 +120,11 @@ export default function AdminCategoriesPage() {
         <Alert tone={noticeTone}>
           <div className="flex items-start justify-between gap-4">
             <span>{notice}</span>
-            <button type="button" onClick={() => setNotice(null)} className="text-xs uppercase tracking-[0.12em] underline underline-offset-4">
+            <button
+              type="button"
+              onClick={() => setNotice(null)}
+              className="text-xs uppercase tracking-[0.12em] underline underline-offset-4"
+            >
               Dismiss
             </button>
           </div>

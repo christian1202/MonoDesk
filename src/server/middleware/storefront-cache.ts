@@ -1,12 +1,22 @@
 import type { Context, MiddlewareHandler } from "hono";
 import type { AppContext } from "../types";
+import {
+  catalogInvalidationScope,
+  isPublicStoreReadPath,
+  type CatalogInvalidationScope,
+} from "../../shared/cache-policy";
 
-/** The only GET routes allowed to share a public edge cache entry. */
-const PUBLIC_STORE_READ = /^\/api\/store\/(?:categories|promos|products(?:\/[^/]+)?)$/;
 const EDGE_TTL_SECONDS = 5;
 const BROWSER_CACHE_CONTROL = "public, max-age=0, must-revalidate";
 const NO_STORE = "no-store";
 const MAX_TRACKED_KEYS = 500;
+
+const BASE_KEYS = {
+  categories: "/api/store/categories",
+  promos: "/api/store/promos",
+  products: "/api/store/products",
+} as const;
+type KeyGroup = keyof typeof BASE_KEYS;
 
 /**
  * Keys this isolate actually wrote. The Cache API has no enumeration, so deletion is
@@ -14,6 +24,8 @@ const MAX_TRACKED_KEYS = 500;
  */
 const trackedKeys = new Set<string>();
 let edgeGeneration = 0;
+/** Cache writes that have been started but not settled, so a purge can wait them out. */
+const pendingPuts = new Set<Promise<unknown>>();
 
 function defaultCache(): Cache | null {
   try {
@@ -54,56 +66,119 @@ function keepAlive(c: Context<AppContext>, task: Promise<unknown>): void {
   }
 }
 
-async function purgeEdgeCatalog(origin: string): Promise<void> {
+function trackPut(c: Context<AppContext>, task: Promise<unknown>): void {
+  const holder: { put?: Promise<unknown> } = {};
+  const guarded = task
+    .catch(() => undefined)
+    .finally(() => {
+      if (holder.put) {
+        pendingPuts.delete(holder.put);
+      }
+    });
+  holder.put = guarded;
+  pendingPuts.add(guarded);
+  keepAlive(c, guarded);
+}
+
+function keyGroup(key: string): KeyGroup {
+  let pathname = key;
+  try {
+    pathname = new URL(key).pathname;
+  } catch {
+    // Fall back to prefix matching the raw key.
+  }
+  if (pathname.startsWith("/api/store/promos")) {
+    return "promos";
+  }
+  if (pathname.startsWith("/api/store/categories")) {
+    return "categories";
+  }
+  return "products";
+}
+
+function groupsForScope(scope: CatalogInvalidationScope): Set<KeyGroup> {
+  if (scope === "promos") {
+    return new Set<KeyGroup>(["promos"]);
+  }
+  if (scope === "products") {
+    return new Set<KeyGroup>(["products"]);
+  }
+  if (scope === "products+promos") {
+    return new Set<KeyGroup>(["products", "promos"]);
+  }
+  return new Set<KeyGroup>(["categories", "products"]);
+}
+
+async function purgeEdgeCatalog(origin: string, scope: CatalogInvalidationScope): Promise<void> {
+  const groups = groupsForScope(scope);
+  const keys = new Set<string>();
+  for (const group of groups) {
+    keys.add(origin + BASE_KEYS[group]);
+  }
+  for (const key of trackedKeys) {
+    if (groups.has(keyGroup(key))) {
+      keys.add(key);
+    }
+  }
+  for (const key of keys) {
+    trackedKeys.delete(key);
+  }
   const cache = defaultCache();
   if (!cache) {
-    trackedKeys.clear();
     return;
   }
-  const keys = new Set<string>([
-    origin + "/api/store/categories",
-    origin + "/api/store/promos",
-    origin + "/api/store/products",
-    ...trackedKeys,
-  ]);
-  trackedKeys.clear();
-  await Promise.all(
-    Array.from(keys, (key) =>
-      cache.delete(new Request(key, { method: "GET" })).catch(() => false),
-    ),
-  );
+  await Promise.all(Array.from(keys, (key) => cache.delete(new Request(key, { method: "GET" })).catch(() => false)));
 }
 
 /**
  * One layer for the public catalogue:
  *  - exact public GETs are looked up in the colo Cache API before auth/session work;
  *  - a miss runs the route and stores only a clean 200 JSON response for five seconds;
- *  - every write clears the keys this isolate knows plus the base list/meta keys;
- *  - private APIs are explicitly no-store.
+ *  - only successful catalogue-affecting writes purge the affected key group, awaited so the
+ *    next read is a guaranteed MISS; in-flight cache writes are drained before deletion;
+ *  - reads, HEAD, auth, cart preview and private APIs are explicitly no-store.
  *
  * The same middleware owns the browser Cache-Control policy, so a full reload always
  * revalidates with the Worker while fingerprinted assets are cached by public/_headers.
  */
 export function storefrontCache(): MiddlewareHandler<AppContext> {
   return async (c, next) => {
-    const method = c.req.method;
+    const method = c.req.method.toUpperCase();
     const url = new URL(c.req.url);
     const pathname = url.pathname;
+    const mutationScope = catalogInvalidationScope(method, pathname);
 
-    if (method !== "GET") {
-      edgeGeneration += 1;
+    if (method !== "GET" && method !== "HEAD") {
       await next();
-      edgeGeneration += 1;
-      try {
-        await purgeEdgeCatalog(url.origin);
-      } catch {
-        // A cache purge failure must never fail the write that already succeeded.
+      const response = c.res;
+      if (mutationScope && response.ok) {
+        // Block any in-flight read from writing after the purge, wait for cache writes that
+        // already started, then delete only the affected public keys.
+        edgeGeneration += 1;
+        await Promise.allSettled(Array.from(pendingPuts));
+        try {
+          await purgeEdgeCatalog(url.origin, mutationScope);
+        } catch {
+          // A cache purge failure must never fail the write that already succeeded.
+        }
+        edgeGeneration += 1;
       }
       c.header("Cache-Control", NO_STORE);
       return;
     }
 
-    if (!PUBLIC_STORE_READ.test(pathname)) {
+    if (method === "HEAD") {
+      await next();
+      const response = c.res;
+      const publicRead = isPublicStoreReadPath(pathname);
+      c.header(
+        "Cache-Control",
+        publicRead && response.ok && !response.headers.has("set-cookie") ? BROWSER_CACHE_CONTROL : NO_STORE,
+      );
+      return;
+    }
+
+    if (!isPublicStoreReadPath(pathname)) {
       await next();
       c.header("Cache-Control", NO_STORE);
       return;
@@ -135,13 +210,14 @@ export function storefrontCache(): MiddlewareHandler<AppContext> {
     const generation = edgeGeneration;
     await next();
     const response = c.res;
+    const hasSetCookie = response.headers.has("set-cookie");
     const cacheable =
       Boolean(cache) &&
       response.status === 200 &&
       (response.headers.get("content-type") ?? "").includes("application/json") &&
-      !response.headers.has("set-cookie");
+      !hasSetCookie;
 
-    const browserCacheControl = response.ok ? BROWSER_CACHE_CONTROL : NO_STORE;
+    const browserCacheControl = response.ok && !hasSetCookie ? BROWSER_CACHE_CONTROL : NO_STORE;
     if (!cache || !cacheable || generation !== edgeGeneration) {
       c.header("Cache-Control", browserCacheControl);
       if (cache) {
@@ -164,6 +240,10 @@ export function storefrontCache(): MiddlewareHandler<AppContext> {
     });
     c.header("Cache-Control", browserCacheControl);
     c.header("x-edge-cache", "MISS");
+    if (generation !== edgeGeneration) {
+      // A catalogue mutation purged the cache while this response was being buffered.
+      return;
+    }
 
     const storedHeaders = new Headers(response.headers);
     storedHeaders.set("Cache-Control", "public, max-age=" + EDGE_TTL_SECONDS + ", s-maxage=" + EDGE_TTL_SECONDS);
@@ -175,6 +255,6 @@ export function storefrontCache(): MiddlewareHandler<AppContext> {
       headers: storedHeaders,
     });
     trackKey(cacheUrl);
-    keepAlive(c, cache.put(cacheRequest, stored));
+    trackPut(c, cache.put(cacheRequest, stored));
   };
 }

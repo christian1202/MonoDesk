@@ -65,7 +65,10 @@ export function ForgotPasswordPage() {
                   No mail provider is configured in this environment, so the link is shown here instead. In production
                   it is delivered by email.
                 </p>
-                <Link to={result.resetUrl.replace(window.location.origin, "")} className="break-all text-xs font-medium text-ink underline underline-offset-4">
+                <Link
+                  to={result.resetUrl.replace(window.location.origin, "")}
+                  className="break-all text-xs font-medium text-ink underline underline-offset-4"
+                >
                   {result.resetUrl}
                 </Link>
               </div>

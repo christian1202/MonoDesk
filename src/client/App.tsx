@@ -1,23 +1,33 @@
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useEffect, type ComponentType, type ReactNode } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { SiteFooter } from "./components/SiteFooter";
 import { SiteHeader } from "./components/SiteHeader";
 import { PageSkeleton } from "./components/ui";
-import { AccountPage } from "./pages/store/AccountPage";
-import { CartPage } from "./pages/store/CartPage";
-import { CheckoutPage } from "./pages/store/CheckoutPage";
-import { ConfirmationPage } from "./pages/store/ConfirmationPage";
-import { ForgotPasswordPage } from "./pages/store/ForgotPasswordPage";
 import { HomePage } from "./pages/store/HomePage";
-import { InfoPage } from "./pages/store/InfoPage";
-import { LoginPage } from "./pages/store/LoginPage";
-import { NotFoundPage } from "./pages/store/NotFoundPage";
 import { ProductPage } from "./pages/store/ProductPage";
 import { ProductsPage } from "./pages/store/ProductsPage";
-import { RegisterPage } from "./pages/store/RegisterPage";
-import { ResetPasswordPage } from "./pages/store/ResetPasswordPage";
-import { TermsPage } from "./pages/store/TermsPage";
-import { TrackOrderPage } from "./pages/store/TrackOrderPage";
+import { storePageLoaders } from "./lib/store-routes";
+
+// Browse routes stay eager so opening a product never waits on a chunk.
+// Every other store page loads on demand from the shared loader map in
+// lib/store-routes, so a link prefetch and the route load request the same chunk.
+// Store pages use named exports; lazy() expects a default export.
+function lazyNamed<M, K extends keyof M>(loader: () => Promise<M>, name: K) {
+  return lazy(async () => ({ default: (await loader())[name] as ComponentType }));
+}
+
+const AccountPage = lazyNamed(storePageLoaders.AccountPage, "AccountPage");
+const CartPage = lazyNamed(storePageLoaders.CartPage, "CartPage");
+const CheckoutPage = lazyNamed(storePageLoaders.CheckoutPage, "CheckoutPage");
+const ConfirmationPage = lazyNamed(storePageLoaders.ConfirmationPage, "ConfirmationPage");
+const ForgotPasswordPage = lazyNamed(storePageLoaders.ForgotPasswordPage, "ForgotPasswordPage");
+const InfoPage = lazyNamed(storePageLoaders.InfoPage, "InfoPage");
+const LoginPage = lazyNamed(storePageLoaders.LoginPage, "LoginPage");
+const NotFoundPage = lazyNamed(storePageLoaders.NotFoundPage, "NotFoundPage");
+const RegisterPage = lazyNamed(storePageLoaders.RegisterPage, "RegisterPage");
+const ResetPasswordPage = lazyNamed(storePageLoaders.ResetPasswordPage, "ResetPasswordPage");
+const TermsPage = lazyNamed(storePageLoaders.TermsPage, "TermsPage");
+const TrackOrderPage = lazyNamed(storePageLoaders.TrackOrderPage, "TrackOrderPage");
 
 // The whole admin area is a separate chunk: the storefront never pays for it.
 const AdminLayout = lazy(() => import("./pages/admin/AdminLayout"));
@@ -40,7 +50,7 @@ function ScrollToTop() {
   return null;
 }
 
-function StoreShell({ children }: { children: React.ReactNode }) {
+function StoreShell({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-dvh flex-col">
       <SiteHeader />
@@ -52,8 +62,14 @@ function StoreShell({ children }: { children: React.ReactNode }) {
   );
 }
 
-function storePage(element: React.ReactNode) {
-  return <StoreShell>{element}</StoreShell>;
+// The Suspense boundary sits inside StoreShell so the header and footer stay
+// mounted while a lazy store page chunk is fetched.
+function storePage(element: ReactNode) {
+  return (
+    <StoreShell>
+      <Suspense fallback={<PageSkeleton label="Loading page" />}>{element}</Suspense>
+    </StoreShell>
+  );
 }
 
 export function App() {

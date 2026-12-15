@@ -81,7 +81,7 @@ function productFilters(query: z.infer<typeof adminProductQuerySchema>) {
   return {
     q: query.q,
     categoryId: query.categoryId,
-    status: query.status ?? "all" as const,
+    status: query.status ?? ("all" as const),
     lowStock: query.lowStock === "1" || query.lowStock === "true",
   };
 }
@@ -380,9 +380,10 @@ protectedRoutes.patch("/orders/:id/status", async (c) => {
 
 protectedRoutes.get("/returns", async (c) => {
   const status = c.req.query("status");
-  const parsedStatus = status && (RETURN_STATUSES as readonly string[]).includes(status)
-    ? (status as (typeof RETURN_STATUSES)[number])
-    : undefined;
+  const parsedStatus =
+    status && (RETURN_STATUSES as readonly string[]).includes(status)
+      ? (status as (typeof RETURN_STATUSES)[number])
+      : undefined;
   const list = await returns.listAdminReturns(c.get("db"), { status: parsedStatus });
   return c.json({ returns: list, total: list.length });
 });

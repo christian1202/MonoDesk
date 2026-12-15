@@ -11,10 +11,7 @@ export interface AdminSession {
 }
 
 async function importKey(secret: string): Promise<CryptoKey> {
-  return crypto.subtle.importKey("raw", utf8(secret), { name: "HMAC", hash: "SHA-256" }, false, [
-    "sign",
-    "verify",
-  ]);
+  return crypto.subtle.importKey("raw", utf8(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
 }
 
 /** Signs an `email|expiresAt` payload with HMAC-SHA256: `payload.signature`. */

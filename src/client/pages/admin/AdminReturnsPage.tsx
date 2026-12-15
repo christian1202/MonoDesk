@@ -107,9 +107,7 @@ export default function AdminReturnsPage() {
         method: "PATCH",
         body: { status: next, adminNote },
       });
-      setReturns((current) =>
-        current ? current.map((row) => (row.id === item.id ? body.return : row)) : current,
-      );
+      setReturns((current) => (current ? current.map((row) => (row.id === item.id ? body.return : row)) : current));
       setNoteDrafts((current) => {
         if (!(item.id in current)) {
           return current;
@@ -332,7 +330,9 @@ export default function AdminReturnsPage() {
                                 <Button
                                   key={status}
                                   size="sm"
-                                  variant={status === "Declined" ? "danger" : status === "Approved" ? "primary" : "secondary"}
+                                  variant={
+                                    status === "Declined" ? "danger" : status === "Approved" ? "primary" : "secondary"
+                                  }
                                   loading={isBusy && busy?.status === status}
                                   disabled={anyBusy && !(isBusy && busy?.status === status)}
                                   onClick={() => void updateStatus(item, status)}

@@ -7,10 +7,19 @@ import { COUNTRIES, byCode, countryName } from "../../../shared/countries";
 import { phoneError, splitE164, toE164 } from "../../../shared/phone";
 import { PhoneField } from "../../components/PhoneField";
 import { MapsLink } from "../../components/MapsLink";
-import { Alert, Button, ErrorNotice, Field, inputClass, SectionHeading, selectClass, textareaClass } from "../../components/ui";
+import {
+  Alert,
+  Button,
+  ErrorNotice,
+  Field,
+  inputClass,
+  SectionHeading,
+  selectClass,
+  textareaClass,
+} from "../../components/ui";
 import { api, ApiError, fieldErrors } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
-import { cartLineKey, useCart, type CartSnapshot } from "../../lib/cart";
+import { cartLineKey, toCartRequestItem, useCart, type CartSnapshot } from "../../lib/cart";
 import { formatCentavos, pluralise } from "../../lib/format";
 
 interface ChangeNotice {
@@ -19,16 +28,6 @@ interface ChangeNotice {
   name?: string;
   issue: string;
   message: string;
-}
-
-/** Cart lines carry their selected option and effective price through to every server call. */
-function orderItem(line: CartSnapshot) {
-  return {
-    productId: line.productId,
-    ...(line.variantId != null ? { variantId: line.variantId } : {}),
-    quantity: line.quantity,
-    seenPriceCentavos: line.priceCentavos,
-  };
 }
 
 const ITEM_FIELD_LABELS: Record<string, string> = {
@@ -43,6 +42,33 @@ const PAYMENT_COPY: Record<PaymentMethod, string> = {
   "E-Wallet": "GCash or Maya. A payment link is sent after confirmation.",
   "Bank Transfer": "BPI, BDO or an international transfer. Details are sent with the confirmation.",
 };
+
+const PROMO_PREVIEW_PATH = "/api/store/cart/preview";
+const PROMO_EMPTY_INPUT_MESSAGE = "Enter a promo code, or leave the box empty to pay the normal price.";
+const PROMO_APPLY_NOT_APPLICABLE_MESSAGE = "That code cannot be applied to this order.";
+const PROMO_REVALIDATE_NOT_APPLICABLE_MESSAGE = "That code can no longer be applied to this cart.";
+const PROMO_APPLY_FALLBACK_MESSAGE = "We could not check that code. Check your connection and try again.";
+const PROMO_REVALIDATION_FALLBACK_MESSAGE =
+  "We could not recheck that promo code, so it was removed. Check your connection and try applying it again.";
+
+function promoCheckFailureMessage(reason: unknown, fallback: string): string {
+  return reason instanceof ApiError ? reason.message : fallback;
+}
+
+function promoSignature(code: string, itemsKey: string): string {
+  return code + "|" + itemsKey;
+}
+
+function promoPreviewOptions(items: readonly CartSnapshot[], promoCode: string, signal?: AbortSignal) {
+  return {
+    method: "POST" as const,
+    signal,
+    body: {
+      items: items.map(toCartRequestItem),
+      promoCode,
+    },
+  };
+}
 
 /** Cash and e-wallets are domestic rails, so an international delivery only offers transfer. */
 function paymentsFor(country: string): PaymentMethod[] {
@@ -78,6 +104,11 @@ export function CheckoutPage() {
   const [promoQuote, setPromoQuote] = useState<PromoQuote | null>(null);
   const [promoErrorText, setPromoErrorText] = useState<string | null>(null);
   const [applyingPromo, setApplyingPromo] = useState(false);
+  // Keep the latest cart lines reachable from the promo effect without refetching
+  // whenever the array identity changes; itemsKey captures the fields the request uses.
+  const cartItemsRef = useRef(items);
+  cartItemsRef.current = items;
+  const validatedPromoRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!user) return;
@@ -100,74 +131,78 @@ export function CheckoutPage() {
   // The server owns every discount calculation. When the cart or the applied code
   // changes, ask it again instead of trusting an old summary.
   const appliedPromoCode = promoQuote?.code ?? null;
-  const itemsKey = items
-    .map((line) => cartLineKey(line) + ":" + line.quantity + ":" + line.priceCentavos)
-    .join("|");
+  const itemsKey = items.map((line) => cartLineKey(line) + ":" + line.quantity + ":" + line.priceCentavos).join("|");
   useEffect(() => {
     if (!appliedPromoCode) {
       return;
     }
-    let cancelled = false;
-    api<CartPreview>("/api/store/cart/preview", {
-      method: "POST",
-      body: {
-        items: items.map(orderItem),
-        promoCode: appliedPromoCode,
-      },
-    })
-      .then((body) => {
-        if (cancelled) return;
+    const signature = promoSignature(appliedPromoCode, itemsKey);
+    // applyPromo already validated this exact code against this exact cart.
+    if (validatedPromoRef.current === signature) {
+      return;
+    }
+    const promoCode = appliedPromoCode;
+    const controller = new AbortController();
+    async function revalidatePromo() {
+      try {
+        const body = await api<CartPreview>(
+          PROMO_PREVIEW_PATH,
+          promoPreviewOptions(cartItemsRef.current, promoCode, controller.signal),
+        );
+        if (controller.signal.aborted) return;
         if (body.promo) {
+          validatedPromoRef.current = signature;
           setPromoQuote(body.promo);
           setPromoErrorText(null);
         } else {
+          validatedPromoRef.current = null;
           setPromoQuote(null);
-          setPromoErrorText(body.promoError ?? "That code can no longer be applied to this cart.");
+          setPromoErrorText(body.promoError ?? PROMO_REVALIDATE_NOT_APPLICABLE_MESSAGE);
         }
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+      } catch (reason: unknown) {
+        if (controller.signal.aborted) return;
+        validatedPromoRef.current = null;
+        setPromoQuote(null);
+        setPromoErrorText(promoCheckFailureMessage(reason, PROMO_REVALIDATION_FALLBACK_MESSAGE));
+      }
+    }
+    void revalidatePromo();
+    return () => controller.abort();
   }, [itemsKey, appliedPromoCode]);
 
   async function applyPromo() {
     const raw = promoCodeInput.trim().toUpperCase();
     if (!raw) {
+      validatedPromoRef.current = null;
       setPromoQuote(null);
-      setPromoErrorText("Enter a promo code, or leave the box empty to pay the normal price.");
+      setPromoErrorText(PROMO_EMPTY_INPUT_MESSAGE);
       return;
     }
     setApplyingPromo(true);
     setPromoErrorText(null);
     try {
-      const body = await api<CartPreview>("/api/store/cart/preview", {
-        method: "POST",
-        body: {
-          items: items.map(orderItem),
-          promoCode: raw,
-        },
-      });
+      const body = await api<CartPreview>(PROMO_PREVIEW_PATH, promoPreviewOptions(items, raw));
       if (body.promo) {
+        validatedPromoRef.current = promoSignature(body.promo.code, itemsKey);
         setPromoQuote(body.promo);
         setPromoCodeInput(body.promo.code);
         setPromoErrorText(null);
       } else {
+        validatedPromoRef.current = null;
         setPromoQuote(null);
-        setPromoErrorText(body.promoError ?? "That code cannot be applied to this order.");
+        setPromoErrorText(body.promoError ?? PROMO_APPLY_NOT_APPLICABLE_MESSAGE);
       }
     } catch (reason: unknown) {
+      validatedPromoRef.current = null;
       setPromoQuote(null);
-      setPromoErrorText(
-        reason instanceof ApiError ? reason.message : "We could not check that code. Check your connection and try again.",
-      );
+      setPromoErrorText(promoCheckFailureMessage(reason, PROMO_APPLY_FALLBACK_MESSAGE));
     } finally {
       setApplyingPromo(false);
     }
   }
 
   function removePromo() {
+    validatedPromoRef.current = null;
     setPromoQuote(null);
     setPromoCodeInput("");
     setPromoErrorText(null);
@@ -216,7 +251,15 @@ export function CheckoutPage() {
     }
     setAttempted(true);
     if (phoneProblem) {
-      setError(new ApiError(400, { error: { code: "VALIDATION_FAILED", message: phoneProblem, details: { fields: [{ path: "contactNumber", message: phoneProblem }] } } }));
+      setError(
+        new ApiError(400, {
+          error: {
+            code: "VALIDATION_FAILED",
+            message: phoneProblem,
+            details: { fields: [{ path: "contactNumber", message: phoneProblem }] },
+          },
+        }),
+      );
       return;
     }
     setSubmitting(true);
@@ -234,7 +277,7 @@ export function CheckoutPage() {
           paymentMethod: form.paymentMethod,
           notes: form.notes.trim() ? form.notes : undefined,
           promoCode: promoQuote?.code,
-          items: items.map(orderItem),
+          items: items.map(toCartRequestItem),
         },
       });
       window.sessionStorage.setItem("monodesk.lastOrder", JSON.stringify(body.order));
@@ -259,7 +302,12 @@ export function CheckoutPage() {
         description="We ship worldwide. We confirm stock and pricing again the moment you place the order."
       />
 
-      <form id="checkout-form" onSubmit={handleSubmit} className="mt-8 grid grid-cols-1 gap-10 pb-24 md:grid-cols-[1.4fr_0.9fr] md:gap-8 lg:pb-0" noValidate>
+      <form
+        id="checkout-form"
+        onSubmit={handleSubmit}
+        className="mt-8 grid grid-cols-1 gap-10 pb-24 md:grid-cols-[1.4fr_0.9fr] md:gap-8 lg:pb-0"
+        noValidate
+      >
         <div className="min-w-0 space-y-8">
           {error ? (
             <div className="space-y-3">
@@ -299,9 +347,7 @@ export function CheckoutPage() {
                       })}
                     </ul>
                   ) : (
-                    <p>
-                      Stock, options or pricing changed since you opened checkout. Review your cart and try again.
-                    </p>
+                    <p>Stock, options or pricing changed since you opened checkout. Review your cart and try again.</p>
                   )}
                   <Link to="/cart" className="mt-2 inline-block text-xs font-medium underline underline-offset-4">
                     Review your cart
@@ -326,7 +372,13 @@ export function CheckoutPage() {
                   aria-invalid={Boolean(errors.customerName)}
                 />
               </Field>
-              <Field label="Email" htmlFor="customerEmail" required error={errors.customerEmail} hint="Order receipt goes here.">
+              <Field
+                label="Email"
+                htmlFor="customerEmail"
+                required
+                error={errors.customerEmail}
+                hint="Order receipt goes here."
+              >
                 <input
                   id="customerEmail"
                   name="customerEmail"
@@ -340,7 +392,12 @@ export function CheckoutPage() {
                 />
               </Field>
               <div className="sm:col-span-2">
-                <Field label="Phone number" htmlFor="contactNumber" required error={errors.contactNumber ?? showPhoneProblem ?? undefined}>
+                <Field
+                  label="Phone number"
+                  htmlFor="contactNumber"
+                  required
+                  error={errors.contactNumber ?? showPhoneProblem ?? undefined}
+                >
                   <PhoneField
                     countryCode={phoneCountry}
                     onCountryCodeChange={(code) => {
@@ -394,8 +451,17 @@ export function CheckoutPage() {
                 placeholder="Street address, city, state or province, postal code"
               />
             </Field>
-            <MapsLink address={form.deliveryAddress} country={countryName(form.deliveryCountry)} label="Find on Google Maps" />
-            <Field label="Notes for the courier" htmlFor="notes" error={errors.notes} hint="Optional, up to 500 characters.">
+            <MapsLink
+              address={form.deliveryAddress}
+              country={countryName(form.deliveryCountry)}
+              label="Find on Google Maps"
+            />
+            <Field
+              label="Notes for the courier"
+              htmlFor="notes"
+              error={errors.notes}
+              hint="Optional, up to 500 characters."
+            >
               <textarea
                 id="notes"
                 name="notes"
@@ -469,9 +535,7 @@ export function CheckoutPage() {
                         {line.quantity} × {formatCentavos(line.priceCentavos)}
                       </span>
                     </span>
-                    <span className="shrink-0 tabular-nums">
-                      {formatCentavos(line.priceCentavos * line.quantity)}
-                    </span>
+                    <span className="shrink-0 tabular-nums">{formatCentavos(line.priceCentavos * line.quantity)}</span>
                   </li>
                 );
               })}

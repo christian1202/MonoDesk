@@ -89,8 +89,8 @@ export function TermsPage() {
         <Eyebrow>Legal</Eyebrow>
         <h1 className="font-display text-3xl leading-tight sm:text-4xl">Terms & Conditions</h1>
         <p className="max-w-2xl text-base leading-relaxed text-ink-soft">
-          The house rules for shopping, accounts, reviews and promo codes on MonoDesk. Last updated 14 December
-          2026. This is a fictional demo store, and that is stated plainly where it matters.
+          The house rules for shopping, accounts, reviews and promo codes on MonoDesk. Last updated 14 December 2026.
+          This is a fictional demo store, and that is stated plainly where it matters.
         </p>
       </header>
 

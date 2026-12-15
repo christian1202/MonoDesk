@@ -27,7 +27,9 @@ const productQuerySchema = z.object({
 export const storeRoutes = new Hono<AppContext>();
 
 storeRoutes.get("/categories", async (c) => {
-  const { value: categories, hit } = await cachedValue("store:categories", () => catalog.listStoreCategories(c.get("db")));
+  const { value: categories, hit } = await cachedValue("store:categories", () =>
+    catalog.listStoreCategories(c.get("db")),
+  );
   c.header("x-cache", hit ? "HIT" : "MISS");
   return c.json({ categories });
 });

@@ -109,7 +109,10 @@ async function readBurst(): Promise<void> {
       const path = ENDPOINTS[index % ENDPOINTS.length];
       const begin = performance.now();
       try {
-        const res = await fetch(BASE + path, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(30_000) });
+        const res = await fetch(BASE + path, {
+          headers: { accept: "application/json" },
+          signal: AbortSignal.timeout(30_000),
+        });
         const text = await res.text();
         rows.push({
           path,
@@ -150,7 +153,9 @@ async function oversellRace(): Promise<void> {
   console.log(`\nOversell race: stock 3, ${RACE_REQUESTS} simultaneous checkouts`);
   const cookie = await adminLogin();
   const categories = await call("GET", "/api/admin/categories", { cookie });
-  const category = (categories.body?.categories ?? []).find((row: any) => row.slug === "desk-accessories") ?? categories.body?.categories?.[0];
+  const category =
+    (categories.body?.categories ?? []).find((row: any) => row.slug === "desk-accessories") ??
+    categories.body?.categories?.[0];
   if (!category) throw new Error("no category available for the race product");
 
   const stamp = Date.now().toString(36);
@@ -167,7 +172,8 @@ async function oversellRace(): Promise<void> {
       cookie,
       body: { stock, priceCentavos, isActive: true },
     });
-    if (reset.status !== 200) throw new Error(`could not reset race product: HTTP ${reset.status} ${JSON.stringify(reset.body)}`);
+    if (reset.status !== 200)
+      throw new Error(`could not reset race product: HTTP ${reset.status} ${JSON.stringify(reset.body)}`);
     product = reset.body.product;
   } else {
     const created = await call("POST", "/api/admin/products", {
@@ -175,14 +181,16 @@ async function oversellRace(): Promise<void> {
       body: {
         name,
         categoryId: category.id,
-        description: "Temporary product used by scripts/load-test.ts to prove that concurrent checkouts cannot oversell.",
+        description:
+          "Temporary product used by scripts/load-test.ts to prove that concurrent checkouts cannot oversell.",
         images: ["/images/products/brass-valet-tray-1.webp"],
         priceCentavos,
         stock,
         isActive: true,
       },
     });
-    if (created.status !== 201) throw new Error(`could not create race product: HTTP ${created.status} ${JSON.stringify(created.body)}`);
+    if (created.status !== 201)
+      throw new Error(`could not create race product: HTTP ${created.status} ${JSON.stringify(created.body)}`);
     product = created.body.product;
   }
   console.log(`  race product #${product.id} ${product.slug} stock ${product.stock} price ${priceCentavos}`);
@@ -202,7 +210,12 @@ async function oversellRace(): Promise<void> {
             items: [{ productId: product.id, quantity: 1, seenPriceCentavos: priceCentavos }],
           },
         });
-        return { status: res.status, code: res.body?.error?.code ?? null, orderId: res.body?.order?.id ?? null, ms: performance.now() - started };
+        return {
+          status: res.status,
+          code: res.body?.error?.code ?? null,
+          orderId: res.body?.order?.id ?? null,
+          ms: performance.now() - started,
+        };
       } catch (error) {
         return { status: 0, code: String(error), orderId: null, ms: performance.now() - started };
       }
@@ -214,31 +227,42 @@ async function oversellRace(): Promise<void> {
   const rateLimited = results.filter((row) => row.status === 429);
   const otherRows = results.filter((row) => row.status !== 201 && row.status !== 409 && row.status !== 429);
   const codes: Record<string, number> = {};
-  for (const row of results) codes[`${row.status}:${row.code ?? "ok"}`] = (codes[`${row.status}:${row.code ?? "ok"}`] ?? 0) + 1;
+  for (const row of results)
+    codes[`${row.status}:${row.code ?? "ok"}`] = (codes[`${row.status}:${row.code ?? "ok"}`] ?? 0) + 1;
   console.log(
     `  outcomes ${JSON.stringify(codes)}  created ${createdRows.length}  rejected ${rejectedRows.length}  rate-limited ${rateLimited.length}  other ${otherRows.length}`,
   );
 
   if (createdRows.length !== stock) failures.push(`expected ${stock} successful checkouts, got ${createdRows.length}`);
   if (otherRows.length > 0) failures.push(`${otherRows.length} checkouts failed unexpectedly`);
-  if (rateLimited.length > 0) failures.push(`${rateLimited.length} checkouts were rate limited, so the stock race was not fully exercised`);
+  if (rateLimited.length > 0)
+    failures.push(`${rateLimited.length} checkouts were rate limited, so the stock race was not fully exercised`);
 
   const listing = await call("GET", `/api/admin/products?q=${encodeURIComponent(name)}`, { cookie });
   const after = (listing.body?.products ?? []).find((row: any) => row.id === product.id);
-  console.log(`  after race: stock ${after?.stock} unitsSold ${after?.soldCount} (expected stock 0, unitsSold ${createdRows.length})`);
+  console.log(
+    `  after race: stock ${after?.stock} unitsSold ${after?.soldCount} (expected stock 0, unitsSold ${createdRows.length})`,
+  );
   if (after?.stock !== 0) failures.push(`stock after race should be 0, got ${after?.stock}`);
-  if (after?.soldCount !== createdRows.length) failures.push(`unitsSold after race should be ${createdRows.length}, got ${after?.soldCount}`);
+  if (after?.soldCount !== createdRows.length)
+    failures.push(`unitsSold after race should be ${createdRows.length}, got ${after?.soldCount}`);
 
   // Clean up: cancel every winner (the trigger restocks stock and decrements units sold), then delete the product.
   for (const row of createdRows) {
     if (!row.orderId) continue;
-    const cancelled = await call("PATCH", `/api/admin/orders/${row.orderId}/status`, { cookie, body: { status: "Cancelled" } });
+    const cancelled = await call("PATCH", `/api/admin/orders/${row.orderId}/status`, {
+      cookie,
+      body: { status: "Cancelled" },
+    });
     if (cancelled.status !== 200) failures.push(`could not cancel order ${row.orderId}: HTTP ${cancelled.status}`);
   }
   const restored = await call("GET", `/api/admin/products?q=${encodeURIComponent(name)}`, { cookie });
   const finalRow = (restored.body?.products ?? []).find((row: any) => row.id === product.id);
-  console.log(`  after cancelling ${createdRows.length} order(s): stock ${finalRow?.stock} unitsSold ${finalRow?.soldCount} (expected ${stock} / 0)`);
-  if (finalRow?.stock !== stock || finalRow?.soldCount !== 0) failures.push("cancelling the race orders did not restore stock and units sold");
+  console.log(
+    `  after cancelling ${createdRows.length} order(s): stock ${finalRow?.stock} unitsSold ${finalRow?.soldCount} (expected ${stock} / 0)`,
+  );
+  if (finalRow?.stock !== stock || finalRow?.soldCount !== 0)
+    failures.push("cancelling the race orders did not restore stock and units sold");
   const hidden = await call("PATCH", `/api/admin/products/${product.id}`, { cookie, body: { isActive: false } });
   console.log(`  race product hidden from the storefront: HTTP ${hidden.status}`);
   if (hidden.status !== 200) failures.push(`could not hide the race product: HTTP ${hidden.status}`);

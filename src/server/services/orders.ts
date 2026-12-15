@@ -15,7 +15,7 @@ import { orderEvents, orderItems, orders, productVariants, products, promoCodes 
 import { errorChainMessages, HttpError, isUniqueViolation } from "../lib/errors";
 import { makeOrderNumber } from "../lib/order-number";
 import { nowIso } from "../lib/time";
-import { loadBundleComposition, loadVariants } from "./catalog";
+import { loadBundleComposition, loadVariants, type BundleComposition } from "./catalog";
 import { getLatestReturnSummary } from "./returns";
 
 import type {
@@ -26,6 +26,7 @@ import type {
   OrderDetail,
   OrderEvent,
   OrderItemDetail,
+  StoreProductVariant,
 } from "../../shared/dto";
 
 export type { AdminOrderSummary, CartLineIssue, CartPreview, CartPreviewLine, OrderDetail, OrderItemDetail };
@@ -47,6 +48,10 @@ const ISSUE_MESSAGES: Record<CartLineIssue, string> = {
   variant_unavailable: "That option is no longer available. Choose another option.",
   bundle_unavailable: "This bundle is currently unavailable.",
 };
+
+const CART_CHANGED_CODE = "CART_CHANGED";
+const CART_CHANGED_MESSAGE = "Some items are no longer available. Review your cart and try again.";
+const PENDING_ORDER_STATUS: OrderStatus = "Pending";
 
 /** Collapses duplicate product + option lines and enforces the per-line quantity ceiling. */
 function mergeLines(items: readonly CartItemInput[]): MergedLine[] {
@@ -79,141 +84,213 @@ function mergeLines(items: readonly CartItemInput[]): MergedLine[] {
   return [...merged.values()];
 }
 
-export async function buildPreview(
-  db: Database,
-  merged: readonly MergedLine[],
-  promoCode?: string,
-): Promise<CartPreview> {
-  const ids = [...new Set(merged.map((line) => line.productId))];
-  const rows = ids.length
-    ? await db
-        .select({
-          id: products.id,
-          name: products.name,
-          slug: products.slug,
-          imageUrl: products.imageUrl,
-          priceCentavos: products.priceCentavos,
-          stock: products.stock,
-          isActive: products.isActive,
-          isBundle: products.isBundle,
-        })
-        .from(products)
-        .where(inArray(products.id, ids))
-    : [];
+interface PreviewProduct {
+  id: number;
+  name: string;
+  slug: string;
+  imageUrl: string;
+  priceCentavos: number;
+  stock: number;
+  isActive: boolean;
+  isBundle: boolean;
+  hasVariants: number;
+}
 
-  const byId = new Map(rows.map((row) => [row.id, row]));
-  const [variantsMap, bundles] = await Promise.all([
-    loadVariants(db, ids, false),
+interface PreviewCatalog {
+  productsById: Map<number, PreviewProduct>;
+  variantsByProduct: Map<number, StoreProductVariant[]>;
+  bundles: Map<number, BundleComposition>;
+}
+
+interface LineSelection {
+  unitPriceCentavos: number;
+  stock: number;
+  variantName: string | null;
+  issue: CartLineIssue | null;
+}
+
+async function loadPreviewProducts(db: Database, ids: number[]): Promise<PreviewProduct[]> {
+  if (ids.length === 0) {
+    return [];
+  }
+  return db
+    .select({
+      id: products.id,
+      name: products.name,
+      slug: products.slug,
+      imageUrl: products.imageUrl,
+      priceCentavos: products.priceCentavos,
+      stock: products.stock,
+      isActive: products.isActive,
+      isBundle: products.isBundle,
+      hasVariants: sql<number>`EXISTS (SELECT 1 FROM product_variants v WHERE v.product_id = ${products.id})`,
+    })
+    .from(products)
+    .where(inArray(products.id, ids));
+}
+
+async function loadPreviewCatalog(db: Database, ids: number[]): Promise<PreviewCatalog> {
+  const rows = await loadPreviewProducts(db, ids);
+  const productsById = new Map(rows.map((row) => [row.id, row]));
+
+  const [variantsByProduct, bundles] = await Promise.all([
+    loadVariants(db, ids, true),
     loadBundleComposition(
       db,
       rows.filter((row) => row.isBundle).map((row) => row.id),
     ),
   ]);
 
-  const lines = merged.map((line): CartPreviewLine => {
-    const product = byId.get(line.productId);
-    if (!product) {
-      return {
-        productId: line.productId,
-        variantId: line.variantId,
-        variantName: null,
-        name: "Unavailable product",
-        slug: "",
-        imageUrl: "",
-        unitPriceCentavos: 0,
-        quantity: line.quantity,
-        lineTotalCentavos: 0,
-        stock: 0,
-        issue: "missing",
-        message: ISSUE_MESSAGES.missing,
-      };
+  return { productsById, variantsByProduct, bundles };
+}
+
+function buildMissingPreviewLine(line: MergedLine): CartPreviewLine {
+  return {
+    productId: line.productId,
+    variantId: line.variantId,
+    variantName: null,
+    name: "Unavailable product",
+    slug: "",
+    imageUrl: "",
+    unitPriceCentavos: 0,
+    quantity: line.quantity,
+    lineTotalCentavos: 0,
+    stock: 0,
+    issue: "missing",
+    message: ISSUE_MESSAGES.missing,
+  };
+}
+
+function resolveLineSelection(
+  line: MergedLine,
+  product: PreviewProduct,
+  allVariants: readonly StoreProductVariant[],
+  bundle: BundleComposition | undefined,
+): LineSelection {
+  let unitPriceCentavos = product.priceCentavos;
+  let stock = product.stock;
+  let variantName: string | null = null;
+  let issue: CartLineIssue | null = null;
+
+  if (product.isBundle) {
+    if (line.variantId !== null) {
+      issue = "variant_unavailable";
+    } else {
+      stock = bundle?.stock ?? 0;
     }
-
-    const allVariants = variantsMap.get(product.id) ?? [];
-    let unitPriceCentavos = product.priceCentavos;
-    let stock = product.stock;
-    let variantName: string | null = null;
-    let issue: CartLineIssue | null = null;
-
-    if (product.isBundle) {
-      if (line.variantId !== null) {
+  } else if (allVariants.length > 0) {
+    if (line.variantId === null) {
+      issue = "variant_required";
+      const active = allVariants.filter((variant) => variant.isActive);
+      unitPriceCentavos = active.length
+        ? Math.min(...active.map((variant) => variant.priceCentavos))
+        : product.priceCentavos;
+      stock = active.reduce((sum, variant) => sum + variant.stock, 0);
+    } else {
+      const selected = allVariants.find((variant) => variant.id === line.variantId);
+      if (!selected || !selected.isActive || selected.productId !== product.id) {
         issue = "variant_unavailable";
-      } else {
-        const composition = bundles.get(product.id);
-        stock = composition?.stock ?? 0;
-      }
-    } else if (allVariants.length > 0) {
-      if (line.variantId === null) {
-        issue = "variant_required";
-        const active = allVariants.filter((variant) => variant.isActive);
-        unitPriceCentavos = active.length
-          ? Math.min(...active.map((variant) => variant.priceCentavos))
-          : product.priceCentavos;
-        stock = active.reduce((sum, variant) => sum + variant.stock, 0);
-      } else {
-        const selected = allVariants.find((variant) => variant.id === line.variantId);
-        if (!selected || !selected.isActive || selected.productId !== product.id) {
-          issue = "variant_unavailable";
-          if (selected) {
-            unitPriceCentavos = selected.priceCentavos;
-            stock = selected.stock;
-            variantName = selected.name;
-          } else {
-            stock = 0;
-          }
-        } else {
+        if (selected) {
           unitPriceCentavos = selected.priceCentavos;
           stock = selected.stock;
           variantName = selected.name;
+        } else {
+          stock = 0;
         }
-      }
-    } else if (line.variantId !== null) {
-      issue = "variant_unavailable";
-    }
-
-    if (!product.isActive) {
-      issue = "inactive";
-    } else if (issue === null) {
-      if (product.isBundle) {
-        if (stock <= 0) issue = "bundle_unavailable";
-        else if (stock < line.quantity) issue = "insufficient_stock";
-        else if (unitPriceCentavos !== line.seenPriceCentavos) issue = "price_changed";
-      } else if (stock <= 0) {
-        issue = "out_of_stock";
-      } else if (stock < line.quantity) {
-        issue = "insufficient_stock";
-      } else if (unitPriceCentavos !== line.seenPriceCentavos) {
-        issue = "price_changed";
+      } else {
+        unitPriceCentavos = selected.priceCentavos;
+        stock = selected.stock;
+        variantName = selected.name;
       }
     }
+  } else if (product.hasVariants) {
+    // The product defines variants, but none are active: keep the line blocked just as
+    // an inactive-only product is out of stock in the storefront.
+    issue = line.variantId === null ? "variant_required" : "variant_unavailable";
+    stock = 0;
+  } else if (line.variantId !== null) {
+    issue = "variant_unavailable";
+  }
 
-    const lineTotalCentavos = unitPriceCentavos * line.quantity;
-    return {
-      productId: product.id,
-      variantId: line.variantId,
-      variantName,
-      name: product.name,
-      slug: product.slug,
-      imageUrl: product.imageUrl,
-      unitPriceCentavos,
-      quantity: line.quantity,
-      lineTotalCentavos,
-      stock,
-      issue,
-      message: issue ? ISSUE_MESSAGES[issue] : null,
-    };
-  });
+  return { unitPriceCentavos, stock, variantName, issue };
+}
+
+function resolveLineIssue(line: MergedLine, product: PreviewProduct, selection: LineSelection): CartLineIssue | null {
+  if (!product.isActive) {
+    return "inactive";
+  }
+  if (selection.issue !== null) {
+    return selection.issue;
+  }
+  if (product.isBundle) {
+    if (selection.stock <= 0) return "bundle_unavailable";
+    if (selection.stock < line.quantity) return "insufficient_stock";
+    if (selection.unitPriceCentavos !== line.seenPriceCentavos) return "price_changed";
+    return null;
+  }
+  if (selection.stock <= 0) return "out_of_stock";
+  if (selection.stock < line.quantity) return "insufficient_stock";
+  if (selection.unitPriceCentavos !== line.seenPriceCentavos) return "price_changed";
+  return null;
+}
+
+function buildPreviewLine(
+  line: MergedLine,
+  product: PreviewProduct,
+  allVariants: readonly StoreProductVariant[],
+  bundle: BundleComposition | undefined,
+): CartPreviewLine {
+  const selection = resolveLineSelection(line, product, allVariants, bundle);
+  const issue = resolveLineIssue(line, product, selection);
+  return {
+    productId: product.id,
+    variantId: line.variantId,
+    variantName: selection.variantName,
+    name: product.name,
+    slug: product.slug,
+    imageUrl: product.imageUrl,
+    unitPriceCentavos: selection.unitPriceCentavos,
+    quantity: line.quantity,
+    lineTotalCentavos: selection.unitPriceCentavos * line.quantity,
+    stock: selection.stock,
+    issue,
+    message: issue ? ISSUE_MESSAGES[issue] : null,
+  };
+}
+
+function buildPreviewLineFromCatalog(line: MergedLine, catalog: PreviewCatalog): CartPreviewLine {
+  const product = catalog.productsById.get(line.productId);
+  if (!product) {
+    return buildMissingPreviewLine(line);
+  }
+  return buildPreviewLine(
+    line,
+    product,
+    catalog.variantsByProduct.get(product.id) ?? [],
+    catalog.bundles.get(product.id),
+  );
+}
+
+export async function buildPreview(
+  db: Database,
+  merged: readonly MergedLine[],
+  promoCode?: string,
+): Promise<CartPreview> {
+  const ids = [...new Set(merged.map((line) => line.productId))];
+  const catalog = await loadPreviewCatalog(db, ids);
+  const lines = merged.map((line) => buildPreviewLineFromCatalog(line, catalog));
 
   const subtotalCentavos = sumCentavos(lines.map((line) => line.lineTotalCentavos));
   const quote = promoCode ? await quotePromo(db, promoCode, subtotalCentavos) : { promo: null, promoError: null };
+  const discountCentavos = quote.promo?.discountCentavos ?? 0;
 
   return {
     lines,
     itemCount: lines.reduce((total, line) => total + line.quantity, 0),
     subtotalCentavos,
     hasIssues: lines.some((line) => line.issue !== null),
-    discountCentavos: quote.promo?.discountCentavos ?? 0,
-    totalCentavos: subtotalCentavos - (quote.promo?.discountCentavos ?? 0),
+    discountCentavos,
+    totalCentavos: subtotalCentavos - discountCentavos,
     promo: quote.promo,
     promoError: quote.promoError,
   };
@@ -235,8 +312,8 @@ function translateCheckoutError(error: unknown): unknown {
   const message = errorChainMessages(error);
 
   if (/PRODUCT_UNAVAILABLE|VARIANT_UNAVAILABLE/.test(message)) {
-    return new HttpError(409, "Some items are no longer available. Review your cart and try again.", {
-      code: "CART_CHANGED",
+    return new HttpError(409, CART_CHANGED_MESSAGE, {
+      code: CART_CHANGED_CODE,
     });
   }
   if (/CHECK constraint failed/i.test(message) && /stock/i.test(message)) {
@@ -245,8 +322,8 @@ function translateCheckoutError(error: unknown): unknown {
     });
   }
   if (/FOREIGN KEY constraint failed/i.test(message)) {
-    return new HttpError(409, "Some items are no longer available. Review your cart and try again.", {
-      code: "CART_CHANGED",
+    return new HttpError(409, CART_CHANGED_MESSAGE, {
+      code: CART_CHANGED_CODE,
     });
   }
   if (/PROMO_UNAVAILABLE/.test(message)) {
@@ -271,95 +348,126 @@ interface WriteOrderInput {
   userId: number | null;
 }
 
-/**
- * Single atomic D1 batch: conditional stock decrements, the order insert, the snapshot
- * line items, promo redemption and the first timeline event. Any failure rolls the whole
- * batch back, so stock can never be decremented without an order.
- */
-async function writeOrder(db: Database, payload: WriteOrderInput): Promise<void> {
-  const timestamp = nowIso();
-  const { orderNumber, input, lines, subtotalCentavos, discountCentavos, promoCode, totalCentavos, userId } = payload;
-  const productIds = [...new Set(lines.map((line) => line.productId))];
+interface OrderProductContext {
+  bundleFlags: Map<number, boolean>;
+  bundles: Map<number, BundleComposition>;
+}
+
+interface BatchStatementResult {
+  meta?: { changes?: number };
+}
+
+async function loadOrderProductContext(db: Database, productIds: number[]): Promise<OrderProductContext> {
   const flags = await db
     .select({ id: products.id, isBundle: products.isBundle })
     .from(products)
     .where(inArray(products.id, productIds));
-  const flagById = new Map(flags.map((row) => [row.id, row.isBundle]));
+  const bundleFlags = new Map(flags.map((row) => [row.id, row.isBundle]));
   const bundles = await loadBundleComposition(
     db,
-    productIds.filter((id) => flagById.get(id)),
+    productIds.filter((id) => bundleFlags.get(id)),
   );
+  return { bundleFlags, bundles };
+}
 
-  // Each statement targets one product row, so a 0-change result means the option or
-  // product disappeared between the preview and the batch. CHECK constraints guard stock.
-  const stockStatements: unknown[] = [];
-  for (const line of lines) {
-    if (line.variantId !== null) {
-      stockStatements.push(
-        db
-          .update(productVariants)
-          .set({
-            stock: sql`${productVariants.stock} - ${line.quantity}`,
-            updatedAt: timestamp,
-          })
-          .where(
-            and(
-              eq(productVariants.id, line.variantId),
-              eq(productVariants.productId, line.productId),
-              eq(productVariants.isActive, true),
-            ),
-          ),
-      );
-      stockStatements.push(
-        db
-          .update(products)
-          .set({
-            stock: sql`${products.stock} - ${line.quantity}`,
-            unitsSold: sql`${products.unitsSold} + ${line.quantity}`,
-            updatedAt: timestamp,
-          })
-          .where(and(eq(products.id, line.productId), eq(products.isActive, true))),
-      );
-    } else if (flagById.get(line.productId)) {
-      const composition = bundles.get(line.productId);
-      if (!composition || composition.items.length === 0) {
-        throw new HttpError(409, "Some items are no longer available. Review your cart and try again.", {
-          code: "CART_CHANGED",
-        });
-      }
-      for (const component of composition.items) {
-        const units = component.quantity * line.quantity;
-        stockStatements.push(
-          db
-            .update(products)
-            .set({
-              stock: sql`${products.stock} - ${units}`,
-              updatedAt: timestamp,
-            })
-            .where(and(eq(products.id, component.productId), eq(products.isActive, true))),
-        );
-      }
-      stockStatements.push(
-        db
-          .update(products)
-          .set({ unitsSold: sql`${products.unitsSold} + ${line.quantity}`, updatedAt: timestamp })
-          .where(and(eq(products.id, line.productId), eq(products.isActive, true))),
-      );
-    } else {
-      stockStatements.push(
-        db
-          .update(products)
-          .set({
-            stock: sql`${products.stock} - ${line.quantity}`,
-            unitsSold: sql`${products.unitsSold} + ${line.quantity}`,
-            updatedAt: timestamp,
-          })
-          .where(and(eq(products.id, line.productId), eq(products.isActive, true))),
-      );
-    }
+function activeProductWhere(productId: number): SQL | undefined {
+  return and(eq(products.id, productId), eq(products.isActive, true));
+}
+
+function buildVariantStockUpdate(
+  db: Database,
+  variantId: number,
+  productId: number,
+  quantity: number,
+  timestamp: string,
+) {
+  return db
+    .update(productVariants)
+    .set({
+      stock: sql`${productVariants.stock} - ${quantity}`,
+      updatedAt: timestamp,
+    })
+    .where(
+      and(
+        eq(productVariants.id, variantId),
+        eq(productVariants.productId, productId),
+        eq(productVariants.isActive, true),
+      ),
+    );
+}
+
+function buildProductStockUpdate(db: Database, productId: number, quantity: number, timestamp: string) {
+  return db
+    .update(products)
+    .set({
+      stock: sql`${products.stock} - ${quantity}`,
+      updatedAt: timestamp,
+    })
+    .where(activeProductWhere(productId));
+}
+
+function buildProductSaleUpdate(db: Database, productId: number, quantity: number, timestamp: string) {
+  return db
+    .update(products)
+    .set({
+      stock: sql`${products.stock} - ${quantity}`,
+      unitsSold: sql`${products.unitsSold} + ${quantity}`,
+      updatedAt: timestamp,
+    })
+    .where(activeProductWhere(productId));
+}
+
+function buildProductUnitsSoldUpdate(db: Database, productId: number, quantity: number, timestamp: string) {
+  return db
+    .update(products)
+    .set({
+      unitsSold: sql`${products.unitsSold} + ${quantity}`,
+      updatedAt: timestamp,
+    })
+    .where(activeProductWhere(productId));
+}
+
+function buildLineStockStatements(
+  db: Database,
+  line: CartPreviewLine,
+  productContext: OrderProductContext,
+  timestamp: string,
+): unknown[] {
+  if (line.variantId !== null) {
+    return [
+      buildVariantStockUpdate(db, line.variantId, line.productId, line.quantity, timestamp),
+      buildProductSaleUpdate(db, line.productId, line.quantity, timestamp),
+    ];
   }
 
-  const orderInsert = db.insert(orders).values({
+  if (productContext.bundleFlags.get(line.productId)) {
+    const composition = productContext.bundles.get(line.productId);
+    if (!composition || composition.items.length === 0) {
+      throw new HttpError(409, CART_CHANGED_MESSAGE, { code: CART_CHANGED_CODE });
+    }
+    return [
+      ...composition.items.map((component) =>
+        buildProductStockUpdate(db, component.productId, component.quantity * line.quantity, timestamp),
+      ),
+      buildProductUnitsSoldUpdate(db, line.productId, line.quantity, timestamp),
+    ];
+  }
+
+  return [buildProductSaleUpdate(db, line.productId, line.quantity, timestamp)];
+}
+
+function buildStockStatements(
+  db: Database,
+  lines: readonly CartPreviewLine[],
+  productContext: OrderProductContext,
+  timestamp: string,
+): unknown[] {
+  return lines.flatMap((line) => buildLineStockStatements(db, line, productContext, timestamp));
+}
+
+function buildOrderInsert(db: Database, payload: WriteOrderInput, timestamp: string) {
+  const { orderNumber, input, subtotalCentavos, discountCentavos, promoCode, totalCentavos, userId } = payload;
+  return db.insert(orders).values({
     orderNumber,
     userId,
     customerName: input.customerName,
@@ -370,7 +478,7 @@ async function writeOrder(db: Database, payload: WriteOrderInput): Promise<void>
     deliveryAddress: input.deliveryAddress,
     paymentMethod: input.paymentMethod,
     notes: input.notes && input.notes.length > 0 ? input.notes : null,
-    status: "Pending",
+    status: PENDING_ORDER_STATUS,
     subtotalCentavos,
     discountCentavos,
     promoCode,
@@ -378,8 +486,10 @@ async function writeOrder(db: Database, payload: WriteOrderInput): Promise<void>
     createdAt: timestamp,
     updatedAt: timestamp,
   });
+}
 
-  const itemInsert = db.insert(orderItems).values(
+function buildOrderItemInsert(db: Database, orderNumber: string, lines: readonly CartPreviewLine[]) {
+  return db.insert(orderItems).values(
     lines.map((line) => ({
       orderId: sql`(SELECT id FROM orders WHERE order_number = ${orderNumber})`,
       productId: line.productId,
@@ -391,27 +501,60 @@ async function writeOrder(db: Database, payload: WriteOrderInput): Promise<void>
       lineTotalCentavos: line.lineTotalCentavos,
     })),
   );
+}
 
-  // The promo increment runs after the order insert (whose BEFORE INSERT trigger checks
-  // the code is still redeemable) and before the line items; the CHECK on promo_codes
-  // makes an overrun abort the whole batch, so a code's last use cannot be sold twice.
-  const promoUpdate =
-    promoCode !== null
-      ? db
-          .update(promoCodes)
-          .set({ redemptionCount: sql`${promoCodes.redemptionCount} + 1`, updatedAt: timestamp })
-          .where(and(eq(promoCodes.code, promoCode), eq(promoCodes.isActive, true)))
-      : null;
+function buildPromoRedemptionUpdate(db: Database, promoCode: string | null, timestamp: string) {
+  if (promoCode === null) {
+    return null;
+  }
+  return db
+    .update(promoCodes)
+    .set({ redemptionCount: sql`${promoCodes.redemptionCount} + 1`, updatedAt: timestamp })
+    .where(and(eq(promoCodes.code, promoCode), eq(promoCodes.isActive, true)));
+}
 
-  const eventInsert = db.insert(orderEvents).values({
+function buildOrderPlacedEventInsert(db: Database, orderNumber: string, timestamp: string) {
+  return db.insert(orderEvents).values({
     orderId: sql`(SELECT id FROM orders WHERE order_number = ${orderNumber})`,
-    status: "Pending",
+    status: PENDING_ORDER_STATUS,
     note: "Order placed.",
     isCustomerVisible: true,
     createdBy: "system",
     createdAt: timestamp,
   });
+}
 
+// Each statement targets one product row, so a 0-change result means the option or
+// product disappeared between the preview and the batch. CHECK constraints guard stock.
+function assertStockChanges(results: readonly BatchStatementResult[], stockStatementCount: number): void {
+  for (let index = 0; index < stockStatementCount; index += 1) {
+    const changed = results[index]?.meta?.changes ?? 0;
+    if (changed !== 1) {
+      throw new HttpError(409, CART_CHANGED_MESSAGE, { code: CART_CHANGED_CODE });
+    }
+  }
+}
+
+/**
+ * Single atomic D1 batch: conditional stock decrements, the order insert, the snapshot
+ * line items, promo redemption and the first timeline event. Any failure rolls the whole
+ * batch back, so stock can never be decremented without an order.
+ */
+async function writeOrder(db: Database, payload: WriteOrderInput): Promise<void> {
+  const timestamp = nowIso();
+  const { orderNumber, lines, promoCode } = payload;
+  const productIds = [...new Set(lines.map((line) => line.productId))];
+  const productContext = await loadOrderProductContext(db, productIds);
+  const stockStatements = buildStockStatements(db, lines, productContext, timestamp);
+
+  const orderInsert = buildOrderInsert(db, payload, timestamp);
+  const itemInsert = buildOrderItemInsert(db, orderNumber, lines);
+  const promoUpdate = buildPromoRedemptionUpdate(db, promoCode, timestamp);
+  const eventInsert = buildOrderPlacedEventInsert(db, orderNumber, timestamp);
+
+  // The promo increment runs after the order insert (whose BEFORE INSERT trigger checks
+  // the code is still redeemable) and before the line items; the CHECK on promo_codes
+  // makes an overrun abort the whole batch, so a code's last use cannot be sold twice.
   const statements: unknown[] = [
     ...stockStatements,
     orderInsert,
@@ -419,16 +562,8 @@ async function writeOrder(db: Database, payload: WriteOrderInput): Promise<void>
     itemInsert,
     eventInsert,
   ];
-  const results = (await db.batch(statements as never)) as unknown as Array<{ meta?: { changes?: number } }>;
-
-  for (let index = 0; index < stockStatements.length; index += 1) {
-    const changed = results[index]?.meta?.changes ?? 0;
-    if (changed !== 1) {
-      throw new HttpError(409, "Some items are no longer available. Review your cart and try again.", {
-        code: "CART_CHANGED",
-      });
-    }
-  }
+  const results = (await db.batch(statements as never)) as unknown as BatchStatementResult[];
+  assertStockChanges(results, stockStatements.length);
 }
 
 export async function createOrder(
@@ -442,7 +577,7 @@ export async function createOrder(
   const changes = preview.lines.filter((line) => line.issue !== null);
   if (changes.length > 0) {
     throw new HttpError(409, "Some items in your cart changed. Review them and try again.", {
-      code: "CART_CHANGED",
+      code: CART_CHANGED_CODE,
       details: {
         changes: changes.map((line) => ({
           productId: line.productId,
@@ -517,11 +652,7 @@ export async function createOrder(
 }
 
 async function findOrderIdByNumber(db: Database, orderNumber: string): Promise<number | null> {
-  const [row] = await db
-    .select({ id: orders.id })
-    .from(orders)
-    .where(eq(orders.orderNumber, orderNumber))
-    .limit(1);
+  const [row] = await db.select({ id: orders.id }).from(orders).where(eq(orders.orderNumber, orderNumber)).limit(1);
   return row?.id ?? null;
 }
 
@@ -665,10 +796,7 @@ export interface AdminOrderPage {
   totalPages: number;
 }
 
-export async function listAdminOrders(
-  db: Database,
-  query: AdminOrderQuery = {},
-): Promise<AdminOrderPage> {
+export async function listAdminOrders(db: Database, query: AdminOrderQuery = {}): Promise<AdminOrderPage> {
   const rows = await queryAdminOrderRows(db, query);
   const requestedPage = Math.max(1, Math.trunc(query.page ?? 1) || 1);
   const pageSize = Math.min(100, Math.max(1, Math.trunc(query.pageSize ?? 100) || 100));
@@ -676,21 +804,19 @@ export async function listAdminOrders(
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const page = Math.min(requestedPage, totalPages);
   const start = (page - 1) * pageSize;
-  const orders = rows.slice(start, start + pageSize).map(
-    (row): AdminOrderSummary => ({
-      id: row.id,
-      orderNumber: row.orderNumber,
-      customerName: row.customerName,
-      customerEmail: row.customerEmail,
-      deliveryCountry: row.deliveryCountry,
-      paymentMethod: row.paymentMethod as AdminOrderSummary["paymentMethod"],
-      status: row.status as OrderStatus,
-      totalCentavos: row.totalCentavos,
-      itemCount: Number(row.itemCount),
-      createdAt: row.createdAt,
-      updatedAt: row.updatedAt,
-    }),
-  );
+  const orders = rows.slice(start, start + pageSize).map((row): AdminOrderSummary => ({
+    id: row.id,
+    orderNumber: row.orderNumber,
+    customerName: row.customerName,
+    customerEmail: row.customerEmail,
+    deliveryCountry: row.deliveryCountry,
+    paymentMethod: row.paymentMethod as AdminOrderSummary["paymentMethod"],
+    status: row.status as OrderStatus,
+    totalCentavos: row.totalCentavos,
+    itemCount: Number(row.itemCount),
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  }));
   return { orders, total, page, pageSize, totalPages };
 }
 
@@ -870,11 +996,7 @@ export async function cancelOrderByCustomer(db: Database, orderId: number): Prom
 }
 
 /** Guest cancellation: the order number and the email on the order must both match. */
-export async function cancelGuestOrder(
-  db: Database,
-  orderNumber: string,
-  email: string,
-): Promise<OrderDetail> {
+export async function cancelGuestOrder(db: Database, orderNumber: string, email: string): Promise<OrderDetail> {
   const [row] = await db
     .select({ id: orders.id })
     .from(orders)

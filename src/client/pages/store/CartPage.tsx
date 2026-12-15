@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import type { CartPreview } from "../../../shared/dto";
 import type { CartSnapshot } from "../../lib/cart";
-import { cartLineKey, useCart } from "../../lib/cart";
+import { CART_MAX_QUANTITY_PER_LINE, cartLineKey, toCartRequestItem, useCart } from "../../lib/cart";
+import { ProductImage } from "../../components/ProductImage";
 import { QuantityStepper } from "../../components/QuantityStepper";
 import { Alert, Button, EmptyState, ErrorNotice, SectionHeading } from "../../components/ui";
 import { api } from "../../lib/api";
@@ -12,15 +13,6 @@ function productHref(line: CartSnapshot): string {
   return "/products/" + line.slug + (line.variantId != null ? "?variant=" + line.variantId : "");
 }
 
-function previewItem(line: CartSnapshot) {
-  return {
-    productId: line.productId,
-    ...(line.variantId != null ? { variantId: line.variantId } : {}),
-    quantity: line.quantity,
-    seenPriceCentavos: line.priceCentavos,
-  };
-}
-
 export function CartPage() {
   const { items, subtotalCentavos, setQuantity, remove, clear, refreshPrices } = useCart();
   const [preview, setPreview] = useState<CartPreview | null>(null);
@@ -28,9 +20,7 @@ export function CartPage() {
   const [loading, setLoading] = useState(false);
   const [revision, setRevision] = useState(0);
 
-  const signature = items
-    .map((line) => cartLineKey(line) + ":" + line.quantity + ":" + line.priceCentavos)
-    .join("|");
+  const signature = items.map((line) => cartLineKey(line) + ":" + line.quantity + ":" + line.priceCentavos).join("|");
 
   useEffect(() => {
     if (items.length === 0) {
@@ -42,7 +32,7 @@ export function CartPage() {
     api<CartPreview>("/api/store/cart/preview", {
       method: "POST",
       signal: controller.signal,
-      body: { items: items.map(previewItem) },
+      body: { items: items.map(toCartRequestItem) },
     })
       .then((body) => {
         if (controller.signal.aborted) {
@@ -101,19 +91,18 @@ export function CartPage() {
         as="h1"
         eyebrow="Cart"
         title="Review your desk"
-        description={pluralise(itemCount, "item") + " ready to go. Prices are confirmed again when you place the order."}
+        description={
+          pluralise(itemCount, "item") + " ready to go. Prices are confirmed again when you place the order."
+        }
       />
 
       <div className="mt-8 grid grid-cols-1 gap-10 lg:grid-cols-[1.5fr_0.9fr]">
         <div className="space-y-6">
-          {previewError ? (
-            <ErrorNotice error={previewError} onRetry={() => setRevision((value) => value + 1)} />
-          ) : null}
+          {previewError ? <ErrorNotice error={previewError} onRetry={() => setRevision((value) => value + 1)} /> : null}
 
           {hasIssues ? (
             <Alert tone="warning" title="One or more items need attention">
-              Stock, options or pricing changed since you added these products. Fix the lines below before checking
-              out.
+              Stock, options or pricing changed since you added these products. Fix the lines below before checking out.
             </Alert>
           ) : null}
 
@@ -127,16 +116,19 @@ export function CartPage() {
               const issue = server?.issue ?? null;
               const variantName = server?.variantName ?? line.variantName ?? null;
               const href = productHref(line);
-              const maxQuantity = server ? Math.min(99, Math.max(1, server.stock)) : 99;
+              const maxQuantity = server
+                ? Math.min(CART_MAX_QUANTITY_PER_LINE, Math.max(1, server.stock))
+                : CART_MAX_QUANTITY_PER_LINE;
               return (
                 <li key={cartLineKey(line)} className="flex flex-col gap-4 py-5 sm:flex-row sm:items-start">
                   <Link to={href} className="shrink-0">
-                    <img
+                    <ProductImage
                       src={line.imageUrl}
                       alt={line.name + (variantName ? " – " + variantName : "")}
                       width={240}
                       height={180}
                       loading="lazy"
+                      sizes="128px"
                       className="h-24 w-32 rounded-surface border border-line bg-paper-deep object-cover"
                     />
                   </Link>
@@ -147,13 +139,9 @@ export function CartPage() {
                         <Link to={href} className="font-display text-lg leading-snug hover:text-accent">
                           {line.name}
                         </Link>
-                        {variantName ? (
-                          <p className="text-xs text-muted">Option: {variantName}</p>
-                        ) : null}
+                        {variantName ? <p className="text-xs text-muted">Option: {variantName}</p> : null}
                         {line.bundleItemCount != null && line.bundleItemCount > 0 ? (
-                          <p className="text-xs text-muted">
-                            Includes {pluralise(line.bundleItemCount, "item")}
-                          </p>
+                          <p className="text-xs text-muted">Includes {pluralise(line.bundleItemCount, "item")}</p>
                         ) : null}
                         <p className="text-xs text-muted tabular-nums">
                           {formatCentavos(server?.unitPriceCentavos ?? line.priceCentavos)} each
@@ -237,8 +225,8 @@ export function CartPage() {
               </div>
             </dl>
             <p className="text-xs leading-relaxed text-muted">
-              No payment is collected online in this demo. Delivery is arranged by message after the order is
-              confirmed. Have a promo code? Apply it at checkout — the discount is checked by the server.
+              No payment is collected online in this demo. Delivery is arranged by message after the order is confirmed.
+              Have a promo code? Apply it at checkout — the discount is checked by the server.
             </p>
             {hasIssues ? (
               <Button disabled className="w-full" size="lg">

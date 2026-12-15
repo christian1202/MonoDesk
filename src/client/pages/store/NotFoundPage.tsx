@@ -7,8 +7,8 @@ export function NotFoundPage() {
       <Eyebrow>404</Eyebrow>
       <h1 className="text-4xl">This page moved off the desk.</h1>
       <p className="max-w-md text-sm leading-relaxed text-muted">
-        The link may be old, or the product may have been retired. The collection and your cart are still where you
-        left them.
+        The link may be old, or the product may have been retired. The collection and your cart are still where you left
+        them.
       </p>
       <div className="flex flex-wrap gap-3">
         <Link to="/">

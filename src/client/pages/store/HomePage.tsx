@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import type { PublicPromo, StoreCategory, StoreProduct } from "../../../shared/dto";
 import { promoValueLabel } from "../../../shared/promo";
 import { ProductCard } from "../../components/ProductCard";
+import { ProductImage } from "../../components/ProductImage";
 import {
   actionLinkClass,
   buttonClass,
@@ -18,7 +19,7 @@ import {
   Skeleton,
 } from "../../components/ui";
 import { api, prefetchStorePath, prefetchStorePathSoon, readStoreCache } from "../../lib/api";
-import { useCart } from "../../lib/cart";
+import { cartLineFromProduct, useCart } from "../../lib/cart";
 import { formatCentavos } from "../../lib/format";
 
 const PROMISES = [
@@ -90,9 +91,7 @@ export function HomePage() {
   const heroProduct =
     catalog?.products.find((product) => product.slug === "brass-task-lamp") ?? catalog?.products[0] ?? null;
   const featured = catalog?.products.slice(0, 4) ?? [];
-  const heroPath = heroProduct
-    ? "/api/store/products/" + encodeURIComponent(heroProduct.slug)
-    : null;
+  const heroPath = heroProduct ? "/api/store/products/" + encodeURIComponent(heroProduct.slug) : null;
 
   useEffect(() => {
     if (heroPath) {
@@ -113,15 +112,20 @@ export function HomePage() {
   return (
     <div>
       <section className="border-b border-line">
-        <div className={cx(PAGE_CONTAINER, "grid grid-cols-1 items-center gap-10 py-12 sm:py-16 lg:grid-cols-[1.05fr_0.95fr] lg:py-20")}>
+        <div
+          className={cx(
+            PAGE_CONTAINER,
+            "grid grid-cols-1 items-center gap-10 py-12 sm:py-16 lg:grid-cols-[1.05fr_0.95fr] lg:py-20",
+          )}
+        >
           <div className="space-y-6">
             <Eyebrow>Manila · Est. 2019</Eyebrow>
             <h1 className="max-w-xl font-display text-4xl leading-[1.08] tracking-tight sm:text-5xl lg:text-[3.4rem]">
               A quieter desk, assembled from better parts.
             </h1>
             <p className="max-w-md text-base leading-relaxed text-ink-soft">
-              MonoDesk makes the eighty-eight objects that do the most work on a desk: stands, trays, notebooks and light.
-              No seasonal drops, no plastic filler. Buy one, keep it. We ship worldwide from Makati.
+              MonoDesk makes the eighty-eight objects that do the most work on a desk: stands, trays, notebooks and
+              light. No seasonal drops, no plastic filler. Buy one, keep it. We ship worldwide from Makati.
             </p>
             <div className="flex flex-wrap items-center gap-3">
               <Link to="/products" className={buttonClass({ size: "lg" })}>
@@ -150,12 +154,12 @@ export function HomePage() {
           <div className="relative">
             <div className="overflow-hidden rounded-panel border border-line bg-paper-deep shadow-card">
               {heroProduct ? (
-                <img
+                <ProductImage
                   src={heroProduct.imageUrl}
                   alt={heroProduct.name}
-                  width={1200}
-                  height={900}
+                  loading="eager"
                   fetchPriority="high"
+                  sizes="(min-width: 1024px) 560px, calc(100vw - 32px)"
                   className="aspect-[4/3] w-full object-cover"
                 />
               ) : (
@@ -237,36 +241,31 @@ export function HomePage() {
           }
         />
         <div className="mt-6 grid grid-cols-2 gap-x-4 gap-y-10 lg:grid-cols-4">
-          {catalog === null
-            ? [0, 1, 2, 3].map((key) => (
-                <div key={key} className="space-y-3">
-                  <Skeleton className="aspect-[4/3] w-full" />
-                  <Skeleton className="h-4 w-2/3" />
-                  <Skeleton className="h-4 w-1/3" />
-                </div>
-              ))
-            : featured.length === 0
-              ? (
-                  <div className="col-span-2 lg:col-span-4">
-                    <EmptyState title="The shelves are being restocked" description="Check back shortly for the next batch." />
-                  </div>
-                )
-              : featured.map((product, index) => (
-                  <ProductCard
-                    key={product.id}
-                    product={product}
-                    eager={index === 0}
-                    onAdd={(item) =>
-                      add({
-                        productId: item.id,
-                        slug: item.slug,
-                        name: item.name,
-                        imageUrl: item.imageUrl,
-                        priceCentavos: item.priceCentavos,
-                      })
-                    }
-                  />
-                ))}
+          {catalog === null ? (
+            [0, 1, 2, 3].map((key) => (
+              <div key={key} className="space-y-3">
+                <Skeleton className="aspect-[4/3] w-full" />
+                <Skeleton className="h-4 w-2/3" />
+                <Skeleton className="h-4 w-1/3" />
+              </div>
+            ))
+          ) : featured.length === 0 ? (
+            <div className="col-span-2 lg:col-span-4">
+              <EmptyState
+                title="The shelves are being restocked"
+                description="Check back shortly for the next batch."
+              />
+            </div>
+          ) : (
+            featured.map((product, index) => (
+              <ProductCard
+                key={product.id}
+                product={product}
+                eager={index === 0}
+                onAdd={(item) => add(cartLineFromProduct(item), 1, { stock: item.stock })}
+              />
+            ))
+          )}
         </div>
       </section>
 

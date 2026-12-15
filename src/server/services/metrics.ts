@@ -3,13 +3,7 @@ import type { Database } from "../db/client";
 import { LOW_STOCK_THRESHOLD } from "../../shared/order-rules";
 import { listAdminProducts } from "./catalog";
 
-import type {
-  AdminCustomer,
-  AdminOverview,
-  LowStockProduct,
-  PendingOrderPreview,
-  SalesDay,
-} from "../../shared/dto";
+import type { AdminCustomer, AdminOverview, LowStockProduct, PendingOrderPreview, SalesDay } from "../../shared/dto";
 
 export type { AdminCustomer, AdminOverview };
 

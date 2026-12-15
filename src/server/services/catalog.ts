@@ -35,6 +35,8 @@ const effectiveStoreStockSql = sql<number>`CASE WHEN EXISTS (SELECT 1 FROM produ
   ELSE ${products.stock} END`;
 
 const hasVariantsSql = sql<number>`EXISTS (SELECT 1 FROM product_variants v WHERE v.product_id = ${products.id})`;
+/** Store view: only active options count, matching the active-only variant list the API returns. */
+const hasActiveVariantsSql = sql<number>`EXISTS (SELECT 1 FROM product_variants v WHERE v.product_id = ${products.id} AND v.is_active = 1)`;
 
 const STORE_PRODUCT_COLUMNS = {
   id: products.id,
@@ -53,7 +55,7 @@ const STORE_PRODUCT_COLUMNS = {
   reviewCount: sql<number>`(SELECT COUNT(*) FROM reviews r WHERE r.product_id = ${products.id})`,
   soldCount: products.unitsSold,
   isBundle: products.isBundle,
-  hasVariants: hasVariantsSql,
+  hasVariants: hasActiveVariantsSql,
 };
 
 const ADMIN_PRODUCT_COLUMNS = {
@@ -110,12 +112,7 @@ function fallbackAlt(name: string, index: number): string {
 }
 
 /** Gallery for one product, cover first, falling back to the denormalised cover. */
-async function readGallery(
-  db: Database,
-  productId: number,
-  name: string,
-  cover: string,
-): Promise<StoreProductImage[]> {
+async function readGallery(db: Database, productId: number, name: string, cover: string): Promise<StoreProductImage[]> {
   const rows = await db
     .select({ url: productImages.imageUrl, alt: productImages.altText })
     .from(productImages)
@@ -156,12 +153,7 @@ function adminGallery(cover: string, urls: string[] | undefined): string[] {
 }
 
 /** Replaces the gallery rows for a product; existing alt text is preserved by URL. */
-async function writeGallery(
-  db: Database,
-  productId: number,
-  images: string[],
-  name: string,
-): Promise<void> {
+async function writeGallery(db: Database, productId: number, images: string[], name: string): Promise<void> {
   const previous = await db
     .select({ url: productImages.imageUrl, alt: productImages.altText })
     .from(productImages)
@@ -345,9 +337,7 @@ export async function listStoreProducts(
   const conditions: SQL[] = [eq(products.isActive, true)];
   const term = query.q?.trim().toLowerCase();
   if (term) {
-    conditions.push(
-      sql`(${contains(products.name, term)} OR ${contains(products.description, term)})`,
-    );
+    conditions.push(sql`(${contains(products.name, term)} OR ${contains(products.description, term)})`);
   }
   if (query.category) {
     conditions.push(eq(categories.slug, query.category));
@@ -360,7 +350,10 @@ export async function listStoreProducts(
     .where(and(...conditions))
     .orderBy(...sortClause(query.sort));
 
-  return applyBundleStocks(db, rows.map((row) => withStockFlag(row)));
+  return applyBundleStocks(
+    db,
+    rows.map((row) => withStockFlag(row)),
+  );
 }
 
 async function findStoreProduct(db: Database, slug: string): Promise<StoreProduct | null> {
@@ -528,10 +521,7 @@ export interface AdminProductPage {
   totalPages: number;
 }
 
-export async function listAdminProducts(
-  db: Database,
-  query: AdminProductQuery = {},
-): Promise<AdminProductPage> {
+export async function listAdminProducts(db: Database, query: AdminProductQuery = {}): Promise<AdminProductPage> {
   const conditions: SQL[] = [];
   const term = query.q?.trim().toLowerCase();
   if (term) {
@@ -611,11 +601,7 @@ export async function listAdminCategories(db: Database): Promise<AdminCategory[]
 }
 
 async function requireCategory(db: Database, categoryId: number): Promise<void> {
-  const [row] = await db
-    .select({ id: categories.id })
-    .from(categories)
-    .where(eq(categories.id, categoryId))
-    .limit(1);
+  const [row] = await db.select({ id: categories.id }).from(categories).where(eq(categories.id, categoryId)).limit(1);
   if (!row) {
     throw new HttpError(400, "Choose an existing category.", {
       code: "INVALID_CATEGORY",
@@ -651,7 +637,12 @@ async function validateBundleComponents(
       variantCount: sql<number>`(SELECT COUNT(*) FROM product_variants v WHERE v.product_id = ${products.id})`,
     })
     .from(products)
-    .where(inArray(products.id, items.map((item) => item.productId)));
+    .where(
+      inArray(
+        products.id,
+        items.map((item) => item.productId),
+      ),
+    );
   const byId = new Map(rows.map((row) => [row.id, row]));
   for (const item of items) {
     const row = byId.get(item.productId);
@@ -678,11 +669,7 @@ async function countBundleUsage(db: Database, productId: number): Promise<number
   return Number(usage?.total ?? 0);
 }
 
-async function writeBundleItems(
-  db: Database,
-  bundleProductId: number,
-  items: BundleItemInput[],
-): Promise<void> {
+async function writeBundleItems(db: Database, bundleProductId: number, items: BundleItemInput[]): Promise<void> {
   await db.delete(bundleItems).where(eq(bundleItems.bundleProductId, bundleProductId));
   if (items.length > 0) {
     await db.insert(bundleItems).values(
@@ -754,6 +741,26 @@ async function writeVariants(
   }
 }
 
+/** The first gallery image is the cover; every product must have one. */
+function requireCoverImage(images: string[]): string {
+  const [cover] = images;
+  if (!cover) {
+    throw new HttpError(400, "Add at least one product image.", { code: "VALIDATION_FAILED" });
+  }
+  return cover;
+}
+
+/** Bundles sell through their components and variant products through active options; otherwise use the base stock. */
+function resolveProductStock(input: Pick<ProductInput, "stock" | "isBundle" | "variants">): number {
+  if (input.isBundle) {
+    return 0;
+  }
+  if (input.variants.length > 0) {
+    return input.variants.reduce((sum, variant) => sum + (variant.isActive ? variant.stock : 0), 0);
+  }
+  return input.stock;
+}
+
 export async function createProduct(db: Database, input: ProductInput): Promise<AdminProduct> {
   await requireCategory(db, input.categoryId);
   const slug = slugify(input.name);
@@ -761,21 +768,13 @@ export async function createProduct(db: Database, input: ProductInput): Promise<
     throw new HttpError(400, "Product name must contain letters or numbers.", { code: "INVALID_SLUG" });
   }
 
-  const cover = input.images[0];
-  if (!cover) {
-    throw new HttpError(400, "Add at least one product image.", { code: "VALIDATION_FAILED" });
-  }
+  const cover = requireCoverImage(input.images);
   if (input.isBundle) {
     await validateBundleComponents(db, null, input.bundleItems);
   }
 
   const timestamp = nowIso();
-  let stock = input.stock;
-  if (input.isBundle) {
-    stock = 0;
-  } else if (input.variants.length > 0) {
-    stock = input.variants.reduce((sum, variant) => sum + (variant.isActive ? variant.stock : 0), 0);
-  }
+  const stock = resolveProductStock(input);
 
   try {
     const [created] = await db
@@ -816,11 +815,7 @@ export async function createProduct(db: Database, input: ProductInput): Promise<
   }
 }
 
-export async function updateProduct(
-  db: Database,
-  id: number,
-  input: ProductUpdateInput,
-): Promise<AdminProduct> {
+export async function updateProduct(db: Database, id: number, input: ProductUpdateInput): Promise<AdminProduct> {
   const current = await getAdminProduct(db, id);
   if (input.categoryId !== undefined) {
     await requireCategory(db, input.categoryId);
@@ -882,12 +877,7 @@ export async function updateProduct(
   }
 
   const timestamp = nowIso();
-  let stock = next.stock;
-  if (next.isBundle) {
-    stock = 0;
-  } else if (next.variants.length > 0) {
-    stock = next.variants.reduce((sum, variant) => sum + (variant.isActive ? variant.stock : 0), 0);
-  }
+  const stock = resolveProductStock(next);
 
   const patch: Partial<typeof products.$inferInsert> = {
     name: next.name,
@@ -900,11 +890,7 @@ export async function updateProduct(
     updatedAt: timestamp,
   };
   if (input.images !== undefined) {
-    const cover = input.images[0];
-    if (!cover) {
-      throw new HttpError(400, "Add at least one product image.", { code: "VALIDATION_FAILED" });
-    }
-    patch.imageUrl = cover;
+    patch.imageUrl = requireCoverImage(input.images);
   }
 
   await db.update(products).set(patch).where(eq(products.id, id));

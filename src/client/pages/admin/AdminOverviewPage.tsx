@@ -59,9 +59,7 @@ function AlertCard({
         <span
           className={cx(
             "inline-flex shrink-0 items-center rounded-pill border px-2.5 py-0.5 text-[10px] font-medium uppercase tracking-[0.12em]",
-            active
-              ? "border-[#e2d2b2] bg-[#f5eddd] text-[#7a5a20]"
-              : "border-[#c9dcc3] bg-[#e9f2e6] text-[#3a6335]",
+            active ? "border-[#e2d2b2] bg-[#f5eddd] text-[#7a5a20]" : "border-[#c9dcc3] bg-[#e9f2e6] text-[#3a6335]",
           )}
         >
           {active ? "Action" : "Clear"}
@@ -74,7 +72,16 @@ function AlertCard({
           className="inline-flex min-h-11 items-center gap-1.5 text-xs font-medium uppercase tracking-[0.14em] text-ink underline-offset-4 hover:text-accent hover:underline sm:min-h-0"
         >
           {cta}
-          <svg viewBox="0 0 16 16" className="size-3" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <svg
+            viewBox="0 0 16 16"
+            className="size-3"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
             <path d="M3 8h10M9 4l4 4-4 4" />
           </svg>
         </Link>
@@ -168,8 +175,16 @@ export default function AdminOverviewPage() {
         <StatCard label="Total orders" value={COUNT.format(overview.totalOrders)} hint="All statuses, all time" />
         <StatCard label="Pending orders" value={COUNT.format(overview.pendingOrders)} hint="Awaiting confirmation" />
         <StatCard label="Completed orders" value={COUNT.format(overview.completedOrders)} hint="Delivered and closed" />
-        <StatCard label="Total products" value={COUNT.format(overview.totalProducts)} hint="Including hidden products" />
-        <StatCard label="Total customers" value={COUNT.format(overview.uniqueCustomers)} hint="Distinct email addresses" />
+        <StatCard
+          label="Total products"
+          value={COUNT.format(overview.totalProducts)}
+          hint="Including hidden products"
+        />
+        <StatCard
+          label="Total customers"
+          value={COUNT.format(overview.uniqueCustomers)}
+          hint="Distinct email addresses"
+        />
       </div>
 
       <section className="space-y-4" aria-labelledby="alerts-heading">
@@ -264,7 +279,8 @@ export default function AdminOverviewPage() {
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-medium text-ink">{product.name}</span>
                         <span className="block text-[11px] text-muted">
-                          {product.isBundle ? "Bundle" : product.hasVariants ? "Variant stock" : "Stock"} · {COUNT.format(product.stock)} left
+                          {product.isBundle ? "Bundle" : product.hasVariants ? "Variant stock" : "Stock"} ·{" "}
+                          {COUNT.format(product.stock)} left
                         </span>
                       </span>
                       <span className="shrink-0 rounded-pill border border-[#e2d2b2] bg-[#f5eddd] px-2 py-0.5 text-[11px] font-medium tabular-nums text-[#7a5a20]">
@@ -359,7 +375,10 @@ export default function AdminOverviewPage() {
                   {orders.map((order) => (
                     <tr key={order.id} className="transition-colors hover:bg-paper-deep/60">
                       <Td>
-                        <Link to={"/admin/orders/" + order.id} className="font-medium text-ink underline underline-offset-4 hover:text-accent">
+                        <Link
+                          to={"/admin/orders/" + order.id}
+                          className="font-medium text-ink underline underline-offset-4 hover:text-accent"
+                        >
                           {order.orderNumber}
                         </Link>
                       </Td>

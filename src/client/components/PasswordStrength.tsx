@@ -21,7 +21,11 @@ export function PasswordStrength({ value, id = "password-rules" }: { value: stri
             />
           ))}
         </div>
-        <span className="w-20 shrink-0 text-right text-xs font-medium" style={{ color: PASSWORD_COLORS[score] }} aria-live="polite">
+        <span
+          className="w-20 shrink-0 text-right text-xs font-medium"
+          style={{ color: PASSWORD_COLORS[score] }}
+          aria-live="polite"
+        >
           {PASSWORD_LABELS[score]}
         </span>
       </div>

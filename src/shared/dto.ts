@@ -135,6 +135,13 @@ export interface StoreProductDetail extends StoreProduct {
   bundleItems: BundleComponent[];
 }
 
+/** Response envelope of GET /api/store/products/:slug. */
+export interface ProductDetailResponse {
+  product: StoreProductDetail;
+  images: StoreProductImage[];
+  related: StoreProduct[];
+}
+
 export interface AdminProduct extends StoreProduct {
   isActive: boolean;
   createdAt: string;
@@ -335,7 +342,6 @@ export interface AdminReturn extends OrderReturnSummary {
   itemCount: number;
 }
 
-
 export interface AccountUser {
   id: number;
   name: string;
@@ -363,15 +369,13 @@ export interface ApiErrorBody {
   error: {
     code: string;
     message: string;
-    details:
-      | null
-      | {
-          fields?: { path: string; message: string }[];
-          changes?: { productId: number; name?: string; issue: CartLineIssue; message: string }[];
-          from?: OrderStatus;
-          to?: OrderStatus;
-          allowed?: OrderStatus[];
-          [key: string]: unknown;
-        };
+    details: null | {
+      fields?: { path: string; message: string }[];
+      changes?: { productId: number; name?: string; issue: CartLineIssue; message: string }[];
+      from?: OrderStatus;
+      to?: OrderStatus;
+      allowed?: OrderStatus[];
+      [key: string]: unknown;
+    };
   };
 }

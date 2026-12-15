@@ -3,14 +3,7 @@
  * Completed and Cancelled are terminal.
  */
 
-export const ORDER_STATUSES = [
-  "Pending",
-  "Confirmed",
-  "Preparing",
-  "Shipped",
-  "Completed",
-  "Cancelled",
-] as const;
+export const ORDER_STATUSES = ["Pending", "Confirmed", "Preparing", "Shipped", "Completed", "Cancelled"] as const;
 
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 

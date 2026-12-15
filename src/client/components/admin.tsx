@@ -15,9 +15,7 @@ export function AdminPageHeader({
   return (
     <div className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-6">
       <div className="space-y-2">
-        {eyebrow ? (
-          <p className="text-[10px] font-medium uppercase tracking-[0.22em] text-muted">{eyebrow}</p>
-        ) : null}
+        {eyebrow ? <p className="text-[10px] font-medium uppercase tracking-[0.22em] text-muted">{eyebrow}</p> : null}
         <h1 className="text-2xl sm:text-3xl">{title}</h1>
         {description ? <p className="max-w-2xl text-sm leading-relaxed text-muted">{description}</p> : null}
       </div>
@@ -44,7 +42,9 @@ export function StatCard({
         emphasis ? "border-ink bg-ink text-paper" : "border-line bg-surface",
       )}
     >
-      <p className={cx("text-[10px] font-medium uppercase tracking-[0.18em]", emphasis ? "text-paper/60" : "text-muted")}>
+      <p
+        className={cx("text-[10px] font-medium uppercase tracking-[0.18em]", emphasis ? "text-paper/60" : "text-muted")}
+      >
         {label}
       </p>
       <p className="font-display text-2xl tabular-nums sm:text-[1.7rem]">{value}</p>

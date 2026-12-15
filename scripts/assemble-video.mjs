@@ -19,10 +19,21 @@ const DIR = resolve("docs/evidence/video");
 const OUT = join(DIR, "monodesk-demo.mp4");
 const TARGET_SECONDS = 290;
 
-const ff = (args) => execFileSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", ...args], { stdio: "inherit" });
+const ff = (args) =>
+  execFileSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", ...args], { stdio: "inherit" });
 const probe = (file, entry) =>
   Number(
-    execFileSync("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=" + entry, "-of", "csv=p=0", file])
+    execFileSync("ffprobe", [
+      "-v",
+      "error",
+      "-select_streams",
+      "v:0",
+      "-show_entries",
+      "stream=" + entry,
+      "-of",
+      "csv=p=0",
+      file,
+    ])
       .toString()
       .trim(),
   );
@@ -68,17 +79,36 @@ const parts = clips.map((clip, index) => {
       : "scale=-2:720:flags=lanczos,pad=1280:800:(ow-iw)/2:(oh-ih)/2:color=0x17181a,setsar=1" + limit;
 
   ff([
-    "-i", clip.file,
-    "-vf", filter,
-    "-r", "30",
-    "-c:v", "libx264",
-    "-preset", "medium",
-    "-crf", "24",
-    "-pix_fmt", "yuv420p",
-    "-movflags", "+faststart",
+    "-i",
+    clip.file,
+    "-vf",
+    filter,
+    "-r",
+    "30",
+    "-c:v",
+    "libx264",
+    "-preset",
+    "medium",
+    "-crf",
+    "24",
+    "-pix_fmt",
+    "yuv420p",
+    "-movflags",
+    "+faststart",
     out,
   ]);
-  console.log("  part " + (index + 1) + "/" + clips.length + "  " + clip.width + "px  " + clip.duration.toFixed(1) + "s  -> " + out);
+  console.log(
+    "  part " +
+      (index + 1) +
+      "/" +
+      clips.length +
+      "  " +
+      clip.width +
+      "px  " +
+      clip.duration.toFixed(1) +
+      "s  -> " +
+      out,
+  );
   return out;
 });
 

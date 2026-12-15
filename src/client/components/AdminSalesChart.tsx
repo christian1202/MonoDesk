@@ -66,12 +66,7 @@ export function AdminSalesChart({ series }: { series: SalesDay[] }) {
   const lastX = points[points.length - 1]?.x ?? CHART_WIDTH;
   const areaPath = `${linePath} L${lastX.toFixed(2)},${BASELINE} L${firstX.toFixed(2)},${BASELINE} Z`;
   const xLabelIndices = Array.from(
-    new Set([
-      0,
-      Math.round((series.length - 1) / 3),
-      Math.round(((series.length - 1) * 2) / 3),
-      series.length - 1,
-    ]),
+    new Set([0, Math.round((series.length - 1) / 3), Math.round(((series.length - 1) * 2) / 3), series.length - 1]),
   );
 
   const ariaLabel =
@@ -163,7 +158,10 @@ export function AdminSalesChart({ series }: { series: SalesDay[] }) {
           })}
         </svg>
 
-        <div className="mt-2 flex items-center justify-between text-[10px] uppercase tracking-[0.12em] text-muted" aria-hidden="true">
+        <div
+          className="mt-2 flex items-center justify-between text-[10px] uppercase tracking-[0.12em] text-muted"
+          aria-hidden="true"
+        >
           {xLabelIndices.map((index) => (
             <span key={series[index]?.date ?? index}>{formatShortDay(series[index]?.date ?? "")}</span>
           ))}
@@ -174,7 +172,15 @@ export function AdminSalesChart({ series }: { series: SalesDay[] }) {
         <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 text-xs font-medium uppercase tracking-[0.14em] text-ink-soft transition-colors hover:text-ink sm:min-h-0 [&::-webkit-details-marker]:hidden">
           View daily data
           <span aria-hidden="true" className="transition-transform group-open:rotate-180">
-            <svg viewBox="0 0 12 8" className="size-2.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+            <svg
+              viewBox="0 0 12 8"
+              className="size-2.5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
               <path d="M1 1.5 6 6.5l5-5" />
             </svg>
           </span>
@@ -184,13 +190,22 @@ export function AdminSalesChart({ series }: { series: SalesDay[] }) {
             <caption className="sr-only">Daily sales for the last {series.length} days</caption>
             <thead>
               <tr>
-                <th scope="col" className="border-b border-line bg-paper-deep px-4 py-2.5 text-[10px] font-medium uppercase tracking-[0.16em] text-muted">
+                <th
+                  scope="col"
+                  className="border-b border-line bg-paper-deep px-4 py-2.5 text-[10px] font-medium uppercase tracking-[0.16em] text-muted"
+                >
                   Date
                 </th>
-                <th scope="col" className="border-b border-line bg-paper-deep px-4 py-2.5 text-right text-[10px] font-medium uppercase tracking-[0.16em] text-muted">
+                <th
+                  scope="col"
+                  className="border-b border-line bg-paper-deep px-4 py-2.5 text-right text-[10px] font-medium uppercase tracking-[0.16em] text-muted"
+                >
                   Orders
                 </th>
-                <th scope="col" className="border-b border-line bg-paper-deep px-4 py-2.5 text-right text-[10px] font-medium uppercase tracking-[0.16em] text-muted">
+                <th
+                  scope="col"
+                  className="border-b border-line bg-paper-deep px-4 py-2.5 text-right text-[10px] font-medium uppercase tracking-[0.16em] text-muted"
+                >
                   Revenue
                 </th>
               </tr>
@@ -198,13 +213,19 @@ export function AdminSalesChart({ series }: { series: SalesDay[] }) {
             <tbody>
               {series.map((day, index) => (
                 <tr key={day.date} className="transition-colors hover:bg-paper-deep/50">
-                  <td className={`border-b border-line px-4 py-2.5 text-ink-soft ${index === series.length - 1 ? "border-b-0" : ""}`}>
+                  <td
+                    className={`border-b border-line px-4 py-2.5 text-ink-soft ${index === series.length - 1 ? "border-b-0" : ""}`}
+                  >
                     <time dateTime={day.date}>{formatShortDay(day.date)}</time>
                   </td>
-                  <td className={`border-b border-line px-4 py-2.5 text-right tabular-nums text-ink-soft ${index === series.length - 1 ? "border-b-0" : ""}`}>
+                  <td
+                    className={`border-b border-line px-4 py-2.5 text-right tabular-nums text-ink-soft ${index === series.length - 1 ? "border-b-0" : ""}`}
+                  >
                     {COUNT.format(day.orderCount)}
                   </td>
-                  <td className={`border-b border-line px-4 py-2.5 text-right tabular-nums text-ink-soft ${index === series.length - 1 ? "border-b-0" : ""}`}>
+                  <td
+                    className={`border-b border-line px-4 py-2.5 text-right tabular-nums text-ink-soft ${index === series.length - 1 ? "border-b-0" : ""}`}
+                  >
                     {formatCentavos(day.revenueCentavos)}
                   </td>
                 </tr>

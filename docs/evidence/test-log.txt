@@ -861,4 +861,158 @@ Remote data after the probes (read with wrangler d1 execute --remote):
   saveData/2G). Image paths are not content-hashed, so replacing art at
   the same path can stay cached in browsers for up to 30 days.
 - Sections 1-14 above remain the transcript of earlier releases; this
-  section is the latest verification for the 50-80 ms performance pass.
+  section is the verification for the 50-80 ms performance pass.
+
+16. Storefront performance, add-to-cart and readability pass
+
+16.1 What changed
+- Responsive product images. `ProductImage` emits 480w, 800w and 1200w
+  candidates with `srcset`/`sizes`; `scripts/render-responsive-images.py`
+  and `npm run images:responsive` generated 264 480px and 264 800px WebP
+  files (528 files, 2,686,892 bytes) beside the 264 1200x900 originals.
+  Cards, the home hero, gallery, bundle rows and cart use it; admin
+  thumbnails stay plain `img`. The first home card and first three
+  catalogue cards load eagerly, the rest lazily, and the hero and main
+  image keep `fetchPriority` high.
+- Route splitting. Home, catalogue and product pages stay in the entry
+  bundle; Cart, Checkout, Account, Track an order, Confirmation, Login,
+  Register, Forgot/Reset and all admin screens load on demand.
+- Cart results. `add` returns added/clamped/full/unavailable/invalid;
+  the cart clamps to sellable stock, reports inline messages with a View
+  cart link, syncs across tabs through `storage`, and exposes
+  `getProductPurchaseState`. The variant primary button reads Choose an
+  option (disabled with a linked hint) until a valid option is selected;
+  related-card adds use the real stock cap; shared
+  `cartLineFromProduct`/`toCartRequestItem` replace duplicated line
+  builders. Bundle component count is included on the product page.
+- Cache policy. `src/shared/cache-policy.ts` classifies public reads and
+  catalogue-affecting writes. The browser clears and broadcasts only
+  after a successful catalogue write; the edge purges only affected
+  groups and only for 2xx writes; HEAD is read-only; order creation
+  purges products and promos; the customer-cancel route
+  (`/api/account/orders/:orderNumber/cancel`) was added to the products
+  scope after the API suite caught a stale-stock failure. Failed and
+  private responses are `no-store`; the micro-cache has an epoch guard;
+  storefront availability ignores inactive variants and cart preview
+  loads only active ones; `attachUser` skips its D1 session read for
+  public GET/HEAD storefront reads.
+- Readability. Shared DTO/`ProductDetailResponse` and cart helpers,
+  `ProductReviewsSection`, `useStoreCategories`, typed auth states
+  (loading/authenticated/anonymous/unavailable plus retry), explicit
+  checkout promo-recheck failure with AbortController, order
+  preview/write helper splits, `invalidFieldsError`, catalog
+  cover-image/stock helpers, named constants for stock and quantity
+  limits, and Button defaults to `type="button"`. Prettier and oxlint
+  were added with `npm run format`, `format:check` and `lint`.
+
+16.2 Local verification
+- `npm run typecheck` EXIT 0. `npm run lint`: 0 warnings, 0 errors,
+  111 files, 96 rules. `npm run format:check`: all matched files use
+  Prettier.
+- `npx tsx scripts/test-cart.ts`: 58 passed, 0 failed.
+  `npx tsx scripts/test-cache.ts`: 43 passed, 0 failed. Logs:
+  docs/evidence/cart-test-log.txt and cache-test-log.txt.
+- `npm run test:api`: 230 passed, 0 failed (api-test-log.txt). The first
+  run after the cache-policy refactor had two failures in customer
+  cancellation (variant/product stock and units_sold); the missing
+  customer-cancel products scope caused the stale edge entry and was
+  fixed before the recorded pass.
+- `npm run test:ui` EXIT 0: 172 audited pages, 7 viewports
+  (360/390/430/768/834/1024/1280), 79 screenshots, 0 console errors,
+  0 page errors, 0 overflow, 0 small inputs, 0 small targets, violations
+  none, expected delete-guard 409 noise 1, review submitted/stored/
+  titleShown. New assertions passed: variant initial action is "Choose
+  an option", disabled, with `aria-describedby="add-to-cart-hint"` and
+  the hint text; after a choice it is "Add to cart"; a listing-card add
+  of Brass Task Lamp shows "Added to your cart. View cart", a quantity-1
+  line and header "Cart, 1 item". docs/evidence/ui-report.json and the
+  79 screenshots were refreshed.
+- Local cart probe on a fresh seed (Brass Task Lamp stock 4): four
+  clicks succeeded and the fifth showed "Your cart already has the most
+  we can supply (4)."; 50 seeded lines showed the full-cart message;
+  the variant page showed Choose an option disabled with its hint, then
+  Add to cart, and stored variantId 7 "Brass"; the bundle stored
+  bundleItemCount 3; two tabs sync. Local auth probe: a forced
+  `/api/auth/me` 500 showed the account-unavailable state and retry at
+  390 and 1280, /account stayed put, retry recovered, and a 401 still
+  behaved as anonymous. Logs: cart-ui-probe.log and
+  auth-unavailable-probe.log.
+- Responsive image generation check: 264 originals; 264 480w files
+  (938,476 bytes); 264 800w files (1,748,416 bytes); 528 variants total
+  (2,686,892 bytes); generated 0, already current 528, missing 0;
+  public/images/products is 6,105,410 bytes for 792 files.
+- `npm run build` EXIT 0: entry index-HD-zO05K.js 347.29 kB / gzip
+  107.58 kB (was 431.81 / 128.71), CSS index-BVEArtyf.css 59.65 kB /
+  gzip 10.77 kB. Lazy chunks include CartPage 6.07/2.34, CheckoutPage
+  14.44/4.98, AccountPage 23.27/6.83, AdminProductsPage 28.13/7.61,
+  TrackOrderPage 8.53/2.61, ConfirmationPage 9.13/2.89 and LoginPage
+  2.65/1.29 kB.
+
+16.3 Deployment and live verification
+- `npm run deploy` EXIT 0 (log .cache/run/deploy.log): 833 files read,
+  562 uploaded, 266 already uploaded; Total Upload 533.27 KiB / gzip
+  112.64 KiB; Worker Startup Time 19 ms; version
+  1f53a6f1-d4aa-48b4-9e91-cf728baf934b at
+  https://monodesk.flowcheck.workers.dev. The deploy built the same
+  entry and CSS hashes. No remote migration or seed was run.
+- Live headers and picker (live-rating-performance.log EXIT 0): HTML 200
+  public,max-age=0,must-revalidate; hashed asset 200
+  public,max-age=31536000,immutable; product image 200
+  public,max-age=2592000,stale-while-revalidate=86400 (cf HIT); public
+  API MISS then HIT; /api/auth/me no-store; /api/admin/overview 401
+  no-store. Star picker at 390, 768 and 1280: initial 5, hover 3,
+  click 2, ArrowRight 3, focus ring, 0 failures and 0 errors.
+- Live navigation: cold full load of home 1,690 ms; home->catalogue
+  32 ms with no list/category/promo/auth API; first catalogue->product
+  318 ms (four detail requests and 21 images); back 76 ms; after-hover
+  product 59 ms with 0 API calls; product->home 42 ms; repeat
+  home->catalogue 66 ms and catalogue->home 97 ms; warm full reload
+  983 ms. Idle detail prefetches during in-app steps were allowed; only
+  non-detail API calls fail the probe.
+- Live prefetch/stale (live-prefetch-stale-probe.log EXIT 0): 2 visible
+  cards prefetched at 390 px and 6 at 1280 px; mobile tap open 104 ms
+  and desktop no-hover click 66 ms, both with 0 detail requests; the
+  stale first card painted at 24 ms before a 900 ms delayed catalogue
+  revalidation returned at 1,134 ms.
+- Live image/cart (live-image-cart-probe.log EXIT 0, failures [] errors
+  []): mobile catalogue load 3,483 ms with 15 responsive image responses
+  totalling 36,795 bytes; the first 12 card images all resolved to 480w
+  sources and no 1200px original was requested; a listing add showed
+  "Added to your cart. View cart", header "Cart, 1 item" and a stored
+  local line; the variant page had 7 radio inputs, initial "Choose an
+  option" disabled with the hint, then "Add to cart", and stored
+  variantId 7 variantName Brass qty 1; 1280 px cards used 480w sources.
+  No order or review was submitted.
+- Remote D1 was read-only: 90 products, 10 variants, 6 bundle items, 266
+  images, 133 reviews, 3 promos, 1 order, 1 order item, 2 order events,
+  0 returns and 2 users; order #7 ORD-20261214-ABS9 is Confirmed; review
+  #134 belongs to product 80 with rating 5; variants 5 and 6 stock 11;
+  graphite-rollerball-pen stock 30 and units_sold 10. The batch read 519
+  rows and wrote 0 rows (changed_db false). No remote migration or seed.
+- Evidence refreshed: docs/evidence/live-image-cart-probe.log,
+  live-rating-performance.log and live-prefetch-stale-probe.log;
+  ui-report.json and the 79 screenshots. docs/evidence/live/ still holds
+  55 captures; the live probe refreshed the product-review captures.
+
+16.4 Limits and deferred work
+- The entry script is 107.58 kB gzip, still above the 90 kB target; Home,
+  catalogue and product pages remain in the entry for instant in-app
+  navigation. There is no Service Worker, no catalogue pagination (the
+  88-card grid renders with responsive and lazy images), and admin
+  thumbnails remain plain `img` elements.
+- A bundle added from a listing card still omits its component count in
+  the cart because the list DTO carries no bundle items; the bundle
+  detail page includes it.
+- Missing /assets/* and /images/* still fall back to the SPA HTML shell
+  with the path's cache headers because static assets bypass the Worker;
+  fixing that needs selective Worker routing and remains deferred.
+- No AVIF derivatives were generated; the 480/800 WebP set plus
+  `srcset` was chosen and the 1200px originals remain the 30-day-cached
+  fallback. The 5 s edge TTL is unchanged and still bounds cross-colo
+  freshness; scoped purge is best-effort per isolate/colo.
+- The Fast 3G 304 diagnosis from section 15 stands and was not re-tested;
+  no cache header or TTL policy changed in this pass. Local checks were
+  Chromium only; no Safari, Firefox or physical-device run was made.
+- Sections 1-15 above remain the transcript of earlier releases; this
+  section is the latest verification for the storefront performance,
+  add-to-cart and readability pass.

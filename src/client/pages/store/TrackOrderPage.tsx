@@ -151,8 +151,8 @@ export function TrackOrderPage() {
                 <li className="flex gap-3">
                   <span aria-hidden="true" className="mt-2 size-1.5 shrink-0 rounded-pill bg-accent" />
                   <span>
-                    <span className="font-medium text-ink">Cancel while Pending or Confirmed.</span> The reserved
-                    stock is released straight away.
+                    <span className="font-medium text-ink">Cancel while Pending or Confirmed.</span> The reserved stock
+                    is released straight away.
                   </span>
                 </li>
                 <li className="flex gap-3">
@@ -165,8 +165,8 @@ export function TrackOrderPage() {
                 <li className="flex gap-3">
                   <span aria-hidden="true" className="mt-2 size-1.5 shrink-0 rounded-pill bg-accent" />
                   <span>
-                    <span className="font-medium text-ink">Follow the timeline.</span> Customer-visible notes from
-                    the studio appear on the order.
+                    <span className="font-medium text-ink">Follow the timeline.</span> Customer-visible notes from the
+                    studio appear on the order.
                   </span>
                 </li>
               </ul>
@@ -237,9 +237,7 @@ export function TrackOrderPage() {
                   const reached = !orderCancelled && ORDER_STATUSES.indexOf(status) <= currentStep;
                   return (
                     <li key={status} className="space-y-2">
-                      <span
-                        className={["block h-1 rounded-pill", reached ? "bg-ink" : "bg-line"].join(" ")}
-                      />
+                      <span className={["block h-1 rounded-pill", reached ? "bg-ink" : "bg-line"].join(" ")} />
                       <span
                         className={[
                           "text-[11px] uppercase tracking-[0.14em]",

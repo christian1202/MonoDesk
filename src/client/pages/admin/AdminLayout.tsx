@@ -138,7 +138,12 @@ export default function AdminLayout() {
 
   if (state.status === "loading") {
     return (
-      <div className="flex min-h-dvh flex-col bg-paper md:flex-row" role="status" aria-busy="true" aria-label="Checking admin session">
+      <div
+        className="flex min-h-dvh flex-col bg-paper md:flex-row"
+        role="status"
+        aria-busy="true"
+        aria-label="Checking admin session"
+      >
         <aside className="space-y-4 bg-ink px-5 py-6 md:w-64 md:shrink-0">
           <Skeleton className="h-6 w-28" />
           <Skeleton className="h-3 w-20" />
@@ -203,7 +208,12 @@ export default function AdminLayout() {
                   >
                     {({ isActive }) => (
                       <>
-                        <span className={cx("transition-colors", isActive ? "text-accent" : "text-paper/45 group-hover:text-paper/80")}>
+                        <span
+                          className={cx(
+                            "transition-colors",
+                            isActive ? "text-accent" : "text-paper/45 group-hover:text-paper/80",
+                          )}
+                        >
                           <NavGlyph d={item.icon} />
                         </span>
                         <span className="flex-1">{item.label}</span>

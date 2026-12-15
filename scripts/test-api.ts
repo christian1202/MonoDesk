@@ -93,11 +93,7 @@ async function createOrder(args: { body: unknown; cookie?: string }): Promise<Ca
   return result;
 }
 
-async function retryOnRateLimit(
-  run: () => Promise<CallResult>,
-  label: string,
-  attempts = 3,
-): Promise<CallResult> {
+async function retryOnRateLimit(run: () => Promise<CallResult>, label: string, attempts = 3): Promise<CallResult> {
   let result = await run();
   for (let attempt = 1; attempt < attempts && result.status === 429; attempt += 1) {
     const waitSeconds = Math.min(result.retryAfterSeconds ?? 60, 90);
@@ -131,17 +127,16 @@ async function productBySlug(slug: string): Promise<any> {
   return result.body?.product;
 }
 
-async function adminProductByName(cookie: string, name: string): Promise<any> {
-  const result = await call("GET", `/api/admin/products?q=${encodeURIComponent(name)}`, { cookie });
-  return result.body?.products?.find((product: any) => product.name === name);
-}
-
 async function main(): Promise<void> {
   console.log(`MonoDesk API tests against ${BASE}\n`);
 
   console.log("Store catalog");
   const categories = await call("GET", "/api/store/categories");
-  check("categories return 4 seeded categories", categories.status === 200 && categories.body.categories.length >= 3, categories.body);
+  check(
+    "categories return 4 seeded categories",
+    categories.status === 200 && categories.body.categories.length >= 3,
+    categories.body,
+  );
 
   const all = await call("GET", "/api/store/products");
   check("product list is 200", all.status === 200);
@@ -150,25 +145,28 @@ async function main(): Promise<void> {
     all.body.products.every((product: any) => product.inStock === true || product.stock === 0),
     all.body.total,
   );
-  check(
-    "inactive product is hidden",
-    !all.body.products.some((product: any) => product.slug === "oak-pen-tray"),
-  );
+  check("inactive product is hidden", !all.body.products.some((product: any) => product.slug === "oak-pen-tray"));
 
   const filtered = await call("GET", "/api/store/products?q=pen&category=writing-tools&sort=price_asc");
-  check("combined search + category filter returns rows", filtered.status === 200 && filtered.body.total >= 1, filtered.body.total);
+  check(
+    "combined search + category filter returns rows",
+    filtered.status === 200 && filtered.body.total >= 1,
+    filtered.body.total,
+  );
   check(
     "sort=price_asc orders by price",
-    filtered.body.products.every((product: any, index: number) => index === 0 || filtered.body.products[index - 1].priceCentavos <= product.priceCentavos),
+    filtered.body.products.every(
+      (product: any, index: number) =>
+        index === 0 || filtered.body.products[index - 1].priceCentavos <= product.priceCentavos,
+    ),
   );
 
   const lighting = await call("GET", "/api/store/products?category=lighting");
   const lightingExpected = all.body.products.filter((product: any) => product.categorySlug === "lighting").length;
-  check(
-    "category filter narrows to lighting",
-    lightingExpected > 0 && lighting.body.total === lightingExpected,
-    { lightingExpected, got: lighting.body.total },
-  );
+  check("category filter narrows to lighting", lightingExpected > 0 && lighting.body.total === lightingExpected, {
+    lightingExpected,
+    got: lighting.body.total,
+  });
 
   const empty = await call("GET", "/api/store/products?q=zzzznotfound");
   check("no-match search returns an empty list", empty.status === 200 && empty.body.total === 0);
@@ -194,7 +192,11 @@ async function main(): Promise<void> {
     },
   });
   check("preview returns 200", preview.status === 200, preview.body);
-  check("2 x 120.00 + 1 x 85.50 = 325.50 (32550 centavos)", preview.body.subtotalCentavos === 32550, preview.body.subtotalCentavos);
+  check(
+    "2 x 120.00 + 1 x 85.50 = 325.50 (32550 centavos)",
+    preview.body.subtotalCentavos === 32550,
+    preview.body.subtotalCentavos,
+  );
   check("preview reports no issues", preview.body.hasIssues === false, preview.body.lines);
 
   const mergedPreview = await call("POST", "/api/store/cart/preview", {
@@ -205,22 +207,41 @@ async function main(): Promise<void> {
       ],
     },
   });
-  check("duplicate lines merge into one line of 3", mergedPreview.body.lines.length === 1 && mergedPreview.body.lines[0].quantity === 3, mergedPreview.body.lines);
+  check(
+    "duplicate lines merge into one line of 3",
+    mergedPreview.body.lines.length === 1 && mergedPreview.body.lines[0].quantity === 3,
+    mergedPreview.body.lines,
+  );
 
   const outOfStockPreview = await call("POST", "/api/store/cart/preview", {
     body: { items: [{ productId: riser.id, quantity: 1, seenPriceCentavos: riser.priceCentavos }] },
   });
-  check("zero-stock product is flagged out_of_stock", outOfStockPreview.body.lines[0]?.issue === "out_of_stock", outOfStockPreview.body.lines[0]);
+  check(
+    "zero-stock product is flagged out_of_stock",
+    outOfStockPreview.body.lines[0]?.issue === "out_of_stock",
+    outOfStockPreview.body.lines[0],
+  );
 
   const inactive = await call("GET", "/api/store/products/oak-pen-tray");
   check("inactive product cannot be fetched for ordering", inactive.status === 404);
 
   console.log("\nCheckout guards");
   const emptyCheckout = await call("POST", "/api/store/orders", {
-    body: { customerName: "", customerEmail: "nope", contactNumber: "1", deliveryAddress: "", paymentMethod: "Cash on Delivery", items: [] },
+    body: {
+      customerName: "",
+      customerEmail: "nope",
+      contactNumber: "1",
+      deliveryAddress: "",
+      paymentMethod: "Cash on Delivery",
+      items: [],
+    },
   });
   check("empty/invalid checkout returns 400", emptyCheckout.status === 400, emptyCheckout.status);
-  check("validation errors name the fields", Array.isArray(emptyCheckout.body?.error?.details?.fields), emptyCheckout.body?.error);
+  check(
+    "validation errors name the fields",
+    Array.isArray(emptyCheckout.body?.error?.details?.fields),
+    emptyCheckout.body?.error,
+  );
 
   const badQuantity = await call("POST", "/api/store/orders", {
     body: {
@@ -245,7 +266,11 @@ async function main(): Promise<void> {
     },
   });
   check("ordering an out-of-stock product returns 409", zeroStockOrder.status === 409, zeroStockOrder.status);
-  check("409 lists the changed item", zeroStockOrder.body?.error?.details?.changes?.length === 1, zeroStockOrder.body?.error?.details);
+  check(
+    "409 lists the changed item",
+    zeroStockOrder.body?.error?.details?.changes?.length === 1,
+    zeroStockOrder.body?.error?.details,
+  );
 
   const priceMismatch = await call("POST", "/api/store/orders", {
     body: {
@@ -257,7 +282,11 @@ async function main(): Promise<void> {
       items: [{ productId: pen.id, quantity: 1, seenPriceCentavos: 1 }],
     },
   });
-  check("stale price returns 409", priceMismatch.status === 409 && priceMismatch.body.error.details.changes[0].issue === "price_changed", priceMismatch.body?.error);
+  check(
+    "stale price returns 409",
+    priceMismatch.status === 409 && priceMismatch.body.error.details.changes[0].issue === "price_changed",
+    priceMismatch.body?.error,
+  );
 
   console.log("\nSuccessful checkout");
   const stockBefore = (await productBySlug("graphite-rollerball-pen")).stock;
@@ -277,11 +306,20 @@ async function main(): Promise<void> {
   });
   check("order is created with 201", created.status === 201, created.body);
   const order = created.body?.order;
-  check("order number follows ORD-YYYYMMDD-XXXX", /^ORD-\d{8}-[A-Z0-9]{4}$/.test(order?.orderNumber ?? ""), order?.orderNumber);
+  check(
+    "order number follows ORD-YYYYMMDD-XXXX",
+    /^ORD-\d{8}-[A-Z0-9]{4}$/.test(order?.orderNumber ?? ""),
+    order?.orderNumber,
+  );
   check("order total is 32550", order?.totalCentavos === 32550, order?.totalCentavos);
   check("order starts as Pending", order?.status === "Pending", order?.status);
   check("order snapshots the product name", order?.items?.[0]?.productName?.length > 0, order?.items);
-  check("order items carry unit price snapshots", order?.items?.every((item: any) => item.unitPriceCentavos > 0 && item.lineTotalCentavos === item.unitPriceCentavos * item.quantity));
+  check(
+    "order items carry unit price snapshots",
+    order?.items?.every(
+      (item: any) => item.unitPriceCentavos > 0 && item.lineTotalCentavos === item.unitPriceCentavos * item.quantity,
+    ),
+  );
 
   const stockAfter = (await productBySlug("graphite-rollerball-pen")).stock;
   check("stock drops by the ordered quantity", stockAfter === stockBefore - 2, { stockBefore, stockAfter });
@@ -311,18 +349,26 @@ async function main(): Promise<void> {
   check(
     "overview returns the six core KPIs",
     overview.status === 200 &&
-      ["totalProducts", "totalOrders", "pendingOrders", "completedOrders", "uniqueCustomers", "completedSalesCentavos"].every(
-        (key) => typeof overview.body?.overview?.[key] === "number",
-      ),
+      [
+        "totalProducts",
+        "totalOrders",
+        "pendingOrders",
+        "completedOrders",
+        "uniqueCustomers",
+        "completedSalesCentavos",
+      ].every((key) => typeof overview.body?.overview?.[key] === "number"),
     overview.body,
   );
-  check(
-    "overview counts every product",
-    overview.body.overview.totalProducts === adminProducts.body.products.length,
-    { overview: overview.body.overview.totalProducts, admin: adminProducts.body.products.length },
-  );
+  check("overview counts every product", overview.body.overview.totalProducts === adminProducts.body.products.length, {
+    overview: overview.body.overview.totalProducts,
+    admin: adminProducts.body.products.length,
+  });
   check("overview counts every order", overview.body.overview.totalOrders >= 1, overview.body.overview.totalOrders);
-  check("overview counts distinct customers", overview.body.overview.uniqueCustomers >= 1, overview.body.overview.uniqueCustomers);
+  check(
+    "overview counts distinct customers",
+    overview.body.overview.uniqueCustomers >= 1,
+    overview.body.overview.uniqueCustomers,
+  );
 
   const customers = await call("GET", "/api/admin/customers", { cookie });
   const anaRow = customers.body.customers.find((row: any) => row.email === "ana@example.com");
@@ -330,13 +376,31 @@ async function main(): Promise<void> {
   check("customer row counts orders", anaRow?.orderCount >= 1, anaRow);
 
   console.log("\nStatus machine and one-time restock");
-  const skipAhead = await call("PATCH", `/api/admin/orders/${order.id}/status`, { body: { status: "Shipped" }, cookie });
+  const skipAhead = await call("PATCH", `/api/admin/orders/${order.id}/status`, {
+    body: { status: "Shipped" },
+    cookie,
+  });
   check("Pending -> Shipped is rejected with 409", skipAhead.status === 409, skipAhead.body);
-  check("rejection lists allowed next statuses", Array.isArray(skipAhead.body?.error?.details?.allowed), skipAhead.body?.error);
+  check(
+    "rejection lists allowed next statuses",
+    Array.isArray(skipAhead.body?.error?.details?.allowed),
+    skipAhead.body?.error,
+  );
 
-  const confirm = await call("PATCH", `/api/admin/orders/${order.id}/status`, { body: { status: "Confirmed" }, cookie });
-  check("Pending -> Confirmed saves", confirm.status === 200 && confirm.body.order.status === "Confirmed", confirm.body);
-  check("availableStatuses follows the machine", JSON.stringify(confirm.body.order.availableStatuses) === JSON.stringify(["Preparing", "Cancelled"]), confirm.body.order.availableStatuses);
+  const confirm = await call("PATCH", `/api/admin/orders/${order.id}/status`, {
+    body: { status: "Confirmed" },
+    cookie,
+  });
+  check(
+    "Pending -> Confirmed saves",
+    confirm.status === 200 && confirm.body.order.status === "Confirmed",
+    confirm.body,
+  );
+  check(
+    "availableStatuses follows the machine",
+    JSON.stringify(confirm.body.order.availableStatuses) === JSON.stringify(["Preparing", "Cancelled"]),
+    confirm.body.order.availableStatuses,
+  );
 
   const backward = await call("PATCH", `/api/admin/orders/${order.id}/status`, { body: { status: "Pending" }, cookie });
   check("Confirmed -> Pending is rejected", backward.status === 409, backward.status);
@@ -357,18 +421,40 @@ async function main(): Promise<void> {
   check("second order is created", cancelOrder.status === 201, cancelOrder.body);
   const cancelTarget = cancelOrder.body.order;
   const penAfterSecondOrder = (await productBySlug("graphite-rollerball-pen")).stock;
-  check("second order decrements stock", penAfterSecondOrder === penBeforeCancel - 1, { penBeforeCancel, penAfterSecondOrder });
+  check("second order decrements stock", penAfterSecondOrder === penBeforeCancel - 1, {
+    penBeforeCancel,
+    penAfterSecondOrder,
+  });
 
-  const cancelled = await call("PATCH", `/api/admin/orders/${cancelTarget.id}/status`, { body: { status: "Cancelled" }, cookie });
-  check("Pending -> Cancelled saves", cancelled.status === 200 && cancelled.body.order.status === "Cancelled", cancelled.body);
+  const cancelled = await call("PATCH", `/api/admin/orders/${cancelTarget.id}/status`, {
+    body: { status: "Cancelled" },
+    cookie,
+  });
+  check(
+    "Pending -> Cancelled saves",
+    cancelled.status === 200 && cancelled.body.order.status === "Cancelled",
+    cancelled.body,
+  );
   const penAfterCancel = (await productBySlug("graphite-rollerball-pen")).stock;
-  check("cancelling restores stock exactly once", penAfterCancel === penBeforeCancel, { penBeforeCancel, penAfterCancel });
+  check("cancelling restores stock exactly once", penAfterCancel === penBeforeCancel, {
+    penBeforeCancel,
+    penAfterCancel,
+  });
 
-  const cancelAgain = await call("PATCH", `/api/admin/orders/${cancelTarget.id}/status`, { body: { status: "Cancelled" }, cookie });
+  const cancelAgain = await call("PATCH", `/api/admin/orders/${cancelTarget.id}/status`, {
+    body: { status: "Cancelled" },
+    cookie,
+  });
   check("re-cancelling is rejected with 409", cancelAgain.status === 409, cancelAgain.status);
   const penAfterRetry = (await productBySlug("graphite-rollerball-pen")).stock;
-  check("a repeated cancel does not restock twice", penAfterRetry === penBeforeCancel, { penBeforeCancel, penAfterRetry });
-  check("trio stock is untouched by the other order", (await productBySlug("sticky-note-trio")).stock === trioBeforeCancel);
+  check("a repeated cancel does not restock twice", penAfterRetry === penBeforeCancel, {
+    penBeforeCancel,
+    penAfterRetry,
+  });
+  check(
+    "trio stock is untouched by the other order",
+    (await productBySlug("sticky-note-trio")).stock === trioBeforeCancel,
+  );
 
   console.log("\nProduct and category administration");
   const categoriesList = await call("GET", "/api/admin/categories", { cookie });
@@ -412,7 +498,13 @@ async function main(): Promise<void> {
     cookie,
     body: { priceCentavos: 99_900, stock: 7, description: "Updated by the API test suite." },
   });
-  check("admin can update a product", updatedProduct.status === 200 && updatedProduct.body.product.priceCentavos === 99_900 && updatedProduct.body.product.stock === 7, updatedProduct.body?.product);
+  check(
+    "admin can update a product",
+    updatedProduct.status === 200 &&
+      updatedProduct.body.product.priceCentavos === 99_900 &&
+      updatedProduct.body.product.stock === 7,
+    updatedProduct.body?.product,
+  );
 
   const invalidImage = await call("PATCH", `/api/admin/products/${testProduct.id}`, {
     cookie,
@@ -421,17 +513,29 @@ async function main(): Promise<void> {
   check("unsafe image URLs are rejected", invalidImage.status === 400, invalidImage.status);
 
   const snapshotAfterEdit = await call("GET", `/api/admin/orders/${order.id}`, { cookie });
-  const snapshotPrice = snapshotAfterEdit.body.order.items.find((item: any) => item.productId === pen.id)?.unitPriceCentavos;
-  check("order snapshots survive product edits", snapshotPrice === pen.priceCentavos, { snapshotPrice, current: pen.priceCentavos });
+  const snapshotPrice = snapshotAfterEdit.body.order.items.find(
+    (item: any) => item.productId === pen.id,
+  )?.unitPriceCentavos;
+  check("order snapshots survive product edits", snapshotPrice === pen.priceCentavos, {
+    snapshotPrice,
+    current: pen.priceCentavos,
+  });
 
   const referencedDelete = await call("DELETE", `/api/admin/products/${pen.id}`, { cookie });
   check("product referenced by an order cannot be deleted", referencedDelete.status === 409, referencedDelete.body);
 
-  const deactivate = await call("PATCH", `/api/admin/products/${testProduct.id}`, { cookie, body: { isActive: false } });
+  const deactivate = await call("PATCH", `/api/admin/products/${testProduct.id}`, {
+    cookie,
+    body: { isActive: false },
+  });
   check("product can be marked inactive", deactivate.status === 200 && deactivate.body.product.isActive === false);
 
   const hiddenFromStore = await call("GET", "/api/store/products?q=Test Ceramic Tray");
-  check("inactive product disappears from the storefront", hiddenFromStore.body.total === 0, hiddenFromStore.body.total);
+  check(
+    "inactive product disappears from the storefront",
+    hiddenFromStore.body.total === 0,
+    hiddenFromStore.body.total,
+  );
 
   const deleteUnused = await call("DELETE", `/api/admin/products/${testProduct.id}`, { cookie });
   check("unreferenced product can be deleted", deleteUnused.status === 200, deleteUnused.body);
@@ -439,7 +543,11 @@ async function main(): Promise<void> {
   const createdCategory = await call("POST", "/api/admin/categories", { cookie, body: { name: "Test Storage" } });
   check("admin can create a category", createdCategory.status === 201, createdCategory.body);
   const duplicateCategory = await call("POST", "/api/admin/categories", { cookie, body: { name: "test storage" } });
-  check("duplicate category name is case-insensitively rejected", duplicateCategory.status === 409, duplicateCategory.status);
+  check(
+    "duplicate category name is case-insensitively rejected",
+    duplicateCategory.status === 409,
+    duplicateCategory.status,
+  );
 
   const inUseCategory = await call("DELETE", `/api/admin/categories/${deskCategory.id}`, { cookie });
   check("category with products cannot be deleted", inUseCategory.status === 409, inUseCategory.body);
@@ -475,7 +583,11 @@ async function main(): Promise<void> {
     body: "A temporary review written by the API acceptance suite to exercise publishing and moderation.",
   };
   const newReview = await call("POST", "/api/store/products/graphite-rollerball-pen/reviews", { body: reviewPayload });
-  check("a guest can publish a review", newReview.status === 201 && newReview.body?.review?.rating === 5, newReview.body);
+  check(
+    "a guest can publish a review",
+    newReview.status === 201 && newReview.body?.review?.rating === 5,
+    newReview.body,
+  );
   check(
     "publishing a review updates the summary count",
     newReview.body?.reviews?.summary?.count === reviewsBefore + 1,
@@ -490,8 +602,14 @@ async function main(): Promise<void> {
     body: { ...reviewPayload, rating: 6, title: "x", body: "short" },
   });
   check("an invalid review is rejected with 400", invalidReview.status === 400, invalidReview.body);
-  const missingProductReview = await call("POST", "/api/store/products/not-a-real-product/reviews", { body: reviewPayload });
-  check("a review for an unknown product returns 404", missingProductReview.status === 404, missingProductReview.status);
+  const missingProductReview = await call("POST", "/api/store/products/not-a-real-product/reviews", {
+    body: reviewPayload,
+  });
+  check(
+    "a review for an unknown product returns 404",
+    missingProductReview.status === 404,
+    missingProductReview.status,
+  );
   const adminReviews = await call("GET", "/api/admin/reviews", { cookie });
   check(
     "admin lists reviews across products",
@@ -540,11 +658,10 @@ async function main(): Promise<void> {
     welcomePreview.status === 200 && welcomePreview.body?.promo?.code === "WELCOME10",
     welcomePreview.body?.promo,
   );
-  check(
-    "a 10% discount rounds down to whole centavos",
-    welcomePreview.body?.discountCentavos === expectedDiscount,
-    { expected: expectedDiscount, got: welcomePreview.body?.discountCentavos },
-  );
+  check("a 10% discount rounds down to whole centavos", welcomePreview.body?.discountCentavos === expectedDiscount, {
+    expected: expectedDiscount,
+    got: welcomePreview.body?.discountCentavos,
+  });
   check(
     "discounted total = subtotal - discount",
     welcomePreview.body?.totalCentavos === promoProduct.priceCentavos - expectedDiscount,
@@ -623,13 +740,18 @@ async function main(): Promise<void> {
     { before: welcomeBefore?.redemptionCount, after: welcomeAfter?.redemptionCount },
   );
   const soldAfterPromo = (await productBySlug(promoProduct.slug)).soldCount;
-  check(
-    "placing an order increments units sold",
-    soldAfterPromo === soldBeforePromo + 1,
-    { before: soldBeforePromo, after: soldAfterPromo },
-  );
+  check("placing an order increments units sold", soldAfterPromo === soldBeforePromo + 1, {
+    before: soldBeforePromo,
+    after: soldAfterPromo,
+  });
 
-  const testPromoCode = ("T" + Date.now().toString(36).toUpperCase().replace(/[^A-Z0-9]/g, "")).slice(0, 12);
+  const testPromoCode = (
+    "T" +
+    Date.now()
+      .toString(36)
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, "")
+  ).slice(0, 12);
   const promoPayload = {
     code: testPromoCode,
     description: "PHP 50 off test orders",
@@ -746,13 +868,25 @@ async function main(): Promise<void> {
     }
   }
   check("repeated failed logins are rate limited with 429", loginLimited !== null, "limiter never triggered");
-  check("429 responses advertise retry-after", (loginLimited?.retryAfterSeconds ?? 0) > 0, loginLimited?.retryAfterSeconds);
+  check(
+    "429 responses advertise retry-after",
+    (loginLimited?.retryAfterSeconds ?? 0) > 0,
+    loginLimited?.retryAfterSeconds,
+  );
 
   const unknownRoute = await call("GET", "/api/admin/does-not-exist", { cookie });
-  check("unknown API route returns JSON 404", unknownRoute.status === 404 && unknownRoute.body?.error?.code === "NOT_FOUND", unknownRoute.body);
+  check(
+    "unknown API route returns JSON 404",
+    unknownRoute.status === 404 && unknownRoute.body?.error?.code === "NOT_FOUND",
+    unknownRoute.body,
+  );
 
   const headersProbe = await fetch(BASE + "/api/health");
-  check("CSP header is present", (headersProbe.headers.get("content-security-policy") ?? "").includes("default-src 'self'"), headersProbe.headers.get("content-security-policy"));
+  check(
+    "CSP header is present",
+    (headersProbe.headers.get("content-security-policy") ?? "").includes("default-src 'self'"),
+    headersProbe.headers.get("content-security-policy"),
+  );
   check("X-Frame-Options is DENY", headersProbe.headers.get("x-frame-options") === "DENY");
   check("Referrer-Policy is set", headersProbe.headers.get("referrer-policy") === "strict-origin-when-cross-origin");
 
@@ -806,24 +940,37 @@ async function main(): Promise<void> {
     { status: cacheAdminProbe.status, cacheControl: cacheAdminProbe.headers.get("cache-control") },
   );
 
-
   console.log("\nCustomer accounts");
   const unique = Date.now().toString(36);
   const accountEmail = "qa." + unique + "@example.com";
   const accountPassword = "DeskQa2026pass!";
 
   const register = await call("POST", "/api/auth/register", {
-    body: { name: "QA Customer", email: accountEmail, password: accountPassword, contactNumber: "+63 917 000 0001", remember: true },
+    body: {
+      name: "QA Customer",
+      email: accountEmail,
+      password: accountPassword,
+      contactNumber: "+63 917 000 0001",
+      remember: true,
+    },
   });
   check("register creates an account with 201", register.status === 201, register.body);
   const userCookie = customerCookie(register);
   check("register sets a session cookie", userCookie.startsWith("monodesk_session="), userCookie);
-  check("session cookie is HttpOnly", register.setCookies.some((value) => /httponly/i.test(value)), register.setCookies);
+  check(
+    "session cookie is HttpOnly",
+    register.setCookies.some((value) => /httponly/i.test(value)),
+    register.setCookies,
+  );
 
   const duplicateAccount = await call("POST", "/api/auth/register", {
     body: { name: "QA Customer", email: accountEmail.toUpperCase(), password: accountPassword },
   });
-  check("duplicate email is rejected case-insensitively with 409", duplicateAccount.status === 409 && duplicateAccount.body?.error?.code === "EMAIL_TAKEN", duplicateAccount.body);
+  check(
+    "duplicate email is rejected case-insensitively with 409",
+    duplicateAccount.status === 409 && duplicateAccount.body?.error?.code === "EMAIL_TAKEN",
+    duplicateAccount.body,
+  );
 
   const weakPassword = await call("POST", "/api/auth/register", {
     body: { name: "QA Customer", email: "weak." + unique + "@example.com", password: "short" },
@@ -831,19 +978,35 @@ async function main(): Promise<void> {
   check("weak password is rejected with 400", weakPassword.status === 400, weakPassword.status);
 
   const accountMe = await call("GET", "/api/auth/me", { cookie: userCookie });
-  check("session resolves the signed-in customer", accountMe.status === 200 && accountMe.body?.user?.email === accountEmail, accountMe.body);
+  check(
+    "session resolves the signed-in customer",
+    accountMe.status === 200 && accountMe.body?.user?.email === accountEmail,
+    accountMe.body,
+  );
 
   const noSession = await call("GET", "/api/auth/me");
-  check("me without a session answers 200 with a null user", noSession.status === 200 && noSession.body?.user === null, noSession.body);
+  check(
+    "me without a session answers 200 with a null user",
+    noSession.status === 200 && noSession.body?.user === null,
+    noSession.body,
+  );
 
   const profileUpdate = await call("PATCH", "/api/auth/profile", {
     cookie: userCookie,
     body: { name: "QA Customer", contactNumber: "+63 917 555 9999", deliveryAddress: "9 Test Lane, Makati City" },
   });
-  check("profile update persists delivery details", profileUpdate.status === 200 && profileUpdate.body?.user?.deliveryAddress === "9 Test Lane, Makati City", profileUpdate.body);
+  check(
+    "profile update persists delivery details",
+    profileUpdate.status === 200 && profileUpdate.body?.user?.deliveryAddress === "9 Test Lane, Makati City",
+    profileUpdate.body,
+  );
 
   const accountOrders = await call("GET", "/api/account/orders", { cookie: userCookie });
-  check("account order history is readable when signed in", accountOrders.status === 200 && Array.isArray(accountOrders.body?.orders), accountOrders.body);
+  check(
+    "account order history is readable when signed in",
+    accountOrders.status === 200 && Array.isArray(accountOrders.body?.orders),
+    accountOrders.body,
+  );
 
   const guestOrders = await call("GET", "/api/account/orders");
   check("account order history requires a session", guestOrders.status === 401, guestOrders.status);
@@ -851,12 +1014,20 @@ async function main(): Promise<void> {
   const accountOut = await call("POST", "/api/auth/logout", { cookie: userCookie });
   check("logout responds ok", accountOut.status === 200, accountOut.body);
   const afterLogout = await call("GET", "/api/auth/me", { cookie: userCookie });
-  check("session is invalid after logout", afterLogout.status === 200 && afterLogout.body?.user === null, afterLogout.body);
+  check(
+    "session is invalid after logout",
+    afterLogout.status === 200 && afterLogout.body?.user === null,
+    afterLogout.body,
+  );
 
-  const wrongPassword = await call("POST", "/api/auth/login", { body: { email: accountEmail, password: "not-the-password" } });
+  const wrongPassword = await call("POST", "/api/auth/login", {
+    body: { email: accountEmail, password: "not-the-password" },
+  });
   check("wrong password returns 401", wrongPassword.status === 401, wrongPassword.status);
 
-  const rememberLogin = await call("POST", "/api/auth/login", { body: { email: accountEmail, password: accountPassword, remember: true } });
+  const rememberLogin = await call("POST", "/api/auth/login", {
+    body: { email: accountEmail, password: accountPassword, remember: true },
+  });
   check("login succeeds with remember me", rememberLogin.status === 200, rememberLogin.body);
   const rememberCookie = rememberLogin.setCookies.find((value) => value.startsWith("monodesk_session=")) ?? "";
   const rememberMaxAge = Number(/max-age=(\d+)/i.exec(rememberCookie)?.[1] ?? 0);
@@ -865,15 +1036,23 @@ async function main(): Promise<void> {
   const forgot = await call("POST", "/api/auth/forgot", { body: { email: accountEmail } });
   check("forgot password answers ok", forgot.status === 200 && forgot.body?.ok === true, forgot.body);
   const resetUrl: string | null = forgot.body?.resetUrl ?? null;
-  check("local environment returns a reset link", typeof resetUrl === "string" && resetUrl.includes("token="), resetUrl);
+  check(
+    "local environment returns a reset link",
+    typeof resetUrl === "string" && resetUrl.includes("token="),
+    resetUrl,
+  );
 
-  const resetToken = resetUrl ? new URL(resetUrl).searchParams.get("token") ?? "" : "";
+  const resetToken = resetUrl ? (new URL(resetUrl).searchParams.get("token") ?? "") : "";
   const reset = await call("POST", "/api/auth/reset", { body: { token: resetToken, password: "DeskQa2027pass!" } });
   check("reset password with a valid token succeeds", reset.status === 200, reset.body);
-  const reuseReset = await call("POST", "/api/auth/reset", { body: { token: resetToken, password: "DeskQa2028pass!" } });
+  const reuseReset = await call("POST", "/api/auth/reset", {
+    body: { token: resetToken, password: "DeskQa2028pass!" },
+  });
   check("a reset token cannot be reused", reuseReset.status === 400, reuseReset.status);
 
-  const newLogin = await call("POST", "/api/auth/login", { body: { email: accountEmail, password: "DeskQa2027pass!" } });
+  const newLogin = await call("POST", "/api/auth/login", {
+    body: { email: accountEmail, password: "DeskQa2027pass!" },
+  });
   check("login works with the new password", newLogin.status === 200, newLogin.body);
   const oldLogin = await call("POST", "/api/auth/login", { body: { email: accountEmail, password: accountPassword } });
   check("the old password no longer works", oldLogin.status === 401, oldLogin.status);
@@ -892,7 +1071,9 @@ async function main(): Promise<void> {
   });
   check(
     "register stores a US number as E.164 and keeps the country",
-    usRegister.status === 201 && usRegister.body?.user?.contactNumber === "+14155550132" && usRegister.body?.user?.deliveryCountry === "US",
+    usRegister.status === 201 &&
+      usRegister.body?.user?.contactNumber === "+14155550132" &&
+      usRegister.body?.user?.deliveryCountry === "US",
     usRegister.body,
   );
 
@@ -907,12 +1088,20 @@ async function main(): Promise<void> {
   });
   check(
     "register stores a GB number as E.164",
-    gbRegister.status === 201 && gbRegister.body?.user?.contactNumber === "+447700900123" && gbRegister.body?.user?.deliveryCountry === "GB",
+    gbRegister.status === 201 &&
+      gbRegister.body?.user?.contactNumber === "+447700900123" &&
+      gbRegister.body?.user?.deliveryCountry === "GB",
     gbRegister.body,
   );
 
   const shortUsPhone = await call("POST", "/api/auth/register", {
-    body: { name: "Too Short", email: "qa.short." + unique + "@example.com", password: "DeskQa2026pass!", contactNumber: "+1 415", deliveryCountry: "US" },
+    body: {
+      name: "Too Short",
+      email: "qa.short." + unique + "@example.com",
+      password: "DeskQa2026pass!",
+      contactNumber: "+1 415",
+      deliveryCountry: "US",
+    },
   });
   check("a US number with too few digits is rejected with 400", shortUsPhone.status === 400, shortUsPhone.body);
 
@@ -945,13 +1134,21 @@ async function main(): Promise<void> {
     },
   });
   check("a US bank-transfer order is created with 201", usOrder.status === 201, usOrder.body);
-  check("the order records its delivery country", usOrder.body?.order?.deliveryCountry === "US", usOrder.body?.order?.deliveryCountry);
+  check(
+    "the order records its delivery country",
+    usOrder.body?.order?.deliveryCountry === "US",
+    usOrder.body?.order?.deliveryCountry,
+  );
 
   console.log("\nGuest order tracking");
   const tracked = await call("POST", "/api/store/orders/track", {
     body: { orderNumber: order?.orderNumber, email: "ana@example.com" },
   });
-  check("tracking returns the order for matching details", tracked.status === 200 && tracked.body?.order?.orderNumber === order?.orderNumber, tracked.body);
+  check(
+    "tracking returns the order for matching details",
+    tracked.status === 200 && tracked.body?.order?.orderNumber === order?.orderNumber,
+    tracked.body,
+  );
 
   const trackedWrongEmail = await call("POST", "/api/store/orders/track", {
     body: { orderNumber: order?.orderNumber, email: "someone.else@example.com" },
@@ -959,7 +1156,9 @@ async function main(): Promise<void> {
   check("tracking with the wrong email returns 404", trackedWrongEmail.status === 404, trackedWrongEmail.status);
 
   const otherCookie = customerCookie(newLogin);
-  const accountOrderLink = await call("GET", "/api/account/orders/" + (order?.orderNumber ?? ""), { cookie: otherCookie });
+  const accountOrderLink = await call("GET", "/api/account/orders/" + (order?.orderNumber ?? ""), {
+    cookie: otherCookie,
+  });
   check("another customer cannot open that order", accountOrderLink.status === 404, accountOrderLink.status);
 
   console.log("\nVariants and bundles catalog");
@@ -1031,7 +1230,12 @@ async function main(): Promise<void> {
   const feltWithVariant = await call("POST", "/api/store/cart/preview", {
     body: {
       items: [
-        { productId: feltDetail.id, variantId: feltVariant.id, quantity: 2, seenPriceCentavos: feltVariant.priceCentavos },
+        {
+          productId: feltDetail.id,
+          variantId: feltVariant.id,
+          quantity: 2,
+          seenPriceCentavos: feltVariant.priceCentavos,
+        },
       ],
     },
   });
@@ -1064,7 +1268,7 @@ async function main(): Promise<void> {
     demoLogin.body,
   );
 
-  const variantProductName = "API Variant, \"Quoted\" " + unique;
+  const variantProductName = 'API Variant, "Quoted" ' + unique;
   const variantCreate = await call("POST", "/api/admin/products", {
     cookie,
     body: {
@@ -1172,16 +1376,13 @@ async function main(): Promise<void> {
       product: variantBefore.stock + " -> " + variantAfterOrder.stock,
     },
   );
-  check(
-    "variant order increments units sold",
-    variantAfterOrder.soldCount === variantBefore.soldCount + 2,
-    { before: variantBefore.soldCount, after: variantAfterOrder.soldCount },
-  );
-  const customerCancel = await call(
-    "POST",
-    "/api/account/orders/" + customerVariantOrderData.orderNumber + "/cancel",
-    { cookie: demoSession },
-  );
+  check("variant order increments units sold", variantAfterOrder.soldCount === variantBefore.soldCount + 2, {
+    before: variantBefore.soldCount,
+    after: variantAfterOrder.soldCount,
+  });
+  const customerCancel = await call("POST", "/api/account/orders/" + customerVariantOrderData.orderNumber + "/cancel", {
+    cookie: demoSession,
+  });
   check(
     "customer can cancel their own Pending order",
     customerCancel.status === 200 && customerCancel.body?.order?.status === "Cancelled",
@@ -1196,11 +1397,10 @@ async function main(): Promise<void> {
       variantAfterCancel.variants.find((variant: any) => variant.id === charcoal.id).stock === charcoal.stock,
     { forest: forestAfterCancel.stock, product: variantAfterCancel.stock },
   );
-  check(
-    "cancelling restores units sold",
-    variantAfterCancel.soldCount === variantBefore.soldCount,
-    { before: variantBefore.soldCount, after: variantAfterCancel.soldCount },
-  );
+  check("cancelling restores units sold", variantAfterCancel.soldCount === variantBefore.soldCount, {
+    before: variantBefore.soldCount,
+    after: variantAfterCancel.soldCount,
+  });
   const customerCancelAgain = await call(
     "POST",
     "/api/account/orders/" + customerVariantOrderData.orderNumber + "/cancel",
@@ -1306,7 +1506,7 @@ async function main(): Promise<void> {
     bundlePreview.body,
   );
   const bundleEmail = "bundle." + unique + "@example.com";
-  const bundleBuyerName = "Bundle Buyer, \"Quoted\" " + unique;
+  const bundleBuyerName = 'Bundle Buyer, "Quoted" ' + unique;
   const bundleOrderRes = await createOrder({
     body: {
       customerName: bundleBuyerName,
@@ -1581,11 +1781,10 @@ async function main(): Promise<void> {
   const returnOrder = returnOrderRes.body?.order;
   check("signed-in customer can place an order for return testing", returnOrderRes.status === 201, returnOrderRes.body);
   const penAfterReturnOrder = await productBySlug("graphite-rollerball-pen");
-  check(
-    "return test order decrements stock",
-    penAfterReturnOrder.stock === penBeforeReturnOrder.stock - 1,
-    { before: penBeforeReturnOrder.stock, after: penAfterReturnOrder.stock },
-  );
+  check("return test order decrements stock", penAfterReturnOrder.stock === penBeforeReturnOrder.stock - 1, {
+    before: penBeforeReturnOrder.stock,
+    after: penAfterReturnOrder.stock,
+  });
 
   const earlyReturn = await call("POST", "/api/account/orders/" + returnOrder.orderNumber + "/return", {
     cookie: demoSession,
@@ -1689,11 +1888,9 @@ async function main(): Promise<void> {
       !JSON.stringify(returnGuestTrack.body).includes(internalNote),
     guestEvents,
   );
-  const accountReturnOrderDetail = await call(
-    "GET",
-    "/api/account/orders/" + returnOrder.orderNumber,
-    { cookie: demoSession },
-  );
+  const accountReturnOrderDetail = await call("GET", "/api/account/orders/" + returnOrder.orderNumber, {
+    cookie: demoSession,
+  });
   check(
     "account order timeline hides internal notes",
     accountReturnOrderDetail.status === 200 &&
@@ -1702,11 +1899,9 @@ async function main(): Promise<void> {
     accountReturnOrderDetail.body?.order?.events,
   );
 
-  const completedCancel = await call(
-    "POST",
-    "/api/account/orders/" + returnOrder.orderNumber + "/cancel",
-    { cookie: demoSession },
-  );
+  const completedCancel = await call("POST", "/api/account/orders/" + returnOrder.orderNumber + "/cancel", {
+    cookie: demoSession,
+  });
   check(
     "customer cannot cancel a Completed order",
     completedCancel.status === 409 && completedCancel.body?.error?.code === "CANCELLATION_NOT_ALLOWED",
@@ -1717,11 +1912,10 @@ async function main(): Promise<void> {
     reason: "Damaged or defective",
     details: "The pen arrived with a cracked barrel and skips on paper.",
   };
-  const accountReturn = await call(
-    "POST",
-    "/api/account/orders/" + returnOrder.orderNumber + "/return",
-    { cookie: demoSession, body: returnPayload },
-  );
+  const accountReturn = await call("POST", "/api/account/orders/" + returnOrder.orderNumber + "/return", {
+    cookie: demoSession,
+    body: returnPayload,
+  });
   const createdReturn = accountReturn.body?.return;
   check(
     "customer can request a return on a Completed order",
@@ -1731,11 +1925,10 @@ async function main(): Promise<void> {
       accountReturn.body?.order?.latestReturn?.status === "Requested",
     accountReturn.body,
   );
-  const duplicateReturn = await call(
-    "POST",
-    "/api/account/orders/" + returnOrder.orderNumber + "/return",
-    { cookie: demoSession, body: returnPayload },
-  );
+  const duplicateReturn = await call("POST", "/api/account/orders/" + returnOrder.orderNumber + "/return", {
+    cookie: demoSession,
+    body: returnPayload,
+  });
   check(
     "a duplicate open return request is rejected with 409",
     duplicateReturn.status === 409 && duplicateReturn.body?.error?.code === "RETURN_ALREADY_OPEN",
@@ -1892,11 +2085,9 @@ async function main(): Promise<void> {
       totalPages: productsPage.body?.totalPages,
     },
   );
-  const lowStockFiltered = await call(
-    "GET",
-    "/api/admin/products?lowStock=1&status=active&page=1&pageSize=100",
-    { cookie },
-  );
+  const lowStockFiltered = await call("GET", "/api/admin/products?lowStock=1&status=active&page=1&pageSize=100", {
+    cookie,
+  });
   check(
     "admin products filters by low stock",
     lowStockFiltered.status === 200 &&
@@ -1932,7 +2123,7 @@ async function main(): Promise<void> {
   check(
     "orders export includes the new order and escapes commas and quotes",
     orderCsvLines.some((line: string) => line.includes(bundleOrder.orderNumber)) &&
-      orderCsvNoBom.includes("\"" + bundleBuyerName.replace(/"/g, "\"\"") + "\""),
+      orderCsvNoBom.includes('"' + bundleBuyerName.replace(/"/g, '""') + '"'),
     orderCsvLines.find((line: string) => line.includes(bundleOrder.orderNumber)),
   );
   const productCsv = await call("GET", "/api/admin/products/export", { cookie });
@@ -1944,18 +2135,21 @@ async function main(): Promise<void> {
     productCsv.status === 200 &&
       (productCsv.contentType ?? "").toLowerCase().startsWith("text/csv") &&
       /^attachment; filename="monodesk-products-\d{4}-\d{2}-\d{2}\.csv"$/.test(productCsv.contentDisposition ?? ""),
-    { status: productCsv.status, contentType: productCsv.contentType, contentDisposition: productCsv.contentDisposition },
+    {
+      status: productCsv.status,
+      contentType: productCsv.contentType,
+      contentDisposition: productCsv.contentDisposition,
+    },
   );
   check(
     "products export has a BOM and a header row",
     productCsvText.startsWith("\uFEFF") &&
-      productCsvLines[0] ===
-        "Product ID,Name,Slug,Category,Price (PHP),Stock,Units sold,Status,Type,Options,Updated",
+      productCsvLines[0] === "Product ID,Name,Slug,Category,Price (PHP),Stock,Units sold,Status,Type,Options,Updated",
     productCsvLines[0],
   );
   check(
     "products export escapes commas and quotes in product names",
-    productCsvNoBom.includes("\"" + variantProductName.replace(/"/g, "\"\"") + "\""),
+    productCsvNoBom.includes('"' + variantProductName.replace(/"/g, '""') + '"'),
     productCsvLines.find((line: string) => line.includes("API Variant")),
   );
 
@@ -2060,7 +2254,11 @@ async function main(): Promise<void> {
   const nonCompletedSales = allOrderSales - expectedCompletedSales;
   const expectedCustomerCount = new Set(
     allOrderRows
-      .map((row: any) => String(row.customerEmail ?? "").trim().toLowerCase())
+      .map((row: any) =>
+        String(row.customerEmail ?? "")
+          .trim()
+          .toLowerCase(),
+      )
       .filter((email: string) => email.length > 0),
   ).size;
   check(

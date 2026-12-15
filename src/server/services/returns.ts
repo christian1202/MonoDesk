@@ -21,10 +21,7 @@ function toSummary(row: typeof orderReturns.$inferSelect): OrderReturnSummary {
   };
 }
 
-export async function getLatestReturnSummary(
-  db: Database,
-  orderId: number,
-): Promise<OrderReturnSummary | null> {
+export async function getLatestReturnSummary(db: Database, orderId: number): Promise<OrderReturnSummary | null> {
   const [row] = await db
     .select()
     .from(orderReturns)
@@ -35,10 +32,7 @@ export async function getLatestReturnSummary(
 }
 
 /** Latest return per order, for the account order list. */
-export async function loadLatestReturns(
-  db: Database,
-  orderIds: number[],
-): Promise<Map<number, OrderReturnSummary>> {
+export async function loadLatestReturns(db: Database, orderIds: number[]): Promise<Map<number, OrderReturnSummary>> {
   const map = new Map<number, OrderReturnSummary>();
   if (orderIds.length === 0) {
     return map;
@@ -151,10 +145,7 @@ export async function createGuestReturnRequest(
   return createReturnRequest(db, order.id, input);
 }
 
-export async function listAdminReturns(
-  db: Database,
-  query: { status?: ReturnStatus } = {},
-): Promise<AdminReturn[]> {
+export async function listAdminReturns(db: Database, query: { status?: ReturnStatus } = {}): Promise<AdminReturn[]> {
   const conditions = query.status ? [eq(orderReturns.status, query.status)] : [];
   const rows = await db
     .select({
@@ -205,11 +196,7 @@ export async function getAdminReturn(db: Database, id: number): Promise<AdminRet
   return found;
 }
 
-export async function updateAdminReturn(
-  db: Database,
-  id: number,
-  input: ReturnUpdateInput,
-): Promise<AdminReturn> {
+export async function updateAdminReturn(db: Database, id: number, input: ReturnUpdateInput): Promise<AdminReturn> {
   const [existing] = await db
     .select({ id: orderReturns.id, status: orderReturns.status, adminNote: orderReturns.adminNote })
     .from(orderReturns)

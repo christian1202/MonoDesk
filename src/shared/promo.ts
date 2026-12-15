@@ -53,10 +53,7 @@ export function evaluatePromo(promo: PromoLike, subtotalCentavos: number): Promo
       message: `This code needs a subtotal of at least ${formatAmount(promo.minSubtotalCentavos)}.`,
     };
   }
-  const raw =
-    promo.kind === "percent"
-      ? Math.floor((subtotalCentavos * promo.value) / 100)
-      : promo.value;
+  const raw = promo.kind === "percent" ? Math.floor((subtotalCentavos * promo.value) / 100) : promo.value;
   // Fixed codes are capped so the order total always stays at least PHP 0.01.
   const discountCentavos = Math.min(raw, Math.max(subtotalCentavos - 1, 0));
   if (discountCentavos <= 0) {

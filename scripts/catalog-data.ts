@@ -72,8 +72,7 @@ export const PRODUCTS: CatalogProduct[] = [
     slug: "felt-desk-mat-charcoal",
     name: "Felt Desk Mat in Charcoal",
     category: "desk-accessories",
-    description:
-      "Dense merino blend felt over a cork backing, cut wide enough for a full keyboard and a mouse.",
+    description: "Dense merino blend felt over a cork backing, cut wide enough for a full keyboard and a mouse.",
     priceCentavos: 129_000,
     stock: 22,
     isActive: true,
@@ -87,8 +86,7 @@ export const PRODUCTS: CatalogProduct[] = [
     slug: "cable-keeper-set",
     name: "Cable Keeper Set",
     category: "desk-accessories",
-    description:
-      "Six machined clips on 3M adhesive, each one holding a charging cable exactly where you last left it.",
+    description: "Six machined clips on 3M adhesive, each one holding a charging cable exactly where you last left it.",
     priceCentavos: 45_000,
     stock: 40,
     isActive: true,
@@ -162,8 +160,7 @@ export const PRODUCTS: CatalogProduct[] = [
     slug: "sticky-note-trio",
     name: "Sticky Note Trio",
     category: "paper-goods",
-    description:
-      "Three low-tack pads in charcoal, stone and chalk, lifting without tearing the page underneath.",
+    description: "Three low-tack pads in charcoal, stone and chalk, lifting without tearing the page underneath.",
     priceCentavos: 8_550,
     stock: 50,
     isActive: true,
@@ -192,8 +189,7 @@ export const PRODUCTS: CatalogProduct[] = [
     slug: "clip-on-reading-light",
     name: "Clip-On Reading Light",
     category: "lighting",
-    description:
-      "USB-C rechargeable clip light with three brightness levels and a forty hour run time.",
+    description: "USB-C rechargeable clip light with three brightness levels and a forty hour run time.",
     priceCentavos: 89_000,
     stock: 9,
     isActive: true,
@@ -207,8 +203,7 @@ export const PRODUCTS: CatalogProduct[] = [
     slug: "oak-pen-tray",
     name: "Oak Pen Tray",
     category: "writing-tools",
-    description:
-      "Solid white oak tray with two pen channels and a notch for a notebook. Discontinued in 2025.",
+    description: "Solid white oak tray with two pen channels and a notch for a notebook. Discontinued in 2025.",
     priceCentavos: 72_000,
     stock: 0,
     isActive: false,
@@ -252,8 +247,7 @@ export const PRODUCTS: CatalogProduct[] = [
     slug: "cork-coaster-set",
     name: "Cork Coaster Set",
     category: "desk-accessories",
-    description:
-      "Four cork coasters cut from a single block and left unsealed, so they darken honestly with use.",
+    description: "Four cork coasters cut from a single block and left unsealed, so they darken honestly with use.",
     priceCentavos: 38_000,
     stock: 34,
     isActive: true,
@@ -282,8 +276,7 @@ export const PRODUCTS: CatalogProduct[] = [
     slug: "brass-fountain-pen",
     name: "Brass Fountain Pen",
     category: "writing-tools",
-    description:
-      "Brass barrel and cap with a medium steel nib and a converter, taking cartridges when you travel.",
+    description: "Brass barrel and cap with a medium steel nib and a converter, taking cartridges when you travel.",
     priceCentavos: 165_000,
     stock: 12,
     isActive: true,
@@ -297,8 +290,7 @@ export const PRODUCTS: CatalogProduct[] = [
     slug: "brass-letter-opener",
     name: "Brass Letter Opener",
     category: "writing-tools",
-    description:
-      "A single tapered brass blade, polished to a soft sheen and balanced in the palm.",
+    description: "A single tapered brass blade, polished to a soft sheen and balanced in the palm.",
     priceCentavos: 58_000,
     stock: 21,
     isActive: true,
@@ -312,8 +304,7 @@ export const PRODUCTS: CatalogProduct[] = [
     slug: "ink-bottle-amber",
     name: "Amber Ink Bottle",
     category: "writing-tools",
-    description:
-      "Thirty millilitres of amber glass under a brass lid, filled with a warm black ink that dries matte.",
+    description: "Thirty millilitres of amber glass under a brass lid, filled with a warm black ink that dries matte.",
     priceCentavos: 42_000,
     stock: 24,
     isActive: true,
@@ -327,8 +318,7 @@ export const PRODUCTS: CatalogProduct[] = [
     slug: "brass-pencil-sharpener",
     name: "Brass Pencil Sharpener",
     category: "writing-tools",
-    description:
-      "Solid brass block with a carbon steel blade, taking an 8 millimetre pencil to a long point.",
+    description: "Solid brass block with a carbon steel blade, taking an 8 millimetre pencil to a long point.",
     priceCentavos: 35_000,
     stock: 39,
     isActive: true,
@@ -342,8 +332,7 @@ export const PRODUCTS: CatalogProduct[] = [
     slug: "wax-seal-kit",
     name: "Wax Seal Kit",
     category: "paper-goods",
-    description:
-      "Brass seal stamp with a turned wooden handle, a stick of sealing wax and two spare wicks.",
+    description: "Brass seal stamp with a turned wooden handle, a stick of sealing wax and two spare wicks.",
     priceCentavos: 110_000,
     stock: 8,
     isActive: true,
@@ -357,8 +346,7 @@ export const PRODUCTS: CatalogProduct[] = [
     slug: "kraft-envelope-set",
     name: "Kraft Envelope Set",
     category: "paper-goods",
-    description:
-      "Twelve recycled kraft envelopes with a gummed flap, sized for an A5 card or a folded letter.",
+    description: "Twelve recycled kraft envelopes with a gummed flap, sized for an A5 card or a folded letter.",
     priceCentavos: 34_000,
     stock: 30,
     isActive: true,
@@ -372,8 +360,7 @@ export const PRODUCTS: CatalogProduct[] = [
     slug: "index-card-set",
     name: "Index Card Set",
     category: "paper-goods",
-    description:
-      "Fifty ruled index cards in a kraft band, cut to a size that still fits a shirt pocket.",
+    description: "Fifty ruled index cards in a kraft band, cut to a size that still fits a shirt pocket.",
     priceCentavos: 29_500,
     stock: 25,
     isActive: true,
@@ -387,8 +374,7 @@ export const PRODUCTS: CatalogProduct[] = [
     slug: "brass-bookmark-set",
     name: "Brass Bookmark Set",
     category: "paper-goods",
-    description:
-      "Three thin brass bookmarks, each one polished and stamped with a single line.",
+    description: "Three thin brass bookmarks, each one polished and stamped with a single line.",
     priceCentavos: 32_000,
     stock: 33,
     isActive: true,
@@ -417,8 +403,7 @@ export const PRODUCTS: CatalogProduct[] = [
     slug: "amber-table-bulb",
     name: "Amber Table Bulb",
     category: "lighting",
-    description:
-      "An amber glass bulb on an E27 base, rated 2200K so it reads like candlelight in a pendant or a lamp.",
+    description: "An amber glass bulb on an E27 base, rated 2200K so it reads like candlelight in a pendant or a lamp.",
     priceCentavos: 79_000,
     stock: 17,
     isActive: true,
@@ -432,8 +417,7 @@ export const PRODUCTS: CatalogProduct[] = [
     slug: "oak-candle-holder",
     name: "Oak Candle Holder",
     category: "lighting",
-    description:
-      "White oak block with three brass cups, holding taper candles at an even height across a table.",
+    description: "White oak block with three brass cups, holding taper candles at an even height across a table.",
     priceCentavos: 88_000,
     stock: 13,
     isActive: true,
@@ -477,8 +461,7 @@ export const PRODUCTS: CatalogProduct[] = [
     slug: "walnut-pen-rest",
     name: "Walnut Pen Rest",
     category: "desk-accessories",
-    description:
-      "A low walnut trough finished with hard wax oil, keeping two working pens where your hand already is.",
+    description: "A low walnut trough finished with hard wax oil, keeping two working pens where your hand already is.",
     priceCentavos: 86_000,
     stock: 24,
     isActive: true,
@@ -552,8 +535,7 @@ export const PRODUCTS: CatalogProduct[] = [
     slug: "oak-document-stand",
     name: "Oak Document Stand",
     category: "desk-accessories",
-    description:
-      "A solid oak wedge with a brass lip that holds a page at reading angle without a clamp.",
+    description: "A solid oak wedge with a brass lip that holds a page at reading angle without a clamp.",
     priceCentavos: 135_000,
     stock: 19,
     isActive: true,
@@ -612,8 +594,7 @@ export const PRODUCTS: CatalogProduct[] = [
     slug: "felt-drawer-organiser",
     name: "Felt Drawer Organiser",
     category: "desk-accessories",
-    description:
-      "Pressed felt dividers that drop into a wide drawer and give pens, cards and clips a place each.",
+    description: "Pressed felt dividers that drop into a wide drawer and give pens, cards and clips a place each.",
     priceCentavos: 89_000,
     stock: 26,
     isActive: true,
@@ -627,8 +608,7 @@ export const PRODUCTS: CatalogProduct[] = [
     slug: "brass-paperweight",
     name: "Brass Paperweight",
     category: "desk-accessories",
-    description:
-      "A solid brass disc with a brushed face, heavy enough to hold a page open on a breezy desk.",
+    description: "A solid brass disc with a brushed face, heavy enough to hold a page open on a breezy desk.",
     priceCentavos: 54_000,
     stock: 31,
     isActive: true,
@@ -657,8 +637,7 @@ export const PRODUCTS: CatalogProduct[] = [
     slug: "brass-desk-clips",
     name: "Brass Desk Clips",
     category: "desk-accessories",
-    description:
-      "Three folded brass clips that hold paper without creasing it, sized to stay visible in a drawer.",
+    description: "Three folded brass clips that hold paper without creasing it, sized to stay visible in a drawer.",
     priceCentavos: 42_000,
     stock: 40,
     isActive: true,
@@ -672,8 +651,7 @@ export const PRODUCTS: CatalogProduct[] = [
     slug: "charcoal-binder-clips",
     name: "Charcoal Binder Clips",
     category: "desk-accessories",
-    description:
-      "Powder-coated steel clips in a matte charcoal, five to a set, for the pages that will not stay put.",
+    description: "Powder-coated steel clips in a matte charcoal, five to a set, for the pages that will not stay put.",
     priceCentavos: 26_000,
     stock: 45,
     isActive: true,
@@ -807,8 +785,7 @@ export const PRODUCTS: CatalogProduct[] = [
     slug: "charcoal-mechanical-pencil",
     name: "Charcoal Mechanical Pencil",
     category: "writing-tools",
-    description:
-      "Matte charcoal body with a knurled grip and a 0.5 mm lead, balanced so it sits back in the hand.",
+    description: "Matte charcoal body with a knurled grip and a 0.5 mm lead, balanced so it sits back in the hand.",
     priceCentavos: 28_000,
     stock: 44,
     isActive: true,
@@ -882,8 +859,7 @@ export const PRODUCTS: CatalogProduct[] = [
     slug: "walnut-dip-pen",
     name: "Walnut Dip Pen",
     category: "writing-tools",
-    description:
-      "A turned walnut holder with a steel nib, for the letters worth the extra thirty seconds.",
+    description: "A turned walnut holder with a steel nib, for the letters worth the extra thirty seconds.",
     priceCentavos: 128_000,
     stock: 11,
     isActive: true,
@@ -897,8 +873,7 @@ export const PRODUCTS: CatalogProduct[] = [
     slug: "walnut-pencil-sharpener",
     name: "Walnut Pencil Sharpener",
     category: "writing-tools",
-    description:
-      "A solid walnut block with a hardened steel blade set into the top face, cutting a long clean point.",
+    description: "A solid walnut block with a hardened steel blade set into the top face, cutting a long clean point.",
     priceCentavos: 48_000,
     stock: 29,
     isActive: true,
@@ -927,8 +902,7 @@ export const PRODUCTS: CatalogProduct[] = [
     slug: "calligraphy-brush",
     name: "Calligraphy Brush",
     category: "writing-tools",
-    description:
-      "A walnut-handled brush with a tapered bristle head, holding ink long enough for a full line.",
+    description: "A walnut-handled brush with a tapered bristle head, holding ink long enough for a full line.",
     priceCentavos: 42_000,
     stock: 25,
     isActive: true,
@@ -972,8 +946,7 @@ export const PRODUCTS: CatalogProduct[] = [
     slug: "ink-cartridge-tin",
     name: "Ink Cartridge Tin",
     category: "writing-tools",
-    description:
-      "A brass tin of standard international cartridges in a warm black, sealed so they keep for years.",
+    description: "A brass tin of standard international cartridges in a warm black, sealed so they keep for years.",
     priceCentavos: 39_000,
     stock: 34,
     isActive: true,
@@ -1182,8 +1155,7 @@ export const PRODUCTS: CatalogProduct[] = [
     slug: "oak-paper-tray",
     name: "Oak Paper Tray",
     category: "paper-goods",
-    description:
-      "A white oak tray that holds a week of A4 without bowing, with a lip low enough to see the top sheet.",
+    description: "A white oak tray that holds a week of A4 without bowing, with a lip low enough to see the top sheet.",
     priceCentavos: 168_000,
     stock: 10,
     isActive: true,
@@ -1197,8 +1169,7 @@ export const PRODUCTS: CatalogProduct[] = [
     slug: "walnut-desk-lamp",
     name: "Walnut Desk Lamp",
     category: "lighting",
-    description:
-      "A walnut-based desk lamp with a brass cone shade and a warm 2700K bulb, focused where the page is.",
+    description: "A walnut-based desk lamp with a brass cone shade and a warm 2700K bulb, focused where the page is.",
     priceCentavos: 395_000,
     stock: 6,
     isActive: true,
@@ -1302,8 +1273,7 @@ export const PRODUCTS: CatalogProduct[] = [
     slug: "globe-filament-bulb",
     name: "Globe Filament Bulb",
     category: "lighting",
-    description:
-      "A round filament bulb with an exposed spiral, dimmable down to a glow that still reads on paper.",
+    description: "A round filament bulb with an exposed spiral, dimmable down to a glow that still reads on paper.",
     priceCentavos: 64_000,
     stock: 26,
     isActive: true,
@@ -1317,8 +1287,7 @@ export const PRODUCTS: CatalogProduct[] = [
     slug: "brass-candle-stand",
     name: "Brass Candle Stand",
     category: "lighting",
-    description:
-      "A turned brass stand for one taper candle, with a drip cup that keeps the wax off the desk.",
+    description: "A turned brass stand for one taper candle, with a drip cup that keeps the wax off the desk.",
     priceCentavos: 92_000,
     stock: 20,
     isActive: true,

@@ -7,12 +7,7 @@ import type { Env } from "../env";
  * provider the token is still issued, and the API returns the link only in non-production
  * environments so the flow stays testable without leaking links in production.
  */
-export async function sendPasswordResetEmail(
-  env: Env,
-  to: string,
-  name: string,
-  resetUrl: string,
-): Promise<boolean> {
+export async function sendPasswordResetEmail(env: Env, to: string, name: string, resetUrl: string): Promise<boolean> {
   if (!env.RESEND_API_KEY || !env.MAIL_FROM) {
     return false;
   }
@@ -27,7 +22,12 @@ export async function sendPasswordResetEmail(
       from: env.MAIL_FROM,
       to,
       subject: "Reset your MonoDesk password",
-      text: "Hello " + name + ",\n\nUse this link within 30 minutes to choose a new password:\n" + resetUrl + "\n\nIf you did not ask for this, ignore this email.",
+      text:
+        "Hello " +
+        name +
+        ",\n\nUse this link within 30 minutes to choose a new password:\n" +
+        resetUrl +
+        "\n\nIf you did not ask for this, ignore this email.",
     }),
   });
 

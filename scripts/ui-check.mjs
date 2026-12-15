@@ -56,15 +56,25 @@ const seed = [
   { ...pick("contour-mechanical-pencil"), quantity: 2 },
   { ...pick("sticky-note-trio"), quantity: 1 },
 ].map((p) => ({
-  productId: p.id, slug: p.slug, name: p.name, imageUrl: p.imageUrl,
-  priceCentavos: p.priceCentavos, quantity: p.quantity,
+  productId: p.id,
+  slug: p.slug,
+  name: p.name,
+  imageUrl: p.imageUrl,
+  priceCentavos: p.priceCentavos,
+  quantity: p.quantity,
 }));
 
 // Make sure the demo customer exists before the browser walk.
 await fetch(BASE + "/api/auth/register", {
   method: "POST",
   headers: { "content-type": "application/json" },
-  body: JSON.stringify({ name: "QA Customer", email: CUSTOMER_EMAIL, password: CUSTOMER_PASSWORD, contactNumber: "+63 917 555 0114", deliveryAddress: "Unit 12C The Lerato Tower, Makati" }),
+  body: JSON.stringify({
+    name: "QA Customer",
+    email: CUSTOMER_EMAIL,
+    password: CUSTOMER_PASSWORD,
+    contactNumber: "+63 917 555 0114",
+    deliveryAddress: "Unit 12C The Lerato Tower, Makati",
+  }),
 }).catch(() => undefined);
 
 const browser = await pw.chromium.launch();
@@ -81,7 +91,35 @@ const report = {
   failedRequests: [],
   shots: [],
   flow: [],
-  checks: { smallInputs: [], smallTargets: [], password: {}, registration: {}, usCheckout: {}, gbCheckout: {}, promo: {}, review: {}, adminLogin: {}, adminOrders: {}, adminOverview: {}, adminProducts: {}, adminReturns: {}, productOptions: {}, customerActions: {}, productCards: {}, confirmation: {}, trackPage: {}, deleteOffer: {}, maps: {}, headerIcons: {}, responsive: {}, productFilters: {}, productReviews: {}, paymentGrid: {}, adminNav: {} },
+  checks: {
+    smallInputs: [],
+    smallTargets: [],
+    password: {},
+    registration: {},
+    usCheckout: {},
+    gbCheckout: {},
+    promo: {},
+    review: {},
+    adminLogin: {},
+    adminOrders: {},
+    adminOverview: {},
+    adminProducts: {},
+    adminReturns: {},
+    productOptions: {},
+    listingAdd: {},
+    customerActions: {},
+    productCards: {},
+    confirmation: {},
+    trackPage: {},
+    deleteOffer: {},
+    maps: {},
+    headerIcons: {},
+    responsive: {},
+    productFilters: {},
+    productReviews: {},
+    paymentGrid: {},
+    adminNav: {},
+  },
   violations: [],
 };
 
@@ -108,10 +146,16 @@ async function newPage(viewport, withCart) {
     }
     report.consoleErrors.push({ viewport: viewport.width, text });
   });
-  page.on("pageerror", (error) => report.pageErrors.push({ viewport: viewport.width, text: String(error).slice(0, 400) }));
+  page.on("pageerror", (error) =>
+    report.pageErrors.push({ viewport: viewport.width, text: String(error).slice(0, 400) }),
+  );
   page.on("requestfailed", (request) => {
     const failure = request.failure();
-    report.failedRequests.push({ viewport: viewport.width, url: request.url().slice(0, 200), why: failure ? failure.errorText : "unknown" });
+    report.failedRequests.push({
+      viewport: viewport.width,
+      url: request.url().slice(0, 200),
+      why: failure ? failure.errorText : "unknown",
+    });
   });
   return { context, page };
 }
@@ -119,26 +163,26 @@ async function newPage(viewport, withCart) {
 async function login(page) {
   suppressAuthNoise = true;
   try {
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    await page.goto(BASE + "/admin/login", { waitUntil: "networkidle" });
-    await page.fill('input[type="email"], input[name="email"]', ADMIN_EMAIL);
-    await page.fill('input[type="password"], input[name="password"]', ADMIN_PASSWORD);
-    await Promise.all([
-      page.waitForURL(/\/admin\/(overview)?$/, { timeout: 12000 }).catch(() => undefined),
-      page.click('button[type="submit"]'),
-    ]);
-    const path = new URL(page.url()).pathname;
-    if (path.startsWith("/admin/") && path !== "/admin/login") return;
-    // The login limiter is deliberately tight; back off and retry once it clears.
-    const body = await page.locator("body").innerText();
-    if (/too many|wait a minute/i.test(body)) {
-      console.log("  ....  admin login rate limited, waiting 62s");
-      await page.waitForTimeout(62000);
-      continue;
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      await page.goto(BASE + "/admin/login", { waitUntil: "networkidle" });
+      await page.fill('input[type="email"], input[name="email"]', ADMIN_EMAIL);
+      await page.fill('input[type="password"], input[name="password"]', ADMIN_PASSWORD);
+      await Promise.all([
+        page.waitForURL(/\/admin\/(overview)?$/, { timeout: 12000 }).catch(() => undefined),
+        page.click('button[type="submit"]'),
+      ]);
+      const path = new URL(page.url()).pathname;
+      if (path.startsWith("/admin/") && path !== "/admin/login") return;
+      // The login limiter is deliberately tight; back off and retry once it clears.
+      const body = await page.locator("body").innerText();
+      if (/too many|wait a minute/i.test(body)) {
+        console.log("  ....  admin login rate limited, waiting 62s");
+        await page.waitForTimeout(62000);
+        continue;
+      }
+      await page.waitForTimeout(1500);
     }
-    await page.waitForTimeout(1500);
-  }
-  throw new Error("admin login never completed: " + (await page.locator("body").innerText()).slice(0, 200));
+    throw new Error("admin login never completed: " + (await page.locator("body").innerText()).slice(0, 200));
   } finally {
     suppressAuthNoise = false;
   }
@@ -174,34 +218,44 @@ async function audit(page, viewport, route) {
 
     // iOS Safari zooms any focused field under 16px, which is why the design
     // tokens keep text-base on phones and only shrink to text-sm from sm up.
-    const smallInputs = width < 768
-      ? Array.from(document.querySelectorAll("input:not([type='checkbox']):not([type='radio']):not([type='hidden']), select, textarea"))
-          .filter((element) => visible(element) && parseFloat(getComputedStyle(element).fontSize) < 16)
-          .slice(0, 6)
-          .map((element) => ({
-            element: element.tagName.toLowerCase() + (element.id ? "#" + element.id : ""),
-            size: getComputedStyle(element).fontSize,
-          }))
-      : [];
+    const smallInputs =
+      width < 768
+        ? Array.from(
+            document.querySelectorAll(
+              "input:not([type='checkbox']):not([type='radio']):not([type='hidden']), select, textarea",
+            ),
+          )
+            .filter((element) => visible(element) && parseFloat(getComputedStyle(element).fontSize) < 16)
+            .slice(0, 6)
+            .map((element) => ({
+              element: element.tagName.toLowerCase() + (element.id ? "#" + element.id : ""),
+              size: getComputedStyle(element).fontSize,
+            }))
+        : [];
 
     // 44px is the smallest comfortable touch target; radio and checkbox inputs
     // are excluded because their label is the tap area.
-    const smallTargets = width < 768
-      ? Array.from(document.querySelectorAll("button, select, [role='button'], input:not([type='radio']):not([type='checkbox']):not([type='hidden'])"))
-          .filter((element) => {
-            if (!visible(element)) return false;
-            const rect = element.getBoundingClientRect();
-            return rect.height < 44 || rect.width < 24;
-          })
-          .slice(0, 6)
-          .map((element) => {
-            const rect = element.getBoundingClientRect();
-            return {
-              element: element.tagName.toLowerCase() + (element.id ? "#" + element.id : ""),
-              size: Math.round(rect.width) + "x" + Math.round(rect.height),
-            };
-          })
-      : [];
+    const smallTargets =
+      width < 768
+        ? Array.from(
+            document.querySelectorAll(
+              "button, select, [role='button'], input:not([type='radio']):not([type='checkbox']):not([type='hidden'])",
+            ),
+          )
+            .filter((element) => {
+              if (!visible(element)) return false;
+              const rect = element.getBoundingClientRect();
+              return rect.height < 44 || rect.width < 24;
+            })
+            .slice(0, 6)
+            .map((element) => {
+              const rect = element.getBoundingClientRect();
+              return {
+                element: element.tagName.toLowerCase() + (element.id ? "#" + element.id : ""),
+                size: Math.round(rect.width) + "x" + Math.round(rect.height),
+              };
+            })
+        : [];
 
     return {
       scrollWidth: doc.scrollWidth,
@@ -220,8 +274,10 @@ async function audit(page, viewport, route) {
     await page.screenshot({ path: file, fullPage: true });
     report.shots.push(file);
   }
-  if (metrics.smallInputs.length) report.checks.smallInputs.push({ width: viewport.width, route, items: metrics.smallInputs });
-  if (metrics.smallTargets.length) report.checks.smallTargets.push({ width: viewport.width, route, items: metrics.smallTargets });
+  if (metrics.smallInputs.length)
+    report.checks.smallInputs.push({ width: viewport.width, route, items: metrics.smallInputs });
+  if (metrics.smallTargets.length)
+    report.checks.smallTargets.push({ width: viewport.width, route, items: metrics.smallTargets });
   return {
     route,
     title: metrics.title,
@@ -244,7 +300,9 @@ for (const viewport of VIEWPORTS) {
       // The admin sign-in screen must not leak the seeded administrator's credentials.
       report.checks.adminLogin = await page.evaluate(() => {
         const text = document.body.innerText;
-        const placeholders = Array.from(document.querySelectorAll("input")).map((input) => input.getAttribute("placeholder") ?? "").join(" ");
+        const placeholders = Array.from(document.querySelectorAll("input"))
+          .map((input) => input.getAttribute("placeholder") ?? "")
+          .join(" ");
         return {
           checked: true,
           demoTextShown: /MonoDeskDemo2026|admin@monodesk\.demo|Demo access/.test(text + " " + placeholders),
@@ -283,7 +341,9 @@ for (const viewport of VIEWPORTS) {
           const alertsSection = document.getElementById("alerts-heading")?.closest("section") ?? null;
           const salesSection = document.getElementById("sales-heading")?.closest("section") ?? null;
           const chart = salesSection?.querySelector('[role="img"]') ?? null;
-          const links = alertsSection ? Array.from(alertsSection.querySelectorAll("a")).map((link) => link.getAttribute("href") ?? "") : [];
+          const links = alertsSection
+            ? Array.from(alertsSection.querySelectorAll("a")).map((link) => link.getAttribute("href") ?? "")
+            : [];
           return {
             alertCards: alertsSection ? alertsSection.querySelectorAll("section[aria-label]").length : 0,
             alertPending: links.includes("/admin/orders?status=Pending"),
@@ -294,9 +354,14 @@ for (const viewport of VIEWPORTS) {
             chartLabel: chart?.getAttribute("aria-label") ?? "",
             chartBars: chart ? chart.querySelectorAll("rect").length : 0,
             statLabels: Object.fromEntries(
-              ["Total sales", "Total orders", "Pending orders", "Completed orders", "Total products", "Total customers"].map(
-                (label) => [label, (document.body.textContent ?? "").toLowerCase().includes(label.toLowerCase())],
-              ),
+              [
+                "Total sales",
+                "Total orders",
+                "Pending orders",
+                "Completed orders",
+                "Total products",
+                "Total customers",
+              ].map((label) => [label, (document.body.textContent ?? "").toLowerCase().includes(label.toLowerCase())]),
             ),
           };
         });
@@ -329,7 +394,9 @@ for (const viewport of VIEWPORTS) {
         };
         const header = document.querySelector("header");
         const desktopNav = header
-          ? Array.from(header.querySelectorAll('nav[aria-label="Store"]')).find((nav) => nav.id !== "mobile-menu" && visible(nav))
+          ? Array.from(header.querySelectorAll('nav[aria-label="Store"]')).find(
+              (nav) => nav.id !== "mobile-menu" && visible(nav),
+            )
           : null;
         const menuButton = document.querySelector('button[aria-controls="mobile-menu"]');
         const footerGrid = document.querySelector("footer > div");
@@ -349,7 +416,8 @@ for (const viewport of VIEWPORTS) {
           menuButtonVisible: Boolean(menuButton && visible(menuButton)),
           headerNavWrapped,
           headerNavOverflow,
-          footerGroupColumns: new Set(footerColumns.map((group) => Math.round(group.getBoundingClientRect().left))).size,
+          footerGroupColumns: new Set(footerColumns.map((group) => Math.round(group.getBoundingClientRect().left)))
+            .size,
         };
       });
       if (viewport.width < 1024) {
@@ -455,7 +523,9 @@ for (const viewport of VIEWPORTS) {
           const rect = element.getBoundingClientRect();
           return rect.width > 0 && rect.height > 0;
         };
-        const legend = Array.from(document.querySelectorAll("legend")).find((node) => /payment/i.test(node.textContent ?? ""));
+        const legend = Array.from(document.querySelectorAll("legend")).find((node) =>
+          /payment/i.test(node.textContent ?? ""),
+        );
         const labels = legend
           ? Array.from(legend.parentElement.querySelectorAll("label")).filter(
               (label) => label.querySelector('input[name="paymentMethod"]') && visible(label),
@@ -474,14 +544,18 @@ for (const viewport of VIEWPORTS) {
         const nav = document.querySelector('nav[aria-label="Products pagination"]');
         const next = nav ? nav.querySelector('button[aria-label="Next page"]') : null;
         const exportLink = document.querySelector('a[href^="/api/admin/products/export"]');
-        const lowStock = Array.from(document.querySelectorAll("label")).find((node) => /Low stock only/i.test(node.textContent ?? ""));
+        const lowStock = Array.from(document.querySelectorAll("label")).find((node) =>
+          /Low stock only/i.test(node.textContent ?? ""),
+        );
         return {
           pagination: Boolean(nav),
           nextEnabled: Boolean(next && !next.disabled),
           exportHref: exportLink?.getAttribute("href") ?? "",
           lowStockFilter: Boolean(lowStock),
           rows: document.querySelectorAll("table tbody tr").length,
-          typeBadges: Array.from(document.querySelectorAll("table tbody tr")).some((row) => /Bundle|Variant/i.test(row.textContent ?? "")),
+          typeBadges: Array.from(document.querySelectorAll("table tbody tr")).some((row) =>
+            /Bundle|Variant/i.test(row.textContent ?? ""),
+          ),
         };
       });
       const nextPage = page.locator('nav[aria-label="Products pagination"] button[aria-label="Next page"]').first();
@@ -516,7 +590,10 @@ for (const viewport of VIEWPORTS) {
   if (viewport.width === 1280) {
     // Real purchase flow: product page -> cart -> checkout -> confirmation.
     await page.goto(BASE + "/products/contour-mechanical-pencil", { waitUntil: "networkidle" });
-    await page.getByRole("button", { name: /add to cart/i }).first().click();
+    await page
+      .getByRole("button", { name: /add to cart/i })
+      .first()
+      .click();
     await page.waitForTimeout(400);
     await page.goto(BASE + "/cart", { waitUntil: "networkidle" });
     report.flow.push(await audit(page, viewport, "/cart-after-add"));
@@ -530,7 +607,10 @@ for (const viewport of VIEWPORTS) {
     await page.fill('input[name="customerName"]', "Marisol Aguilar");
     await page.fill('input[name="customerEmail"]', "marisol.aguilar@example.com");
     await page.fill('input[name="contactNumber"]', "917 555 0114");
-    await page.fill('textarea[name="deliveryAddress"]', "Unit 12C The Lerato Tower, 118 Dela Rosa Street, Legazpi Village, Makati City 1229");
+    await page.fill(
+      'textarea[name="deliveryAddress"]',
+      "Unit 12C The Lerato Tower, 118 Dela Rosa Street, Legazpi Village, Makati City 1229",
+    );
     report.checks.maps.checkout = await page.evaluate(() => {
       const links = Array.from(document.querySelectorAll('a[href^="https://www.google.com/maps/search/"]'));
       const element = links.find((link) => link.getBoundingClientRect().width > 0) ?? links[0];
@@ -544,7 +624,10 @@ for (const viewport of VIEWPORTS) {
       };
     });
     await page.fill('textarea[name="notes"]', "Leave with the front desk if I am not home.");
-    await page.getByRole("button", { name: /place order/i }).first().click();
+    await page
+      .getByRole("button", { name: /place order/i })
+      .first()
+      .click();
     await page.waitForURL(/\/order\//, { timeout: 20000 }).catch(() => {});
     await page.waitForLoadState("networkidle").catch(() => {});
     report.flow.push({ url: page.url() });
@@ -585,22 +668,31 @@ for (const viewport of VIEWPORTS) {
     }));
     rows.push(await audit(customer.page, viewport, "/checkout-prefilled"));
 
-    const placed = [...report.flow].reverse().find((entry) => typeof entry.url === "string" && entry.url.includes("/order/"));
+    const placed = [...report.flow]
+      .reverse()
+      .find((entry) => typeof entry.url === "string" && entry.url.includes("/order/"));
     if (placed) {
       const orderNumber = placed.url.split("/order/")[1] ?? "";
       await customer.page.goto(BASE + "/track-order", { waitUntil: "networkidle" });
       report.checks.trackPage = await customer.page.evaluate(() => {
         const text = document.body.innerText;
         return {
-          hasForm: Boolean(document.querySelector('input[id="orderNumber"]') && document.querySelector('input[id="email"]')),
-          findHeading: Array.from(document.querySelectorAll("h2")).some((node) => node.textContent?.trim() === "Find your order"),
+          hasForm: Boolean(
+            document.querySelector('input[id="orderNumber"]') && document.querySelector('input[id="email"]'),
+          ),
+          findHeading: Array.from(document.querySelectorAll("h2")).some(
+            (node) => node.textContent?.trim() === "Find your order",
+          ),
           guidance: /Cancel while Pending or Confirmed/.test(text),
           whereToFind: /Where is my order number\?/.test(text),
         };
       });
       await customer.page.fill('input[id="orderNumber"]', orderNumber);
       await customer.page.fill('input[id="email"]', "marisol.aguilar@example.com");
-      await customer.page.getByRole("button", { name: /^track$/i }).first().click();
+      await customer.page
+        .getByRole("button", { name: /^track$/i })
+        .first()
+        .click();
       await customer.page.waitForSelector("text=PAYMENT", { timeout: 8000 }).catch(() => {});
       await customer.page.waitForTimeout(600);
       report.tracked = { orderNumber, url: customer.page.url() };
@@ -616,8 +708,10 @@ for (const viewport of VIEWPORTS) {
 
   if (viewport.width === 1280) {
     // Admin order processing: the list must accept an order inline, not only on the detail page.
-    const placed = [...report.flow].reverse().find((entry) => typeof entry.url === "string" && entry.url.includes("/order/"));
-    const orderNumber = placed ? placed.url.split("/order/")[1] ?? "" : "";
+    const placed = [...report.flow]
+      .reverse()
+      .find((entry) => typeof entry.url === "string" && entry.url.includes("/order/"));
+    const orderNumber = placed ? (placed.url.split("/order/")[1] ?? "") : "";
     if (orderNumber) {
       report.checks.adminOrders.orderNumber = orderNumber;
       await page.goto(BASE + "/admin/orders", { waitUntil: "networkidle" });
@@ -625,9 +719,13 @@ for (const viewport of VIEWPORTS) {
         const data = await (await fetch("/api/admin/orders")).json();
         return data.total ?? (data.orders ?? []).length;
       });
-      report.checks.adminOrders.acceptButton = await page.locator(`button[aria-label="Accept order ${orderNumber}"]`).count();
+      report.checks.adminOrders.acceptButton = await page
+        .locator(`button[aria-label="Accept order ${orderNumber}"]`)
+        .count();
       report.checks.adminOrders.paymentColumn = await page.evaluate(() => ({
-        header: Array.from(document.querySelectorAll("table thead th")).some((cell) => /^Payment$/i.test(cell.textContent ?? "")),
+        header: Array.from(document.querySelectorAll("table thead th")).some((cell) =>
+          /^Payment$/i.test(cell.textContent ?? ""),
+        ),
         paymentCells: Array.from(document.querySelectorAll("table tbody tr td")).filter((cell) =>
           /Cash on Delivery|Bank Transfer|E-Wallet/.test(cell.textContent ?? ""),
         ).length,
@@ -684,11 +782,16 @@ for (const viewport of VIEWPORTS) {
         await page.goto(BASE + "/track-order", { waitUntil: "networkidle" });
         await page.fill('input[id="orderNumber"]', orderNumber);
         await page.fill('input[id="email"]', "marisol.aguilar@example.com");
-        await page.getByRole("button", { name: /^track$/i }).first().click();
+        await page
+          .getByRole("button", { name: /^track$/i })
+          .first()
+          .click();
         await page.waitForSelector("text=Manage this order", { timeout: 10000 }).catch(() => undefined);
         await page.waitForTimeout(500);
         report.checks.customerActions.timeline = await page.evaluate(() => {
-          const heading = Array.from(document.querySelectorAll("h2")).find((node) => node.textContent?.trim() === "Order timeline");
+          const heading = Array.from(document.querySelectorAll("h2")).find(
+            (node) => node.textContent?.trim() === "Order timeline",
+          );
           const section = heading?.closest("section") ?? null;
           return {
             entries: section ? section.querySelectorAll("li").length : 0,
@@ -700,11 +803,11 @@ for (const viewport of VIEWPORTS) {
         const returnButton = page.getByRole("button", { name: /^request return$/i }).first();
         if (await returnButton.count()) {
           await returnButton.click();
-          const returnForm = page.locator("form", { has: page.getByRole("button", { name: /submit return request/i }) });
+          const returnForm = page.locator("form", {
+            has: page.getByRole("button", { name: /submit return request/i }),
+          });
           await returnForm.locator("select").selectOption("Damaged or defective");
-          await returnForm
-            .locator("textarea")
-            .fill("The brass lamp arrived with a dented shade and a loose switch.");
+          await returnForm.locator("textarea").fill("The brass lamp arrived with a dented shade and a loose switch.");
           await returnForm.getByRole("button", { name: /submit return request/i }).click();
           await page.waitForSelector("text=/Return request submitted/", { timeout: 10000 }).catch(() => undefined);
           const returnText = await page.locator("body").innerText();
@@ -714,7 +817,8 @@ for (const viewport of VIEWPORTS) {
 
         await page.goto(BASE + "/admin/returns", { waitUntil: "networkidle" });
         report.checks.customerActions.returnAdminSeen = await page.evaluate(
-          (number) => Array.from(document.querySelectorAll("article")).some((article) => article.innerText.includes(number)),
+          (number) =>
+            Array.from(document.querySelectorAll("article")).some((article) => article.innerText.includes(number)),
           orderNumber,
         );
         const approveReturn = page.locator(`button[aria-label="Approve return for ${orderNumber}"]`).first();
@@ -735,7 +839,9 @@ for (const viewport of VIEWPORTS) {
       }
 
       // A product referenced by the placed order must not hard-delete; the list offers mark-inactive.
-      await page.goto(BASE + "/admin/products?q=" + encodeURIComponent("Contour Mechanical Pencil"), { waitUntil: "networkidle" });
+      await page.goto(BASE + "/admin/products?q=" + encodeURIComponent("Contour Mechanical Pencil"), {
+        waitUntil: "networkidle",
+      });
       const referencedRow = page.locator("table tbody tr", { hasText: "Contour Mechanical Pencil" }).first();
       if (await referencedRow.count()) {
         await referencedRow.getByRole("button", { name: /^Delete$/i }).click();
@@ -747,8 +853,12 @@ for (const viewport of VIEWPORTS) {
           const text = document.body.innerText;
           return {
             shown: /This product is on existing orders/.test(text),
-            markInactive: Array.from(document.querySelectorAll("button")).some((button) => /^Mark inactive instead$/i.test(button.textContent ?? "")),
-            dismiss: Array.from(document.querySelectorAll("button")).some((button) => /^Dismiss$/i.test(button.textContent ?? "")),
+            markInactive: Array.from(document.querySelectorAll("button")).some((button) =>
+              /^Mark inactive instead$/i.test(button.textContent ?? ""),
+            ),
+            dismiss: Array.from(document.querySelectorAll("button")).some((button) =>
+              /^Dismiss$/i.test(button.textContent ?? ""),
+            ),
           };
         });
         const dismiss = page.getByRole("button", { name: /^Dismiss$/i }).first();
@@ -792,12 +902,17 @@ for (const viewport of VIEWPORTS) {
   await page.fill('input[name="email"]', mismatchEmail);
   await page.fill('input[name="password"]', "DeskIntl2026!");
   await page.fill('input[name="confirmPassword"]', "DeskIntl2027!");
-  await page.getByRole("button", { name: /create account/i }).first().click();
+  await page
+    .getByRole("button", { name: /create account/i })
+    .first()
+    .click();
   await page.waitForTimeout(500);
   const mismatchText = await page.locator("body").innerText();
   report.checks.password.mismatchShown = /Passwords do not match\./.test(mismatchText);
   report.checks.password.meterLabels = await page.evaluate(() =>
-    Array.from(document.querySelectorAll("[aria-live='polite']")).map((element) => element.textContent.trim()).filter(Boolean),
+    Array.from(document.querySelectorAll("[aria-live='polite']"))
+      .map((element) => element.textContent.trim())
+      .filter(Boolean),
   );
 
   // Weak password: every rule list must be visible and the meter must not claim strength.
@@ -805,7 +920,9 @@ for (const viewport of VIEWPORTS) {
   await page.fill('input[name="confirmPassword"]', "desk");
   await page.waitForTimeout(300);
   report.checks.password.weakLabels = await page.evaluate(() =>
-    Array.from(document.querySelectorAll("[aria-live='polite']")).map((element) => element.textContent.trim()).filter(Boolean),
+    Array.from(document.querySelectorAll("[aria-live='polite']"))
+      .map((element) => element.textContent.trim())
+      .filter(Boolean),
   );
 
   // Fix the password, pick the United States, and register with a US number.
@@ -816,9 +933,14 @@ for (const viewport of VIEWPORTS) {
   await page.fill('input[name="contactNumber"]', "4155550132");
   await page.waitForTimeout(300);
   report.checks.password.strongLabels = await page.evaluate(() =>
-    Array.from(document.querySelectorAll("[aria-live='polite']")).map((element) => element.textContent.trim()).filter(Boolean),
+    Array.from(document.querySelectorAll("[aria-live='polite']"))
+      .map((element) => element.textContent.trim())
+      .filter(Boolean),
   );
-  await page.getByRole("button", { name: /create account/i }).first().click();
+  await page
+    .getByRole("button", { name: /create account/i })
+    .first()
+    .click();
   await page.waitForURL(/\/account$/, { timeout: 20000 }).catch(() => undefined);
   const usAccount = await page.evaluate(async () => (await fetch("/api/auth/me")).json()).catch(() => null);
   report.checks.registration.us = {
@@ -843,7 +965,10 @@ for (const viewport of VIEWPORTS) {
   await page.selectOption('select[aria-label="Country calling code"]', "GB");
   const gbPlaceholder = await page.getAttribute('input[name="contactNumber"]', "placeholder");
   await page.fill('input[name="contactNumber"]', "07700 900123");
-  await page.getByRole("button", { name: /create account/i }).first().click();
+  await page
+    .getByRole("button", { name: /create account/i })
+    .first()
+    .click();
   await page.waitForURL(/\/account$/, { timeout: 20000 }).catch(() => undefined);
   const account = await page.evaluate(async () => (await fetch("/api/auth/me")).json()).catch(() => null);
   report.checks.registration.gb = {
@@ -869,11 +994,17 @@ for (const viewport of VIEWPORTS) {
   await page.selectOption('select[aria-label="Country calling code"]', "US");
   await page.fill('input[name="contactNumber"]', "2125550198");
   await page.fill('textarea[name="deliveryAddress"]', "441 West 21st Street, Apt 5B, New York, NY 10011");
-  await page.getByRole("button", { name: /place order/i }).first().click();
+  await page
+    .getByRole("button", { name: /place order/i })
+    .first()
+    .click();
   await page.waitForURL(/\/order\//, { timeout: 20000 }).catch(() => undefined);
   await page.waitForLoadState("networkidle").catch(() => {});
   report.checks.usCheckout.url = page.url();
-  report.checks.usCheckout.body = await page.locator("body").innerText().then((text) => text.slice(0, 600));
+  report.checks.usCheckout.body = await page
+    .locator("body")
+    .innerText()
+    .then((text) => text.slice(0, 600));
   await audit(page, { width: 1280, height: 900 }, "/order-confirmation-international");
 
   const usOrderNumber = (report.checks.usCheckout.url ?? "").split("/order/")[1] ?? "";
@@ -881,7 +1012,10 @@ for (const viewport of VIEWPORTS) {
     await page.goto(BASE + "/track-order", { waitUntil: "networkidle" });
     await page.fill('input[id="orderNumber"]', usOrderNumber);
     await page.fill('input[id="email"]', "dana.whitfield@example.com");
-    await page.getByRole("button", { name: /^track$/i }).first().click();
+    await page
+      .getByRole("button", { name: /^track$/i })
+      .first()
+      .click();
     await page.waitForSelector("text=Manage this order", { timeout: 10000 }).catch(() => undefined);
     await page.waitForTimeout(400);
     const cancelButton = page.getByRole("button", { name: /^cancel order$/i }).first();
@@ -902,8 +1036,7 @@ for (const viewport of VIEWPORTS) {
           .first()
           .waitFor({ timeout: 10000 })
           .catch(() => undefined);
-        report.checks.customerActions.cancelMessage =
-          (await page.getByText(/Order cancelled\./).count()) > 0;
+        report.checks.customerActions.cancelMessage = (await page.getByText(/Order cancelled\./).count()) > 0;
       }
     }
     report.checks.customerActions.cancelledStatus = await page.evaluate(
@@ -929,9 +1062,16 @@ for (const viewport of VIEWPORTS) {
   report.checks.productOptions.variantInitial = await page.evaluate(() => {
     const radios = Array.from(document.querySelectorAll('input[name="variant"]'));
     const add = Array.from(document.querySelectorAll("button")).find((button) =>
-      /add to cart/i.test(button.textContent ?? ""),
+      /add to cart|choose an option/i.test(button.textContent ?? ""),
     );
-    return { radios: radios.length, addDisabled: add ? add.disabled : null };
+    const hint = document.getElementById("add-to-cart-hint");
+    return {
+      radios: radios.length,
+      addLabel: add?.textContent?.trim() ?? "",
+      addDisabled: add ? add.disabled : null,
+      describedBy: add?.getAttribute("aria-describedby") ?? "",
+      hint: hint?.textContent?.trim() ?? "",
+    };
   });
   const enabledVariant = page.locator('input[name="variant"]:not([disabled])').first();
   if (await enabledVariant.count()) {
@@ -942,7 +1082,16 @@ for (const viewport of VIEWPORTS) {
       .getByRole("button", { name: /add to cart/i })
       .first()
       .isEnabled();
-    await page.getByRole("button", { name: /add to cart/i }).first().click();
+    report.checks.productOptions.addLabelAfterChoice = (
+      await page
+        .getByRole("button", { name: /add to cart/i })
+        .first()
+        .innerText()
+    ).trim();
+    await page
+      .getByRole("button", { name: /add to cart/i })
+      .first()
+      .click();
     await page.waitForSelector("text=/Added 1 ×/", { timeout: 8000 }).catch(() => undefined);
     report.checks.productOptions.variantAdded = await page.evaluate(() => /Added 1 ×/.test(document.body.innerText));
   }
@@ -965,7 +1114,10 @@ for (const viewport of VIEWPORTS) {
     };
   });
   if (report.checks.productOptions.bundle.addDisabled === false) {
-    await page.getByRole("button", { name: /add to cart/i }).first().click();
+    await page
+      .getByRole("button", { name: /add to cart/i })
+      .first()
+      .click();
     await page.waitForSelector("text=/Added 1 ×/", { timeout: 8000 }).catch(() => undefined);
     report.checks.productOptions.bundleAdded = await page.evaluate(() => /Added 1 ×/.test(document.body.innerText));
   }
@@ -974,19 +1126,53 @@ for (const viewport of VIEWPORTS) {
   await context.close();
 }
 
+// Listing card add: inline success feedback and a persisted cart line.
+{
+  const { context, page } = await newPage({ width: 1280, height: 900 }, false);
+  await page.goto(BASE + "/products", { waitUntil: "networkidle" });
+  const card = page.locator("article").filter({ hasText: "Brass Task Lamp" }).first();
+  await card.waitFor({ timeout: 10000 });
+  await card.getByRole("button", { name: "Add to cart", exact: true }).click();
+  await page.waitForTimeout(350);
+  report.checks.listingAdd = await page.evaluate(() => {
+    const card = Array.from(document.querySelectorAll("article")).find((node) =>
+      /Brass Task Lamp/.test(node.textContent ?? ""),
+    );
+    const feedback = card?.querySelector('[role="status"]')?.textContent?.trim() ?? "";
+    let cart = [];
+    try {
+      cart = JSON.parse(localStorage.getItem("monodesk.cart.v1") || "[]");
+    } catch {
+      cart = [];
+    }
+    return {
+      feedback,
+      lineName: cart[0]?.name ?? "",
+      quantity: cart[0]?.quantity ?? 0,
+      headerLabel: document.querySelector('a[href="/cart"]')?.getAttribute("aria-label") ?? "",
+    };
+  });
+  await context.close();
+}
 
 // Promo codes at checkout: an unknown code explains itself; a valid code is quoted by the server.
 {
   const { context, page } = await newPage({ width: 1280, height: 900 }, false);
   await page.goto(BASE + "/products/brass-task-lamp", { waitUntil: "networkidle" });
-  await page.getByRole("button", { name: /add to cart/i }).first().click();
+  await page
+    .getByRole("button", { name: /add to cart/i })
+    .first()
+    .click();
   await page.waitForTimeout(400);
   await page.goto(BASE + "/checkout", { waitUntil: "networkidle" });
 
   await page.fill("#promoCode", "nope1");
   await page.getByRole("button", { name: /^apply$/i }).click();
   await page.waitForSelector("#promo-error", { timeout: 8000 }).catch(() => undefined);
-  const errorText = await page.locator("#promo-error").innerText().catch(() => "");
+  const errorText = await page
+    .locator("#promo-error")
+    .innerText()
+    .catch(() => "");
   report.checks.promo.errorText = errorText;
 
   await page.fill("#promoCode", "welcome10");
@@ -1010,11 +1196,20 @@ for (const viewport of VIEWPORTS) {
   await page.locator('label:has(input[name="reviewRating"][value="5"])').click();
   await page.fill("#reviewAuthor", "QA Reviewer");
   await page.fill("#reviewTitle", reviewTitle);
-  await page.fill("#reviewBody", "A temporary review written by the automatic UI sweep to check the publish flow and the layout of the review list.");
+  await page.fill(
+    "#reviewBody",
+    "A temporary review written by the automatic UI sweep to check the publish flow and the layout of the review list.",
+  );
   await page.getByRole("button", { name: /publish review/i }).click();
-  await page.waitForSelector("text=/Thank you\. Your review is now on the page\./", { timeout: 12000 }).catch(() => undefined);
+  await page
+    .getByText("Thank you. Your review is now on the page.")
+    .waitFor({ timeout: 12000 })
+    .catch(() => undefined);
   const pageText = await page.locator("body").innerText();
-  const stored = await page.evaluate(async (slug) => (await (await fetch("/api/store/products/" + slug)).json()).product.reviews, "brass-task-lamp");
+  const stored = await page.evaluate(
+    async (slug) => (await (await fetch("/api/store/products/" + slug)).json()).product.reviews,
+    "brass-task-lamp",
+  );
   report.checks.review.title = reviewTitle;
   report.checks.review.submitted = /Thank you\. Your review is now on the page\./.test(pageText);
   report.checks.review.titleShown = pageText.includes(reviewTitle);
@@ -1046,7 +1241,6 @@ await browser.close();
 // ---------------------------------------------------------------- summary
 const flat = (collection) => Object.values(collection).flat();
 const rows = flat(report.viewports);
-const phoneRows = rows.filter((row) => row.route && Number(row.route.length) >= 0);
 report.summary = {
   auditedPages: rows.length,
   viewports: VIEWPORTS.map((viewport) => viewport.width),
@@ -1064,26 +1258,42 @@ for (const row of rows) {
   }
 }
 if (report.checks.password.mismatchShown !== true) report.violations.push("confirm password never reported a mismatch");
-if (!report.checks.password.meterLabels.some((label) => /weak|fair|strong/i.test(label))) report.violations.push("strength meter never rendered a label");
-if (report.checks.registration.us.contactNumber !== "+14155550132") report.violations.push("US registration did not store an E.164 number");
-if (report.checks.registration.gb.contactNumber !== "+447700900123") report.violations.push("GB registration did not store an E.164 number");
-if (report.checks.usCheckout.payments.join(",") !== "Bank Transfer") report.violations.push("US checkout did not restrict payment to bank transfer");
+if (!report.checks.password.meterLabels.some((label) => /weak|fair|strong/i.test(label)))
+  report.violations.push("strength meter never rendered a label");
+if (report.checks.registration.us.contactNumber !== "+14155550132")
+  report.violations.push("US registration did not store an E.164 number");
+if (report.checks.registration.gb.contactNumber !== "+447700900123")
+  report.violations.push("GB registration did not store an E.164 number");
+if (report.checks.usCheckout.payments.join(",") !== "Bank Transfer")
+  report.violations.push("US checkout did not restrict payment to bank transfer");
 if (report.checks.promo.applied !== true) report.violations.push("a valid promo code was not applied at checkout");
-if (report.checks.promo.errorShown !== true) report.violations.push("an unknown promo code was not explained at checkout");
-if (report.checks.promo.discountShown !== true || report.checks.promo.totalShown !== true) report.violations.push("the promo discount was not reflected in the checkout total");
-if (report.checks.review.submitted !== true || report.checks.review.stored !== true) report.violations.push("the review form did not publish a stored review");
+if (report.checks.promo.errorShown !== true)
+  report.violations.push("an unknown promo code was not explained at checkout");
+if (report.checks.promo.discountShown !== true || report.checks.promo.totalShown !== true)
+  report.violations.push("the promo discount was not reflected in the checkout total");
+if (report.checks.review.submitted !== true || report.checks.review.stored !== true)
+  report.violations.push("the review form did not publish a stored review");
 if (report.checks.smallInputs.length > 0) report.violations.push("fields under 16px on a phone would trigger iOS zoom");
-if (report.checks.adminLogin.demoTextShown !== false) report.violations.push("the admin sign-in page shows the seeded admin credentials");
+if (report.checks.adminLogin.demoTextShown !== false)
+  report.violations.push("the admin sign-in page shows the seeded admin credentials");
 if (!report.checks.adminLogin.simulatedNotice || !report.checks.adminLogin.notSuitableNotice) {
   report.violations.push("the admin sign-in page does not label the login as simulated and unsuitable for production");
 }
 const productCards = report.checks.productCards;
-if (!(productCards.cards >= 1) || !(productCards.details >= 1) || !(productCards.detailsText >= 1) || !(productCards.addButtons >= 1) || !(productCards.images >= 1)) {
-  report.violations.push("the product listing does not show an image, details link and add-to-cart action for each card");
+if (
+  !(productCards.cards >= 1) ||
+  !(productCards.details >= 1) ||
+  !(productCards.detailsText >= 1) ||
+  !(productCards.addButtons >= 1) ||
+  !(productCards.images >= 1)
+) {
+  report.violations.push(
+    "the product listing does not show an image, details link and add-to-cart action for each card",
+  );
 }
 const confirmation = report.checks.confirmation;
 if (
-  !/^Thank you,/.test(confirmation.h1 ?? "") ||
+  !(confirmation.h1 ?? "").startsWith("Thank you,") ||
   confirmation.emailClaim !== false ||
   !confirmation.orderNumberVisible ||
   confirmation.headingsFound?.length !== 3 ||
@@ -1099,7 +1309,11 @@ if (!trackPage.hasForm || !trackPage.findHeading || !trackPage.guidance || !trac
 if (!trackPage.result?.progress || !trackPage.result?.timeline || !trackPage.result?.manage) {
   report.violations.push("a tracked order is missing its progress, timeline or actions");
 }
-if (!(report.checks.adminOrders.paymentColumn?.header) || !(report.checks.adminOrders.paymentColumn?.paymentCells >= 1) || !(report.checks.adminOrders.paymentColumn?.viewDetails >= 1)) {
+if (
+  !report.checks.adminOrders.paymentColumn?.header ||
+  !(report.checks.adminOrders.paymentColumn?.paymentCells >= 1) ||
+  !(report.checks.adminOrders.paymentColumn?.viewDetails >= 1)
+) {
   report.violations.push("the admin order list does not show payment method and view-details actions");
 }
 if (!report.checks.deleteOffer.shown || !report.checks.deleteOffer.markInactive || !report.checks.deleteOffer.dismiss) {
@@ -1122,7 +1336,9 @@ for (const width of widths) {
   }
   const expectedFooterColumns = width < 640 ? 2 : width < 1024 ? 3 : 4;
   if (shell.footerGroupColumns !== expectedFooterColumns) {
-    report.violations.push("the storefront footer grid is not " + expectedFooterColumns + " columns at " + width + "px");
+    report.violations.push(
+      "the storefront footer grid is not " + expectedFooterColumns + " columns at " + width + "px",
+    );
   }
   if (desktop && (shell.headerNavWrapped || shell.headerNavOverflow > 0)) {
     report.violations.push("the storefront header navigation wraps or overflows at " + width + "px");
@@ -1185,8 +1401,10 @@ const expectedQuery = encodeURIComponent(
 if (maps.checkout?.count < 1 || !maps.checkout?.href?.startsWith("https://www.google.com/maps/search/")) {
   report.violations.push("the checkout address has no Google Maps link");
 } else {
-  if (!maps.checkout.href.includes(expectedQuery)) report.violations.push("the Google Maps link does not carry the typed address");
-  if (maps.checkout.target !== "_blank" || !/noopener/.test(maps.checkout.rel ?? "")) report.violations.push("the Google Maps link is not safely opened in a new tab");
+  if (!maps.checkout.href.includes(expectedQuery))
+    report.violations.push("the Google Maps link does not carry the typed address");
+  if (maps.checkout.target !== "_blank" || !/noopener/.test(maps.checkout.rel ?? ""))
+    report.violations.push("the Google Maps link is not safely opened in a new tab");
   if (!maps.checkout.icon) report.violations.push("the Google Maps link has no map icon");
 }
 if (!(maps.confirmation >= 1)) report.violations.push("the confirmation page address has no Google Maps link");
@@ -1194,7 +1412,8 @@ if (!(maps.adminOrder >= 1)) report.violations.push("the admin order address has
 const adminOrders = report.checks.adminOrders;
 if (!(adminOrders.acceptButton >= 1)) report.violations.push("the admin order list has no inline accept action");
 if (!adminOrders.skeletonShown) report.violations.push("an admin page never showed its loading skeleton");
-if (adminOrders.statusAfterAccept !== "Confirmed") report.violations.push("the inline accept action did not confirm the order");
+if (adminOrders.statusAfterAccept !== "Confirmed")
+  report.violations.push("the inline accept action did not confirm the order");
 if (!(adminOrders.pagination >= 1)) report.violations.push("the admin order list has no pagination controls");
 if (!(adminOrders.exportHref ?? "").startsWith("/api/admin/orders/export")) {
   report.violations.push("the admin order list has no CSV export");
@@ -1226,17 +1445,44 @@ if (returnsCheck.heading !== "Returns" || returnsCheck.filterTabs !== 5 || !retu
 }
 
 const options = report.checks.productOptions;
-if (!(options.variantInitial?.radios >= 2) || options.variantInitial?.addDisabled !== true) {
-  report.violations.push("the variant selector did not gate add-to-cart");
+if (
+  !(options.variantInitial?.radios >= 2) ||
+  options.variantInitial?.addDisabled !== true ||
+  options.variantInitial?.addLabel !== "Choose an option"
+) {
+  report.violations.push("the variant selector did not gate add-to-cart with a clear Choose an option label");
+}
+if (
+  options.variantInitial?.describedBy !== "add-to-cart-hint" ||
+  !/Choose an option above/.test(options.variantInitial?.hint ?? "")
+) {
+  report.violations.push("the unselected variant button is not associated with its hint");
 }
 if (!options.variantChecked || !options.addEnabledAfterChoice || !options.variantAdded) {
   report.violations.push("choosing a variant did not add it to the cart");
 }
+if (options.addLabelAfterChoice !== "Add to cart") {
+  report.violations.push("choosing a variant did not switch the primary action to Add to cart");
+}
+const listingAdd = report.checks.listingAdd;
+if (
+  !/Added to your cart/.test(listingAdd?.feedback ?? "") ||
+  listingAdd?.lineName !== "Brass Task Lamp" ||
+  listingAdd?.quantity !== 1 ||
+  !/Cart, 1 item/.test(listingAdd?.headerLabel ?? "")
+) {
+  report.violations.push("adding from a listing card did not show feedback and update the cart");
+}
 if (!options.cartVariant) report.violations.push("the cart did not show the chosen variant");
-if (options.bundle?.heading !== "What's inside" || !(options.bundle?.components >= 3) || options.bundle?.addDisabled !== false) {
+if (
+  options.bundle?.heading !== "What's inside" ||
+  !(options.bundle?.components >= 3) ||
+  options.bundle?.addDisabled !== false
+) {
   report.violations.push("the bundle page did not list its contents");
 }
-if (!options.bundleAdded || !options.cartBundle) report.violations.push("the bundle was not added with its contents in the cart");
+if (!options.bundleAdded || !options.cartBundle)
+  report.violations.push("the bundle was not added with its contents in the cart");
 
 const actions = report.checks.customerActions;
 if (!(actions.guestCancelButton >= 1) || actions.cancelConfirm !== 1) {
@@ -1252,7 +1498,8 @@ if (!actions.returnSubmitted || !actions.returnStatusShown) {
   report.violations.push("a completed order could not request a return");
 }
 if (!actions.returnAdminSeen) report.violations.push("the return request did not appear in the admin returns desk");
-if (actions.returnResolved !== "Received") report.violations.push("the admin returns desk did not mark the return received");
+if (actions.returnResolved !== "Received")
+  report.violations.push("the admin returns desk did not mark the return received");
 
 report.consoleErrors = report.consoleErrors.slice(0, 20);
 report.pageErrors = report.pageErrors.slice(0, 20);
@@ -1261,9 +1508,19 @@ report.failedRequests = report.failedRequests.slice(0, 20);
 console.log(JSON.stringify(report.summary, null, 2));
 console.log("password checks:", JSON.stringify(report.checks.password));
 console.log("registration:", JSON.stringify(report.checks.registration));
-console.log("us checkout:", JSON.stringify({ payments: report.checks.usCheckout.payments, url: report.checks.usCheckout.url }));
+console.log(
+  "us checkout:",
+  JSON.stringify({ payments: report.checks.usCheckout.payments, url: report.checks.usCheckout.url }),
+);
 console.log("promo:", JSON.stringify(report.checks.promo));
-console.log("review:", JSON.stringify({ submitted: report.checks.review.submitted, stored: report.checks.review.stored, titleShown: report.checks.review.titleShown }));
+console.log(
+  "review:",
+  JSON.stringify({
+    submitted: report.checks.review.submitted,
+    stored: report.checks.review.stored,
+    titleShown: report.checks.review.titleShown,
+  }),
+);
 console.log("header icons:", JSON.stringify(report.checks.headerIcons));
 console.log("maps:", JSON.stringify(report.checks.maps));
 console.log("admin orders:", JSON.stringify(report.checks.adminOrders));
@@ -1276,7 +1533,13 @@ console.log("track page:", JSON.stringify(report.checks.trackPage));
 console.log("delete offer:", JSON.stringify(report.checks.deleteOffer));
 console.log("product options:", JSON.stringify(report.checks.productOptions));
 console.log("customer actions:", JSON.stringify(report.checks.customerActions));
-console.log("small inputs:", report.checks.smallInputs.length, "pages; small targets:", report.checks.smallTargets.length, "pages");
+console.log(
+  "small inputs:",
+  report.checks.smallInputs.length,
+  "pages; small targets:",
+  report.checks.smallTargets.length,
+  "pages",
+);
 console.log("auth noise (expected 429/401 during login retries):", report.authNoise.length);
 console.log("expected noise (delete-guard 409):", report.expectedNoise.length);
 console.log("violations:", report.violations.length ? report.violations : "none");

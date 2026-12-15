@@ -1,8 +1,7 @@
 import { useId, useState } from "react";
 import { cx } from "./ui";
 
-const STAR_PATH =
-  "M12 2.5l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.3 6.2 20.4l1.1-6.5L2.6 9.3l6.5-.9z";
+const STAR_PATH = "M12 2.5l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.3 6.2 20.4l1.1-6.5L2.6 9.3l6.5-.9z";
 
 interface StarRatingProps {
   value: number;
@@ -30,7 +29,12 @@ export function StarRating({ value, count, size = "sm", showValue = true, classN
           const fill = rounded >= star ? "full" : rounded >= star - 0.5 ? "half" : "none";
           return (
             <span key={star} className={cx("relative inline-block", dimension)}>
-              <svg viewBox="0 0 24 24" aria-hidden="true" className={cx(dimension, "text-line-strong")} fill="currentColor">
+              <svg
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+                className={cx(dimension, "text-line-strong")}
+                fill="currentColor"
+              >
                 <path d={STAR_PATH} />
               </svg>
               {fill !== "none" ? (

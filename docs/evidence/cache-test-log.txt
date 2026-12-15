@@ -1,0 +1,56 @@
+
+> monodesk@1.0.0 test:cache
+> tsx scripts/test-cache.ts
+
+
+Public read allowlist
+  PASS  categories
+  PASS  promos with query
+  PASS  products list
+  PASS  product detail
+  PASS  reviews are not cached
+  PASS  cart preview is not cached
+  PASS  orders are not cached
+  PASS  admin is not cached
+  PASS  deep product path is not cached
+
+Mutation scopes
+  PASS  GET never invalidates
+  PASS  HEAD never invalidates
+  PASS  OPTIONS never invalidates
+  PASS  category write
+  PASS  product write
+  PASS  promo write
+  PASS  review delete
+  PASS  admin order status
+  PASS  return update
+  PASS  review publish
+  PASS  order create invalidates products and promos
+  PASS  guest cancel invalidates stock
+  PASS  customer cancel invalidates stock
+  PASS  cart preview does not invalidate
+  PASS  login does not invalidate
+  PASS  order tracking does not invalidate
+  PASS  account profile write does not invalidate
+  PASS  order create is catalog-mutating
+  PASS  cart preview is not catalog-mutating
+
+Edge cache invalidation
+  PASS  first product read is a MISS
+  PASS  second product read is a HIT
+  PASS  HIT does not rerun the route
+  PASS  first promo read is a MISS
+  PASS  second promo read is a HIT
+  PASS  promo HIT does not rerun the route
+  PASS  order creation purges cached products
+  PASS  order creation purges cached promos
+  PASS  cart preview keeps cached products
+  PASS  cart preview keeps cached promos
+  PASS  promo write keeps cached products
+  PASS  promo write purges cached promos
+  PASS  failed promo write keeps cached promos
+  PASS  failed order creation keeps cached products
+  PASS  private GET is never cached
+
+43 passed, 0 failed
+EXIT:0

@@ -1,6 +1,18 @@
 import type { Context } from "hono";
-import type { ZodType } from "zod";
+import type { ZodError, ZodType } from "zod";
 import { HttpError } from "./errors";
+
+function invalidFieldsError(error: ZodError): HttpError {
+  return new HttpError(400, "Please check the highlighted fields.", {
+    code: "VALIDATION_FAILED",
+    details: {
+      fields: error.issues.map((issue) => ({
+        path: issue.path.join("."),
+        message: issue.message,
+      })),
+    },
+  });
+}
 
 /** Parses and validates a JSON body, converting Zod issues into a 400 with field details. */
 export async function parseBody<T>(c: Context, schema: ZodType<T>): Promise<T> {
@@ -13,15 +25,7 @@ export async function parseBody<T>(c: Context, schema: ZodType<T>): Promise<T> {
 
   const result = schema.safeParse(payload);
   if (!result.success) {
-    throw new HttpError(400, "Please check the highlighted fields.", {
-      code: "VALIDATION_FAILED",
-      details: {
-        fields: result.error.issues.map((issue) => ({
-          path: issue.path.join("."),
-          message: issue.message,
-        })),
-      },
-    });
+    throw invalidFieldsError(result.error);
   }
 
   return result.data;
@@ -31,15 +35,7 @@ export async function parseBody<T>(c: Context, schema: ZodType<T>): Promise<T> {
 export function parseInput<T>(schema: ZodType<T>, input: unknown): T {
   const result = schema.safeParse(input);
   if (!result.success) {
-    throw new HttpError(400, "Please check the highlighted fields.", {
-      code: "VALIDATION_FAILED",
-      details: {
-        fields: result.error.issues.map((issue) => ({
-          path: issue.path.join("."),
-          message: issue.message,
-        })),
-      },
-    });
+    throw invalidFieldsError(result.error);
   }
   return result.data;
 }

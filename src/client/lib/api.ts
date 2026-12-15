@@ -1,4 +1,5 @@
 import type { ApiErrorBody } from "../../shared/dto";
+import { isCatalogMutatingRequest, isPublicStoreReadPath } from "../../shared/cache-policy";
 
 /** A non-2xx API response, carrying the envelope the Worker always returns. */
 export class ApiError extends Error {
@@ -21,8 +22,6 @@ interface RequestOptions {
   signal?: AbortSignal;
 }
 
-/** Public catalogue endpoints where a short-lived client copy is both safe and useful. */
-const CACHEABLE_STORE_PATH = /^\/api\/store\/(categories|promos|products(?:\/[^/?#]+)?)$/;
 const META_TTL_MS = 30_000;
 const CATALOG_TTL_MS = 15_000;
 // Expired entries survive briefly so a returning page can paint the last known
@@ -56,7 +55,7 @@ let prefetchTimer: number | null = null;
 function storeCacheKey(path: string): string | null {
   const queryIndex = path.indexOf("?");
   const pathname = queryIndex === -1 ? path : path.slice(0, queryIndex);
-  if (!CACHEABLE_STORE_PATH.test(pathname)) {
+  if (!isPublicStoreReadPath(pathname)) {
     return null;
   }
   if (queryIndex === -1) {
@@ -74,9 +73,7 @@ function storeCacheKey(path: string): string | null {
 }
 
 function ttlForStoreKey(key: string): number {
-  return key.startsWith("/api/store/categories") || key.startsWith("/api/store/promos")
-    ? META_TTL_MS
-    : CATALOG_TTL_MS;
+  return key.startsWith("/api/store/categories") || key.startsWith("/api/store/promos") ? META_TTL_MS : CATALOG_TTL_MS;
 }
 
 function staleTtlForStoreKey(key: string): number {
@@ -274,9 +271,11 @@ function connectionAllowsPrefetch(): boolean {
   if (typeof navigator === "undefined") {
     return false;
   }
-  const connection = (navigator as Navigator & {
-    connection?: { saveData?: boolean; effectiveType?: string };
-  }).connection;
+  const connection = (
+    navigator as Navigator & {
+      connection?: { saveData?: boolean; effectiveType?: string };
+    }
+  ).connection;
   if (connection?.saveData) {
     return false;
   }
@@ -362,12 +361,12 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
     if (key) {
       return cachedStoreGet<T>(key, path, options.signal);
     }
-  } else {
-    clearStoreCache();
   }
 
   const value = await fetchJson<T>(path, options);
-  if (method !== "GET") {
+  if (isCatalogMutatingRequest(method, path)) {
+    // Only a successful catalogue write invalidates the catalogue copy. The generation bump
+    // inside clearStoreCache drops any in-flight read that started before the mutation.
     clearStoreCache();
   }
   return value;

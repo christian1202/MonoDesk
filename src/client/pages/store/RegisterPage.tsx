@@ -138,7 +138,12 @@ export function RegisterPage() {
             <PasswordStrength value={form.password} />
           </Field>
 
-          <Field label="Confirm password" htmlFor="confirmPassword" error={showMismatch ? "Passwords do not match." : undefined} required>
+          <Field
+            label="Confirm password"
+            htmlFor="confirmPassword"
+            error={showMismatch ? "Passwords do not match." : undefined}
+            required
+          >
             <input
               id="confirmPassword"
               name="confirmPassword"
@@ -168,7 +173,8 @@ export function RegisterPage() {
           </Field>
 
           <p className="text-xs leading-relaxed text-muted">
-            Passwords need {PASSWORD_RULES.length} things: {PASSWORD_RULES.map((rule) => rule.label.toLowerCase()).join(", ")}.
+            Passwords need {PASSWORD_RULES.length} things:{" "}
+            {PASSWORD_RULES.map((rule) => rule.label.toLowerCase()).join(", ")}.
           </p>
 
           <Button type="submit" size="lg" className="w-full" loading={submitting}>

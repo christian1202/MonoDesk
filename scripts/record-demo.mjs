@@ -12,13 +12,13 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function cardHtml(title, lines) {
   const html =
-    "<!doctype html><html><head><meta charset=\"utf-8\"><style>" +
+    '<!doctype html><html><head><meta charset="utf-8"><style>' +
     "html,body{margin:0;height:100%;background:#17181a;color:#f7f5f0;font-family:Georgia,'Times New Roman',serif;display:grid;place-items:center}" +
     ".wrap{max-width:820px;padding:0 56px}" +
     ".eyebrow{font-family:system-ui,sans-serif;font-size:12px;letter-spacing:.28em;text-transform:uppercase;color:#a4783f;margin-bottom:22px}" +
     "h1{font-size:52px;line-height:1.1;margin:0 0 20px;font-weight:400}" +
     "p{font-family:system-ui,sans-serif;font-size:17px;line-height:1.6;color:#cdc6b6;margin:0}" +
-    "</style></head><body><div class=\"wrap\"><div class=\"eyebrow\">MonoDesk</div><h1>" +
+    '</style></head><body><div class="wrap"><div class="eyebrow">MonoDesk</div><h1>' +
     title +
     "</h1><p>" +
     lines +
@@ -75,7 +75,11 @@ async function recordDesktop(browser) {
   await wait(1800);
   await typeInto(page, 'input[type="search"]', "pen", 150);
   await wait(2000);
-  await page.getByRole("button", { name: "Writing Tools" }).first().click().catch(() => {});
+  await page
+    .getByRole("button", { name: "Writing Tools" })
+    .first()
+    .click()
+    .catch(() => {});
   await wait(1600);
   await page.selectOption("select", "price_asc").catch(() => {});
   await wait(1800);
@@ -89,18 +93,36 @@ async function recordDesktop(browser) {
   );
   await page.goto(BASE + "/products/contour-mechanical-pencil", { waitUntil: "networkidle" });
   await wait(2200);
-  await page.getByRole("button", { name: /^View 2/ }).first().click().catch(() => {});
+  await page
+    .getByRole("button", { name: /^View 2/ })
+    .first()
+    .click()
+    .catch(() => {});
   await wait(1500);
-  await page.getByRole("button", { name: /^View 3/ }).first().click().catch(() => {});
+  await page
+    .getByRole("button", { name: /^View 3/ })
+    .first()
+    .click()
+    .catch(() => {});
   await wait(1500);
-  await page.getByRole("button", { name: /^View 1/ }).first().click().catch(() => {});
+  await page
+    .getByRole("button", { name: /^View 1/ })
+    .first()
+    .click()
+    .catch(() => {});
   await wait(900);
   await scrollThrough(page, 420).catch(() => {});
-  await page.getByRole("button", { name: /add to cart/i }).first().click();
+  await page
+    .getByRole("button", { name: /add to cart/i })
+    .first()
+    .click();
   await wait(1500);
   await page.goto(BASE + "/products/a5-dot-grid-notebook", { waitUntil: "networkidle" });
   await wait(1500);
-  await page.getByRole("button", { name: /add to cart/i }).first().click();
+  await page
+    .getByRole("button", { name: /add to cart/i })
+    .first()
+    .click();
   await wait(1500);
 
   await showCard(
@@ -145,9 +167,16 @@ async function recordDesktop(browser) {
   await wait(2200);
   await page.selectOption('select[name="deliveryCountry"]', "PH").catch(() => {});
   await wait(1400);
-  await page.getByText("E-Wallet", { exact: false }).first().click().catch(() => {});
+  await page
+    .getByText("E-Wallet", { exact: false })
+    .first()
+    .click()
+    .catch(() => {});
   await wait(900);
-  await page.getByRole("button", { name: /place order/i }).first().click();
+  await page
+    .getByRole("button", { name: /place order/i })
+    .first()
+    .click();
   await page.waitForURL(/\/order\//, { timeout: 20000 }).catch(() => {});
   await wait(2600);
   await scrollThrough(page, 480);
@@ -166,8 +195,12 @@ async function recordDesktop(browser) {
   await wait(1600);
   if (orderNumber) {
     await typeInto(page, 'input[id="orderNumber"]', orderNumber, 30);
-    await typeInto(page, 'input#email', CUSTOMER.email, 30);
-    await page.getByRole("button", { name: /^track$/i }).first().click().catch(() => {});
+    await typeInto(page, "input#email", CUSTOMER.email, 30);
+    await page
+      .getByRole("button", { name: /^track$/i })
+      .first()
+      .click()
+      .catch(() => {});
     await wait(2600);
     await scrollThrough(page, 420);
   }
@@ -181,10 +214,7 @@ async function recordDesktop(browser) {
   await wait(1500);
   await typeInto(page, 'input[name="email"]', ADMIN.email, 40);
   await typeInto(page, 'input[name="password"]', ADMIN.password, 40);
-  await Promise.all([
-    page.waitForURL(/\/admin\/overview/, { timeout: 15000 }),
-    page.click('button[type="submit"]'),
-  ]);
+  await Promise.all([page.waitForURL(/\/admin\/overview/, { timeout: 15000 }), page.click('button[type="submit"]')]);
   await wait(2600);
 
   await showCard(
@@ -216,7 +246,11 @@ async function recordDesktop(browser) {
       await price.fill("88.00");
       await wait(700);
     }
-    await page.getByRole("button", { name: /save changes/i }).first().click().catch(() => {});
+    await page
+      .getByRole("button", { name: /save changes/i })
+      .first()
+      .click()
+      .catch(() => {});
     await wait(2200);
   }
 
@@ -239,7 +273,11 @@ async function recordDesktop(browser) {
     await wait(1100);
     const price2 = page.locator("#price");
     if (await price2.count()) await price2.fill("85.50");
-    await page.getByRole("button", { name: /save changes/i }).first().click().catch(() => {});
+    await page
+      .getByRole("button", { name: /save changes/i })
+      .first()
+      .click()
+      .catch(() => {});
     await wait(1500);
   }
 
@@ -301,7 +339,11 @@ async function recordMobile(browser) {
 
   await page.goto(BASE + "/", { waitUntil: "networkidle" });
   await wait(2400);
-  await page.getByRole("button", { name: /menu/i }).first().click().catch(() => {});
+  await page
+    .getByRole("button", { name: /menu/i })
+    .first()
+    .click()
+    .catch(() => {});
   await wait(1600);
   await page.keyboard.press("Escape").catch(() => {});
   await scrollThrough(page, 360);
@@ -333,10 +375,7 @@ async function recordMobile(browser) {
   await wait(1400);
   await typeInto(page, 'input[name="email"]', ADMIN.email, 25);
   await typeInto(page, 'input[name="password"]', ADMIN.password, 25);
-  await Promise.all([
-    page.waitForURL(/\/admin\/overview/, { timeout: 15000 }),
-    page.click('button[type="submit"]'),
-  ]);
+  await Promise.all([page.waitForURL(/\/admin\/overview/, { timeout: 15000 }), page.click('button[type="submit"]')]);
   await wait(2200);
   await scrollThrough(page, 420);
 
