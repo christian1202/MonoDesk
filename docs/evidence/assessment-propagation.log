@@ -1,0 +1,58 @@
+{
+  "propagation": {
+    "categoryCreated": 5,
+    "productCreated": {
+      "id": 91,
+      "slug": "qa-acceptance-tray-1797305031156"
+    },
+    "visibleOnStorefront": {
+      "list": true,
+      "detailStatus": 200,
+      "priceCentavos": 12345,
+      "description": "Temporary product for acceptance check 0"
+    },
+    "updateVisible": {
+      "patchStatus": 200,
+      "priceCentavos": 23456,
+      "stock": 6,
+      "description": "Updated by the acceptance probe."
+    },
+    "inactive": {
+      "patchStatus": 200,
+      "detailStatus": 404,
+      "listed": false
+    },
+    "categoryInUse": {
+      "status": 409,
+      "code": "CATEGORY_IN_USE"
+    },
+    "cleanup": {
+      "product": 200,
+      "category": 200
+    }
+  },
+  "guards": {
+    "overMax": {
+      "status": 400,
+      "code": "VALIDATION_FAILED"
+    },
+    "overStock": {
+      "status": 200,
+      "issue": "insufficient_stock",
+      "message": "Only a smaller quantity is available."
+    },
+    "zeroQuantity": {
+      "status": 400
+    },
+    "inactive": {
+      "status": 404,
+      "code": "PRODUCT_NOT_FOUND"
+    },
+    "zeroStock": {
+      "status": 200,
+      "stock": 0,
+      "inStock": false
+    }
+  }
+}
+RESULT PASSED

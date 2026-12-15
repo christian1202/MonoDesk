@@ -3,7 +3,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import type { ProductReview, ProductReviews, StoreProduct, StoreProductDetail, StoreProductImage } from "../../../shared/dto";
 import { ProductCard } from "../../components/ProductCard";
 import { QuantityStepper } from "../../components/QuantityStepper";
-import { StarRating } from "../../components/StarRating";
+import { StarRating, StarRatingInput } from "../../components/StarRating";
 import {
   Alert,
   Button,
@@ -12,25 +12,32 @@ import {
   Eyebrow,
   Field,
   Skeleton,
-  cx,
   inputClass,
   textareaClass,
 } from "../../components/ui";
-import { api, ApiError, fieldErrors } from "../../lib/api";
+import { api, ApiError, fieldErrors, readStoreCache } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { useCart } from "../../lib/cart";
 import { formatCentavos, formatDate, pluralise } from "../../lib/format";
+
+type ProductDetailResponse = {
+  product: StoreProductDetail;
+  images: StoreProductImage[];
+  related: StoreProduct[];
+};
 
 export function ProductPage() {
   const { slug = "" } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedVariant = searchParams.get("variant");
   const { add } = useCart();
-  const [data, setData] = useState<{
-    product: StoreProductDetail;
-    images: StoreProductImage[];
-    related: StoreProduct[];
-  } | null>(null);
+  const requestPath = "/api/store/products/" + encodeURIComponent(slug);
+  const [loaded, setLoaded] = useState<{ slug: string; data: ProductDetailResponse } | null>(() => {
+    const cached = readStoreCache<ProductDetailResponse>(requestPath);
+    return cached ? { slug, data: cached } : null;
+  });
+  const cachedDetail = readStoreCache<ProductDetailResponse>(requestPath);
+  const data = loaded && loaded.slug === slug ? loaded.data : (cachedDetail ?? null);
   const [error, setError] = useState<unknown>(null);
   const [notFound, setNotFound] = useState(false);
   const [quantity, setQuantity] = useState(1);
@@ -52,7 +59,6 @@ export function ProductPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    setData(null);
     setError(null);
     setNotFound(false);
     setQuantity(1);
@@ -61,18 +67,15 @@ export function ProductPage() {
     setActiveImage(0);
     setReviewError(null);
     setReviewSuccess(false);
-    api<{
-      product: StoreProductDetail;
-      images: StoreProductImage[];
-      related: StoreProduct[];
-    }>("/api/store/products/" + encodeURIComponent(slug), {
+    api<ProductDetailResponse>(requestPath, {
       signal: controller.signal,
     })
-      .then(setData)
+      .then((body) => setLoaded({ slug, data: body }))
       .catch((reason: unknown) => {
         if (controller.signal.aborted) {
           return;
         }
+        setLoaded((current) => (current && current.slug === slug ? null : current));
         if (reason instanceof ApiError && reason.status === 404) {
           setNotFound(true);
         } else {
@@ -80,7 +83,7 @@ export function ProductPage() {
         }
       });
     return () => controller.abort();
-  }, [slug, attempt]);
+  }, [requestPath, slug, attempt]);
 
   // Deep links such as /products/slug?variant=12 select the option once the detail arrives.
   useEffect(() => {
@@ -127,19 +130,23 @@ export function ProductPage() {
           },
         },
       );
-      setData((current) =>
-        current
-          ? {
-              ...current,
-              product: {
-                ...current.product,
-                reviews: body.reviews,
-                ratingAverage: body.reviews.summary.average,
-                reviewCount: body.reviews.summary.count,
-              },
-            }
-          : current,
-      );
+      setLoaded((current) => {
+        if (!current || current.slug !== slug) {
+          return current;
+        }
+        return {
+          slug,
+          data: {
+            ...current.data,
+            product: {
+              ...current.data.product,
+              reviews: body.reviews,
+              ratingAverage: body.reviews.summary.average,
+              reviewCount: body.reviews.summary.count,
+            },
+          },
+        };
+      });
       setReviewForm((current) => ({ ...current, rating: 5, title: "", body: "" }));
       setReviewSuccess(true);
     } catch (reason: unknown) {
@@ -654,34 +661,16 @@ export function ProductPage() {
                   Your rating
                   <span className="text-accent">*</span>
                 </legend>
-                <div className="flex flex-wrap gap-1.5">
-                  {[1, 2, 3, 4, 5].map((star) => (
-                    <label key={star} className="cursor-pointer">
-                      <input
-                        type="radio"
-                        name="reviewRating"
-                        value={star}
-                        checked={reviewForm.rating === star}
-                        onChange={() => setReviewForm((current) => ({ ...current, rating: star }))}
-                        aria-label={star + (star === 1 ? " star" : " stars")}
-                        className="peer sr-only"
-                      />
-                      <span
-                        aria-hidden="true"
-                        className={cx(
-                          "grid size-11 place-items-center rounded-control border text-lg transition-colors peer-focus-visible:ring-[3px] peer-focus-visible:ring-accent/25",
-                          reviewForm.rating === star
-                            ? "border-ink bg-ink text-paper"
-                            : "border-line-strong bg-surface text-muted hover:border-ink/40",
-                        )}
-                      >
-                        ★
-                      </span>
-                    </label>
-                  ))}
-                </div>
+                <StarRatingInput
+                  name="reviewRating"
+                  value={reviewForm.rating}
+                  onChange={(rating) => setReviewForm((current) => ({ ...current, rating }))}
+                  ariaLabel="Your rating"
+                  ariaInvalid={Boolean(reviewFieldErrors.rating)}
+                  ariaDescribedBy={reviewFieldErrors.rating ? "reviewRatingError" : undefined}
+                />
                 {reviewFieldErrors.rating ? (
-                  <p className="mt-1.5 text-xs text-[#7c3a34]" role="alert">
+                  <p id="reviewRatingError" className="mt-1.5 text-xs text-[#7c3a34]" role="alert">
                     {reviewFieldErrors.rating}
                   </p>
                 ) : null}

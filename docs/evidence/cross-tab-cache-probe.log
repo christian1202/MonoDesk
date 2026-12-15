@@ -1,0 +1,28 @@
+{
+  "failures": [],
+  "steps": [
+    {
+      "step": "page1-first-nav",
+      "apis": []
+    },
+    {
+      "step": "page2-login",
+      "url": "http://localhost:5173/account",
+      "ms": 68,
+      "authApis": []
+    },
+    {
+      "step": "page1-home-after-other-tab-write",
+      "apis": []
+    },
+    {
+      "step": "page1-products-after-other-tab-write",
+      "apis": [
+        "/api/store/promos",
+        "/api/store/categories",
+        "/api/store/products"
+      ]
+    }
+  ],
+  "errors": []
+}

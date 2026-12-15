@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import type { StoreCategory } from "../../shared/dto";
-import { api } from "../lib/api";
+import { api, readStoreCache } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { useCart } from "../lib/cart";
 import { cx, linkClass, PAGE_CONTAINER } from "./ui";
@@ -21,7 +21,9 @@ export function SiteHeader() {
   const { totalQuantity } = useCart();
   const { user, loading, signOut } = useAuth();
   const navigate = useNavigate();
-  const [categories, setCategories] = useState<StoreCategory[]>([]);
+  const [categories, setCategories] = useState<StoreCategory[]>(
+    () => readStoreCache<{ categories: StoreCategory[] }>("/api/store/categories")?.categories ?? [],
+  );
   const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {

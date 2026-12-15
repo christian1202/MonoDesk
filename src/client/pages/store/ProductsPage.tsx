@@ -15,7 +15,7 @@ import {
   selectInlineClass,
   Skeleton,
 } from "../../components/ui";
-import { api } from "../../lib/api";
+import { api, readStoreCache } from "../../lib/api";
 import { useCart } from "../../lib/cart";
 
 const SORT_OPTIONS = [
@@ -33,8 +33,16 @@ export function ProductsPage() {
   const [params, setParams] = useSearchParams();
   const { add } = useCart();
   const [search, setSearch] = useState(params.get("q") ?? "");
-  const [categories, setCategories] = useState<StoreCategory[]>([]);
-  const [products, setProducts] = useState<StoreProduct[] | null>(null);
+  const [categories, setCategories] = useState<StoreCategory[]>(
+    () => readStoreCache<{ categories: StoreCategory[] }>("/api/store/categories")?.categories ?? [],
+  );
+  const [products, setProducts] = useState<StoreProduct[] | null>(() => {
+    const search_ = params.toString();
+    return (
+      readStoreCache<{ products: StoreProduct[] }>("/api/store/products" + (search_ ? "?" + search_ : ""))?.products ??
+      null
+    );
+  });
   const [error, setError] = useState<unknown>(null);
   const [attempt, setAttempt] = useState(0);
   const skipDebounce = useRef(true);
@@ -79,8 +87,13 @@ export function ProductsPage() {
   useEffect(() => {
     const controller = new AbortController();
     const search_ = params.toString();
+    const path = "/api/store/products" + (search_ ? "?" + search_ : "");
     setError(null);
-    api<{ products: StoreProduct[] }>("/api/store/products" + (search_ ? "?" + search_ : ""), {
+    const cached = readStoreCache<{ products: StoreProduct[] }>(path);
+    if (cached) {
+      setProducts(cached.products);
+    }
+    api<{ products: StoreProduct[] }>(path, {
       signal: controller.signal,
     })
       .then((body) => setProducts(body.products))

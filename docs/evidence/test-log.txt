@@ -565,3 +565,160 @@ migration or seed was run this round.
   responsive layouts are evidenced by the UI sweep, probes and live captures.
 - Sections 1-8 and 12 above remain the transcript of earlier releases; this
   section is the latest verification for the responsive release.
+
+
+14. Star rating, layered caching and performance pass (latest)
+-------------------------------------------------------------
+14.1 Changes
+- Review rating input: new StarRatingInput in
+  src/client/components/StarRating.tsx, used by the review form in
+  src/client/pages/store/ProductPage.tsx. Native five-radio group (name
+  reviewRating) inside role=radiogroup "Your rating"; 44 px label hit
+  areas; outline stars that fill #b07b22 up to the hovered, focused or
+  selected star; no boxed backgrounds; arrow/Home/End keys; 3 px
+  focus ring. The selected 1-5 value is posted as the existing rating
+  field, so review storage and the API are unchanged.
+- Browser read cache: src/client/lib/api.ts caches only the four public
+  reads (categories/promos 30 s, products list/detail 15 s) with
+  single-flight, prefetchStorePath on card hover/focus and a generation
+  guard. Any non-GET clears the cache; clearStoreCache() also broadcasts
+  "invalidate" on the BroadcastChannel "monodesk-store-cache" so other
+  tabs drop theirs. Auth, cart, account, order and admin responses are
+  never cached.
+- Edge cache: new src/server/middleware/storefront-cache.ts uses the
+  Cloudflare Cache API (5 s TTL per colo) for public categories, promos,
+  product list and product detail, returning x-edge-cache: HIT|MISS.
+  Non-GET requests purge the base and tracked keys; public JSON is sent
+  to the browser as "public, max-age=0, must-revalidate"; non-public and
+  failed GETs are no-store. It is mounted in src/server/index.ts after
+  securityHeaders and before originGuard/attachUser. The existing 5 s,
+  200-entry per-isolate micro-cache (x-cache) still backs edge misses.
+- Static caching: public/_headers gives /assets/* one year, immutable;
+  /images/* 30 days with stale-while-revalidate=86400; /favicon.svg 7
+  days; / and /index.html revalidate with max-age=0.
+- Failures and 404s are not cached; cart preview and checkout still read
+  D1 directly.
+
+14.2 Local verification
+$ npm run typecheck -> exit 0.
+$ npm run build -> exit 0:
+  dist/monodesk/index.js 539.94 kB (map 1,265.68 kB);
+  dist/client/index.html 0.69 kB;
+  assets index-DttZwN6o.css 59.60 kB (gzip 10.77);
+  main index-DyKVEiif.js 429.56 kB (gzip 127.90);
+  lazy page chunks remain separate (AdminProductsPage 28.12 kB,
+  AdminOverviewPage 17.25 kB, AdminOrderDetailPage 12.24 kB,
+  AdminPromosPage 11.42 kB, AdminReturnsPage 8.48 kB, etc.).
+$ npx wrangler deploy --dry-run -> Read 287 files from dist/client;
+  Total Upload 527.28 KiB / gzip 111.10 KiB.
+$ npm run test:api -> 230 passed, 0 failed. The suite gained six checks
+  in "Public cache policy": public browser cache-control, security
+  headers on an edge miss, MISS then HIT with an identical body (unique
+  cache nonce), failed public read no-store, /api/auth/me no-store and
+  /api/admin/overview no-store. Earlier checks are unchanged. Full
+  output: docs/evidence/api-test-log.txt.
+$ npm run test:ui -> PASSED (EXIT 0): 172 audited pages, 79
+  screenshots, 7 viewports (360/390/430/768/834/1024/1280), 0 console
+  errors, 0 page errors, overflow [], 0 mobile pages with small inputs,
+  0 with small tap targets, expected delete-guard 409 noise 1,
+  violations none. The review flow still submits a rating through the
+  radio group and confirms the review is stored and shown. All previous
+  responsive checks still pass (header mode switch at 1024, footer
+  columns 2/3/4, one visible sort control, aligned card rows, admin nav
+  8 links inside the viewport, payment rows 3/2/2/2/1). Report copied to
+  docs/evidence/ui-report.json; screenshots matched report files exactly
+  (79 have, 79 expected, 0 missing, 0 extra).
+$ node .cache/run/rating-probe.mjs (log: rating-picker-probe.log;
+  screenshots .cache/run/rating-390-section.png and
+  rating-1280-section.png): at 390 and 1280 the default is 5; hovering
+  star 3 fills three; clicking 2 selects 2 and fills two; ArrowRight
+  selects 3; the focus ring is visible; 0 errors.
+$ node .cache/run/perf-probe.mjs (log: performance-probe.log) against
+  the local dev server: cold full load of home 755 ms; in-app
+  home->products 29 ms with 0 API calls; products->product 251 ms with
+  one product-detail request; browser back to products 151 ms with 0
+  API calls; hovering the second card prefetches exactly one detail;
+  clicking it 86 ms with 0 API calls; product->home 31 ms with 0 API
+  calls; repeat home->products 67 ms and products->home 85 ms with 0
+  API calls; warm full reload 692 ms. Store responses alternate
+  x-edge-cache MISS then HIT and carry
+  "public, max-age=0, must-revalidate"; failures [].
+$ node .cache/run/cache-invalidation.mjs (log:
+  cache-invalidation-probe.log): categories MISS then HIT; an admin
+  create returns 201 and the next public categories read is MISS with
+  the new category; the following read is HIT; deletion returns 200 and
+  the next read is MISS without the category; /api/auth/me and
+  /api/admin/overview are no-store; CSP and X-Frame-Options: DENY are
+  present on hits and misses; failures [].
+$ node .cache/run/cross-tab-cache.mjs (log:
+  cross-tab-cache-probe.log): tab 1's first in-app navigation used the
+  cache (0 APIs); tab 2 then signed in, clearing its store cache and
+  broadcasting; tab 1's next in-app products navigation refetched
+  /api/store/promos, /api/store/categories and /api/store/products;
+  failures [], errors [].
+
+14.3 Live release and verification
+$ npm run deploy -> Uploaded 16 files (266 already uploaded); Total
+  Upload 527.28 KiB / gzip 111.10 KiB; Worker Startup Time 15 ms;
+  Current Version ID 38d329e6-8777-42bd-943b-99358f9d1a30. The live
+  HTML serves index-DyKVEiif.js and index-DttZwN6o.css.
+Header checks against https://monodesk.flowcheck.workers.dev:
+  / -> 200, Cache-Control public, max-age=0, must-revalidate, CSP and
+  X-Frame-Options: DENY present;
+  /assets/index-DyKVEiif.js -> 200, public, max-age=31536000, immutable;
+  /images/products/graphite-rollerball-pen-1.webp -> 200, cf-cache-status
+  HIT, public, max-age=2592000, stale-while-revalidate=86400;
+  /api/store/products?q=<unique> -> first response x-edge-cache MISS,
+  x-cache MISS, second response both HIT, with
+  "public, max-age=0, must-revalidate";
+  /api/auth/me -> no-store; /api/admin/overview without a cookie -> 401
+  no-store; /api/health -> {"ok":true,"service":"monodesk"}.
+$ node .cache/run/live-rating-perf.mjs (log:
+  docs/evidence/live-rating-performance.log): failures [], errors [].
+  Picker at 390/768/1280: default 5; hover star 3 fills three; click 2
+  selects 2; ArrowRight selects 3; focus ring visible. In-app timings:
+  cold full load 1,365 ms (4 API calls, 5 images); home->products 21 ms
+  with 0 APIs and 0 images; products->product 223 ms with 1 product API
+  and 20 images; back to products 53 ms with 0 APIs and 2 images;
+  hover prefetch 1 detail API; product after hover 61 ms with 0 APIs
+  and 0 images; product->home 40 ms with 0 APIs and 2 images; repeat
+  home->products 66 ms and products->home 56 ms with 0 APIs and 0
+  images; warm full reload 707 ms (4 API calls, 5 images, store reads
+  served with edge HIT). New live captures live-390/768/1280-rating-picker.png;
+  live-390/768/1280-product-reviews.png were refreshed.
+- Re-ran .cache/run/live-responsive.mjs (log: live-responsive.log):
+  failures []; responsive layout and live capture checks still pass at
+  all widths; it refreshed the home, product, checkout, menu and admin
+  captures. docs/evidence/live/ now holds 55 PNGs (52 previous plus the
+  three rating-picker form captures); no stale review-form capture
+  remains from before the picker change.
+Remote data after the probes (read with wrangler d1 execute --remote):
+  90 products, 10 variants, 6 bundle items, 266 images, 133 reviews, 3
+  promo codes, 1 order, 1 order item, 2 order events, 0 returns, 2
+  users; order #7 ORD-20261214-ABS9 is Confirmed; review #134 (product
+  80) is present; variant 5/6 stock 11 each; graphite-rollerball-pen
+  stock 30, units_sold 10. No remote migration or seed was run this
+  round and no probe order or review was left behind.
+
+14.4 Defects and limits
+- No application defect was found in the final runs. Three probe-only
+  corrections were needed: the live product slug is alu-task-lamp (not
+  aluminium-task-lamp); the first product-card click may legitimately
+  fetch one product detail when no hover prefetch happened, so that one
+  request is allowed while every other in-app step must stay cache-only;
+  and an initial probe script had a stray closing token.
+- Not covered: Chromium at emulated widths only; no Safari, Firefox or
+  physical-device test. The demo video (3 min 53 s) predates this and
+  the previous releases. A cold full page load still pays network and
+  Worker startup (1,365 ms in this remote probe); the measured
+  improvements are in in-app navigation (21-66 ms, no API calls), the
+  hover-prefetched product open (61 ms, no API calls), repeat views and
+  static asset reuse. The client memory cache can serve an external
+  admin edit for up to 15 s (catalogue) or 30 s (categories/promos) to a
+  visitor who did not make the edit; edge entries expire after 5 s and
+  cross-colo invalidation relies on that TTL. Image paths are not
+  content-hashed, so replacing art at the same path can stay cached for
+  up to 30 days.
+- Sections 1-13 above remain the transcript of earlier releases; this
+  section is the latest verification for the rating and performance
+  release.

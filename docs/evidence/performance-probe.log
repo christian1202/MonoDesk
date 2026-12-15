@@ -1,0 +1,125 @@
+cold-full-load-home ms=755 apis=["/api/store/categories","/api/store/promos","/api/store/products","/api/auth/me","/api/auth/me"]
+inapp-home-to-products ms=29 apis=[]
+inapp-products-to-product ms=251 apis=["/api/store/products/a4-dot-grid-notebook"]
+inapp-back-to-products ms=151 apis=[]
+hover-prefetch-only apis=["/api/store/products/a4-sketchbook"]
+inapp-products-to-product-after-hover ms=86 apis=[]
+inapp-product-to-home-logo ms=31 apis=[]
+inapp-home-to-products-repeat ms=67 apis=[]
+inapp-products-to-home-repeat ms=85 apis=[]
+warm-full-reload-home ms=692 apis=["/api/store/categories","/api/store/promos","/api/store/products","/api/auth/me","/api/auth/me"]
+{
+  "steps": [
+    {
+      "label": "cold-full-load-home",
+      "ms": 755,
+      "apis": [
+        "/api/store/categories",
+        "/api/store/promos",
+        "/api/store/products",
+        "/api/auth/me",
+        "/api/auth/me"
+      ]
+    },
+    {
+      "label": "inapp-home-to-products",
+      "ms": 29,
+      "apis": []
+    },
+    {
+      "label": "inapp-products-to-product",
+      "ms": 251,
+      "apis": [
+        "/api/store/products/a4-dot-grid-notebook"
+      ]
+    },
+    {
+      "label": "inapp-back-to-products",
+      "ms": 151,
+      "apis": []
+    },
+    {
+      "label": "inapp-products-to-product-after-hover",
+      "ms": 86,
+      "apis": []
+    },
+    {
+      "label": "inapp-product-to-home-logo",
+      "ms": 31,
+      "apis": []
+    },
+    {
+      "label": "inapp-home-to-products-repeat",
+      "ms": 67,
+      "apis": []
+    },
+    {
+      "label": "inapp-products-to-home-repeat",
+      "ms": 85,
+      "apis": []
+    },
+    {
+      "label": "warm-full-reload-home",
+      "ms": 692,
+      "apis": [
+        "/api/store/categories",
+        "/api/store/promos",
+        "/api/store/products",
+        "/api/auth/me",
+        "/api/auth/me"
+      ]
+    }
+  ],
+  "errors": [],
+  "failures": [],
+  "apiHeaders": [
+    {
+      "path": "/api/store/categories",
+      "edge": "HIT",
+      "cache": "HIT",
+      "cc": "public, max-age=0, must-revalidate"
+    },
+    {
+      "path": "/api/store/promos",
+      "edge": "MISS",
+      "cache": "MISS",
+      "cc": "public, max-age=0, must-revalidate"
+    },
+    {
+      "path": "/api/store/products",
+      "edge": "MISS",
+      "cache": "MISS",
+      "cc": "public, max-age=0, must-revalidate"
+    },
+    {
+      "path": "/api/store/products/a4-dot-grid-notebook",
+      "edge": "MISS",
+      "cache": "MISS",
+      "cc": "public, max-age=0, must-revalidate"
+    },
+    {
+      "path": "/api/store/products/a4-sketchbook",
+      "edge": "MISS",
+      "cache": "MISS",
+      "cc": "public, max-age=0, must-revalidate"
+    },
+    {
+      "path": "/api/store/products",
+      "edge": "HIT",
+      "cache": "HIT",
+      "cc": "public, max-age=0, must-revalidate"
+    },
+    {
+      "path": "/api/store/categories",
+      "edge": "HIT",
+      "cache": "HIT",
+      "cc": "public, max-age=0, must-revalidate"
+    },
+    {
+      "path": "/api/store/promos",
+      "edge": "HIT",
+      "cache": "HIT",
+      "cc": "public, max-age=0, must-revalidate"
+    }
+  ]
+}

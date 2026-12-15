@@ -137,6 +137,14 @@ Security
   PASS  X-Frame-Options is DENY
   PASS  Referrer-Policy is set
 
+Public cache policy
+  PASS  public storefront reads advertise the browser revalidation policy
+  PASS  public storefront reads carry security headers on a cache miss
+  PASS  a public storefront read misses the edge cache before it is stored and hits after
+  PASS  a failed public read is not cached
+  PASS  the current-session read is never stored by a shared cache
+  PASS  an admin read is never stored by a shared cache
+
 Customer accounts
   PASS  register creates an account with 201
   PASS  register sets a session cookie
@@ -271,4 +279,5 @@ Overview figures reconcile with saved orders
   PASS  overview unique customers match normalized order emails
   PASS  temporary bundle and variant products are deactivated
 
-224 passed, 0 failed
+230 passed, 0 failed
+EXIT:0

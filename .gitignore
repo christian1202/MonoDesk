@@ -23,3 +23,5 @@ docs/evidence/video/.work/
 # editor / OS noise
 .DS_Store
 *.log
+# evidence logs are part of the public verification trail
+!docs/evidence/*.log

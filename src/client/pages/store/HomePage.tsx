@@ -17,7 +17,7 @@ import {
   SectionHeading,
   Skeleton,
 } from "../../components/ui";
-import { api } from "../../lib/api";
+import { api, readStoreCache } from "../../lib/api";
 import { useCart } from "../../lib/cart";
 import { formatCentavos } from "../../lib/format";
 
@@ -47,8 +47,14 @@ const CARD_INTERACTIVE = cx(
 
 export function HomePage() {
   const { add } = useCart();
-  const [catalog, setCatalog] = useState<{ categories: StoreCategory[]; products: StoreProduct[] } | null>(null);
-  const [promos, setPromos] = useState<PublicPromo[]>([]);
+  const [catalog, setCatalog] = useState<{ categories: StoreCategory[]; products: StoreProduct[] } | null>(() => {
+    const categories = readStoreCache<{ categories: StoreCategory[] }>("/api/store/categories")?.categories;
+    const products = readStoreCache<{ products: StoreProduct[] }>("/api/store/products")?.products;
+    return categories && products ? { categories, products } : null;
+  });
+  const [promos, setPromos] = useState<PublicPromo[]>(
+    () => readStoreCache<{ promos: PublicPromo[] }>("/api/store/promos")?.promos ?? [],
+  );
   const [error, setError] = useState<unknown>(null);
   const [attempt, setAttempt] = useState(0);
 

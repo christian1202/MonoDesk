@@ -2,21 +2,22 @@
 
 Everything in this folder was produced by running the application in this repository against a real D1 database, locally and on Cloudflare. Nothing is a mock-up.
 
-The deployed instance is <https://monodesk.flowcheck.workers.dev>; `test-log.txt` sections 8, 12 and 13 record the deploys and the post-deploy checks against that origin, and `live/` holds the captures taken from it.
+The deployed instance is <https://monodesk.flowcheck.workers.dev>; `test-log.txt` sections 8, 12, 13 and 14 record the deploys and the post-deploy checks against that origin, and `live/` holds the captures taken from it.
 
 | Artifact | What it proves | Reproduce with |
 | --- | --- | --- |
 | `acceptance-test-log.md` | Pass, Fail or Not tested for each of the ten assessment checks, with its evidence | follow `docs/manual-testing.md`; the automated evidence is cited in each row |
 | `../manual-testing.md` | The manual-testing method and a step-by-step walkthrough for each of the ten checks, including the bug-report format | read `docs/manual-testing.md` |
-| `api-test-log.txt` | 224 API acceptance checks pass against a live dev server | `npm run test:api` (with `npm run dev` running) |
+| `api-test-log.txt` | 230 API acceptance checks pass against a live dev server | `npm run test:api` (with `npm run dev` running) |
 | `load-test-log.txt` | 1,000 concurrent reads (all 200, 0 errors) and an oversell race (3 of 10 win) | `npm run test:load` (with `npm run dev` running) |
 | `admin-nav-performance.json` | Live admin navigation before and after the shell fix: 379-1,040 ms heading times and 1-2 session re-checks per click before, 65-134 ms and zero session re-checks after | Playwright against the deployed origin; method and raw timings are in the file and transcribed in `test-log.txt` section 8 |
-| `test-log.txt` | The full verification transcript: typecheck, production build, API suite, UI sweep, load probe, deploy packaging, live checks, live admin-navigation timings, the latest assessment polish pass in section 12, and the mobile/tablet responsive pass in section 13 | the commands in that file |
+| `rating-picker-probe.log`, `performance-probe.log`, `cache-invalidation-probe.log`, `cross-tab-cache-probe.log`, `live-rating-performance.log` | Star-picker interaction, local and live in-app navigation timings, cache headers, and cache invalidation after admin writes and across tabs | Playwright probes against the local dev server and the deployed origin; transcribed in `test-log.txt` section 14 |
+| `test-log.txt` | The full verification transcript: typecheck, production build, API suite, UI sweep, load probe, deploy packaging, live checks, live admin-navigation timings, the latest assessment polish pass in section 12, the mobile/tablet responsive pass in section 13, and the star-rating and layered-caching performance pass in section 14 | the commands in that file |
 | `ui-report.json` | Machine-readable UI sweep: per-route overflow, clipped controls, undersized taps, console errors, password/registration/international checkout checks, header icon, Google Maps, admin skeleton, inline order processing, variants/bundles, overview alerts and chart, pagination/export, guest cancellation, the return lifecycle, and responsive shell checks (header mode and single-line desktop nav, scrollable menu links, exact footer columns, single sort control, aligned and stacked card actions, review empty state, payment columns, admin nav rows and overflow) | `npm run test:ui` |
 | `screenshots/` | Every storefront, account and admin screen at 390 px, 768 px and 1280 px | `npm run test:ui` |
 | `public/images/products/` | The catalogue art: 264 deterministic WebP renders (88 base product entries x 3 views; the two bundles reuse component photographs) | `python3 scripts/render-products.py` |
 | `video/monodesk-demo.mp4` | The end-to-end walkthrough (desktop + mobile) | `npm run evidence:video` then `npm run evidence:mp4` |
-| `live/` | 52 captures of the deployed Worker at <https://monodesk.flowcheck.workers.dev> (home, catalogue, product with reviews, the variant and bundle pages at 1280 and 390 px, login, register, checkout with promo or a Google Maps link, the redesigned order confirmation at 1280 and 390 px, Track an order empty/result/cancelled at 1280 and 390 px, the mobile/tablet responsive shell at 390, 768 and 1024 px (open menus, the 1024 header, the 768 checkout payment grid, the 768 admin card lists), Terms, the account page, admin sign-in with its simulation notice, admin overview with alerts and the 14-day sales chart at 1280 and 390 px, admin products with pagination/export, the admin delete-guard offer, admin orders with the Payment column, admin returns, admin promos/reviews, and the admin order detail with its timeline and map link) | open the live URL; the checks are transcribed in `test-log.txt` sections 8, 12 and 13 |
+| `live/` | 55 captures of the deployed Worker at <https://monodesk.flowcheck.workers.dev> (home, catalogue, product with reviews, the variant and bundle pages at 1280 and 390 px, login, register, checkout with promo or a Google Maps link, the redesigned order confirmation at 1280 and 390 px, Track an order empty/result/cancelled at 1280 and 390 px, the mobile/tablet responsive shell at 390, 768 and 1024 px (open menus, the 1024 header, the 768 checkout payment grid, the 768 admin card lists), Terms, the account page, admin sign-in with its simulation notice, admin overview with alerts and the 14-day sales chart at 1280 and 390 px, admin products with pagination/export, the admin delete-guard offer, admin orders with the Payment column, admin returns, admin promos/reviews, the admin order detail with its timeline and map link, and the live Google Play-style rating picker at 390, 768 and 1280 px plus refreshed product-review captures) | open the live URL; the checks are transcribed in `test-log.txt` sections 8, 12, 13 and 14 |
 
 ## api-test-log.txt
 
@@ -42,8 +43,19 @@ The full stdout of `scripts/test-api.ts`, which drives the real HTTP API with `f
 - admin operations: overview sales series/alerts/returns fields, order and product pagination and filters, CSV export headers/BOM/escaping, product export;
 - guest order tracking: matching details `200`, wrong email `404`, another customer `404`;
 - security: cross-origin POST `403`, brute-force `429` with retry-after, JSON 404, CSP and `X-Frame-Options` headers.
+- public cache policy: public JSON uses `public, max-age=0, must-revalidate`, security headers are present on edge misses, the first read is `x-edge-cache: MISS` and the second `HIT` with the same body, and failed public reads plus `/api/auth/me` and `/api/admin/overview` are `no-store`.
 
-The last run ends with `224 passed, 0 failed`.
+The last run ends with `230 passed, 0 failed`.
+
+## Rating and performance probes
+
+These logs cover the star-picker control and the caching work; the same results are in `test-log.txt` section 14.
+
+- `rating-picker-probe.log` - Chromium at 390 and 1280 px: the picker starts at 5, hovering star 3 fills three, clicking 2 selects 2, ArrowRight selects 3, the focus ring is visible and there are no console errors.
+- `performance-probe.log` - local dev server: cold home load 755 ms; cache-only in-app home to products 29 ms and repeat 67 ms (0 API calls); first product click 251 ms with one product request; after hover prefetch 86 ms with 0 API calls; warm reload 692 ms; store reads report `x-edge-cache` MISS then HIT.
+- `cache-invalidation-probe.log` - categories go MISS then HIT; an admin-created category makes the next public read a MISS with the new data and the following read a HIT; deletion likewise; `/api/auth/me` and `/api/admin/overview` are `no-store`; CSP and `X-Frame-Options` are present on hits and misses.
+- `cross-tab-cache-probe.log` - after the second tab signs in (a non-GET), the first tab's next in-app catalogue navigation refetches promos, categories and products.
+- `live-rating-performance.log` - the deployed origin: picker behavior at 390, 768 and 1280 px; HTML revalidates, hashed assets cache for a year, product images for 30 days with stale-while-revalidate, public APIs go MISS then HIT, auth is `no-store`; in-app navigation 21-66 ms with no API calls, prefetched product open 61 ms, first product click 223 ms, warm reload 707 ms, cold load 1,365 ms.
 
 ## ui-report.json and screenshots
 
@@ -68,7 +80,7 @@ At desktop width the sweep exercises the new release end to end. A variant produ
 1. **Desktop, 1280 x 800** - chapter cards between segments: home page, catalogue filtering across 88 products, a product page with its three-view gallery, the server-side cart, signing in to an account, a pre-filled checkout, the confirmation, order history plus guest tracking, admin login, the KPI dashboard, a product price edit reflected on the storefront, the order lifecycle, the customer list, and the closing card. The price edit is reverted at the end so the seed data is left as it was.
 2. **Mobile, 390 x 844** - the phone menu, the two-column catalogue, a product page, sign-in and the account page, order tracking, and the stacked admin cards.
 
-The assembled cut is **3 min 53 s at 1280x800, 5.6 MB** - inside the 3-5 minute brief. It predates the reviews, promo-code and Terms changes, the admin UX round (header icons, Google Maps links, skeletons and inline order actions), the admin performance and account-page redesign, the variants/bundles/returns release, the assessment polish pass (the redesigned confirmation and Track an order pages), and the mobile/tablet responsive pass (header menu, product-card actions, checkout payment grid and admin card layout), so those screens are proven by `ui-report.json`, `screenshots/`, `api-test-log.txt`, `test-log.txt` and the live captures instead. The raw `.webm` recordings are intermediate and git-ignored; `npm run evidence:mp4` rebuilds the MP4 from them, padding the mobile clip onto the desktop canvas and speeding up only if the total would exceed the brief.
+The assembled cut is **3 min 53 s at 1280x800, 5.6 MB** - inside the 3-5 minute brief. It predates the reviews, promo-code and Terms changes, the admin UX round (header icons, Google Maps links, skeletons and inline order actions), the admin performance and account-page redesign, the variants/bundles/returns release, the assessment polish pass (the redesigned confirmation and Track an order pages), and the mobile/tablet responsive pass (header menu, product-card actions, checkout payment grid and admin card layout), and the rating-picker and layered-caching performance pass, so those screens are proven by `ui-report.json`, `screenshots/`, `api-test-log.txt`, `test-log.txt` and the live captures instead. The raw `.webm` recordings are intermediate and git-ignored; `npm run evidence:mp4` rebuilds the MP4 from them, padding the mobile clip onto the desktop canvas and speeding up only if the total would exceed the brief.
 
 ## How the brief's checks map to evidence
 
@@ -89,6 +101,7 @@ The assembled cut is **3 min 53 s at 1280x800, 5.6 MB** - inside the 3-5 minute 
 | + | International delivery and phone numbers | `api-test-log.txt` (international customers), `ui-report.json` (US/GB registration, US checkout), `1280-checkout.png` |
 | + | Every product has three matching views, browsable on the product page | `api-test-log.txt` (gallery), `1280-products-brass-task-lamp.png`, `video` chapter 2 |
 | + | Star ratings, reviews and sold counts per product | `api-test-log.txt` (reviews), `ui-report.json` (review publish check), `1280-products-brass-task-lamp.png` |
+| + | Google Play-style rating picker and layered storefront caching | `rating-picker-probe.log`, `performance-probe.log`, `live-rating-performance.log`, `test-log.txt` section 14, `live-390-rating-picker.png` |
 | + | Promo codes verified server-side, applied atomically, admin-managed | `api-test-log.txt` (promos), `ui-report.json` (promo check), `1280-checkout.png`, `1280-admin-promos.png` |
 | + | Terms & Conditions page | `390-terms.png`, `1280-terms.png`, `768-terms.png` |
 | + | Holds 1,000 concurrent shoppers; no oversell under a race | `load-test-log.txt` |

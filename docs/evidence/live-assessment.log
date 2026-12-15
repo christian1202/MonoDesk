@@ -1,0 +1,89 @@
+{
+  "home": {
+    "status": 200,
+    "csp": true,
+    "xfo": "DENY",
+    "mainJs": true,
+    "css": true
+  },
+  "adminLogin": {
+    "simulated": true,
+    "notSuitable": true,
+    "demoCredsShown": false
+  },
+  "overview": {
+    "statLabels": {
+      "total sales": true,
+      "total orders": true,
+      "pending orders": true,
+      "completed orders": true,
+      "total products": true,
+      "total customers": true
+    },
+    "chartLabel": "Daily sales for the last 14 days: PHP 395.00 in 1 order. Peak day Dec 15 at PHP 395.00.",
+    "bars": 14,
+    "alertCards": 3
+  },
+  "adminOrders": {
+    "paymentHeader": true,
+    "paymentCells": [
+      "Cash on Delivery"
+    ],
+    "orderCount": 1,
+    "pageText": true
+  },
+  "order7": {
+    "status": "Confirmed",
+    "timeline": 2,
+    "orderNumber": "ORD-20261214-ABS9"
+  },
+  "deleteGuard": {
+    "rowFound": true,
+    "warning": {
+      "shown": true,
+      "markInactive": true
+    },
+    "productStillLive": true
+  },
+  "productCards": {
+    "cards": 89,
+    "viewDetails": 89,
+    "addButtons": 84
+  },
+  "stockBefore": {
+    "stock": 30
+  },
+  "orderNumber": "ORD-20261215-U9CT",
+  "confirmation": {
+    "h1": "Thank you, Live.",
+    "emailClaim": false,
+    "orderNumberVisible": true,
+    "headings": [
+      "Order summary",
+      "Delivery details",
+      "What happens next",
+      "Order timeline"
+    ],
+    "payment": true
+  },
+  "trackEmpty": {
+    "hasForm": true,
+    "findHeading": true,
+    "guidance": true,
+    "whereToFind": true,
+    "aside": 2
+  },
+  "trackResult": {
+    "progress": 5,
+    "timeline": 1,
+    "manage": true,
+    "returnCard": true
+  },
+  "cancel": true,
+  "stockAfter": {
+    "stock": 30
+  },
+  "email": "live-assess-1797304881721@example.com",
+  "failures": []
+}
+RESULT PASSED

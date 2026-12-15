@@ -1,0 +1,79 @@
+{
+  "steps": [
+    {
+      "step": "admin-login",
+      "status": 200,
+      "cookie": "present"
+    },
+    {
+      "step": "categories-first",
+      "status": 200,
+      "edge": "MISS",
+      "cache": "MISS",
+      "cc": "public, max-age=0, must-revalidate",
+      "hasProbe": false,
+      "xfo": "DENY",
+      "csp": true
+    },
+    {
+      "step": "categories-second",
+      "status": 200,
+      "edge": "HIT",
+      "cache": "HIT",
+      "cc": "public, max-age=0, must-revalidate",
+      "hasProbe": false,
+      "xfo": "DENY",
+      "csp": true
+    },
+    {
+      "step": "create-category",
+      "status": 201,
+      "id": 5
+    },
+    {
+      "step": "categories-after-create",
+      "status": 200,
+      "edge": "MISS",
+      "cache": "MISS",
+      "cc": "public, max-age=0, must-revalidate",
+      "hasProbe": true,
+      "xfo": "DENY",
+      "csp": true
+    },
+    {
+      "step": "categories-after-create-again",
+      "status": 200,
+      "edge": "HIT",
+      "cache": "HIT",
+      "cc": "public, max-age=0, must-revalidate",
+      "hasProbe": true,
+      "xfo": "DENY",
+      "csp": true
+    },
+    {
+      "step": "delete-category",
+      "status": 200
+    },
+    {
+      "step": "categories-after-delete",
+      "status": 200,
+      "edge": "MISS",
+      "cache": "MISS",
+      "cc": "public, max-age=0, must-revalidate",
+      "hasProbe": false,
+      "xfo": "DENY",
+      "csp": true
+    },
+    {
+      "step": "auth-me",
+      "status": 200,
+      "cc": "no-store"
+    },
+    {
+      "step": "admin-overview",
+      "status": 200,
+      "cc": "no-store"
+    }
+  ],
+  "failures": []
+}

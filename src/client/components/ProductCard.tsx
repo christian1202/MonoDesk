@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import type { StoreProduct } from "../../shared/dto";
+import { prefetchStorePath } from "../lib/api";
 import { formatCentavos } from "../lib/format";
 import { StarRating } from "./StarRating";
 import { Button } from "./ui";
@@ -15,6 +16,7 @@ const CARD_LINK_BUTTON =
 
 export function ProductCard({ product, onAdd, eager = false }: ProductCardProps) {
   const lowStock = product.inStock && product.stock <= 5;
+  const prefetch = () => prefetchStorePath("/api/store/products/" + encodeURIComponent(product.slug));
 
   return (
     <article className="group flex h-full flex-col">
@@ -23,6 +25,8 @@ export function ProductCard({ product, onAdd, eager = false }: ProductCardProps)
         className="block overflow-hidden rounded-surface border border-line bg-paper-deep"
         tabIndex={-1}
         aria-hidden="true"
+        onPointerEnter={prefetch}
+        onPointerDown={prefetch}
       >
         <img
           src={product.imageUrl}
@@ -45,7 +49,13 @@ export function ProductCard({ product, onAdd, eager = false }: ProductCardProps)
           ) : null}
         </p>
         <h3 className="font-display text-lg leading-snug">
-          <Link to={"/products/" + product.slug} className="hover:text-accent">
+          <Link
+            to={"/products/" + product.slug}
+            className="hover:text-accent"
+            onPointerEnter={prefetch}
+            onPointerDown={prefetch}
+            onFocus={prefetch}
+          >
             {product.name}
           </Link>
         </h3>
@@ -73,6 +83,9 @@ export function ProductCard({ product, onAdd, eager = false }: ProductCardProps)
             <Link
               to={"/products/" + product.slug}
               aria-label={"View details for " + product.name}
+              onPointerEnter={prefetch}
+              onPointerDown={prefetch}
+              onFocus={prefetch}
               className="inline-flex min-h-11 items-center justify-center rounded-control px-2 text-[11px] uppercase tracking-[0.14em] text-ink-soft underline underline-offset-4 transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent/25 lg:min-h-0 lg:py-1.5 xl:flex-1"
             >
               View details
@@ -83,6 +96,9 @@ export function ProductCard({ product, onAdd, eager = false }: ProductCardProps)
                   to={"/products/" + product.slug}
                   className={CARD_LINK_BUTTON + " w-full xl:w-auto xl:flex-1"}
                   aria-label={"Choose options for " + product.name}
+                  onPointerEnter={prefetch}
+                  onPointerDown={prefetch}
+                  onFocus={prefetch}
                 >
                   Choose options
                 </Link>

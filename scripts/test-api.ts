@@ -19,6 +19,7 @@ interface CallResult {
   contentType: string | null;
   contentDisposition: string | null;
   rawText: string;
+  headers: Headers;
 }
 
 let passed = 0;
@@ -72,6 +73,7 @@ async function call(
     contentType: response.headers.get("content-type"),
     contentDisposition: response.headers.get("content-disposition"),
     rawText: text,
+    headers: response.headers,
   };
 }
 
@@ -753,6 +755,56 @@ async function main(): Promise<void> {
   check("CSP header is present", (headersProbe.headers.get("content-security-policy") ?? "").includes("default-src 'self'"), headersProbe.headers.get("content-security-policy"));
   check("X-Frame-Options is DENY", headersProbe.headers.get("x-frame-options") === "DENY");
   check("Referrer-Policy is set", headersProbe.headers.get("referrer-policy") === "strict-origin-when-cross-origin");
+
+  console.log("\nPublic cache policy");
+  const cacheNonce = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const cacheQuery = "qa-cache-" + cacheNonce;
+  const publicFirst = await call("GET", "/api/store/products?q=" + encodeURIComponent(cacheQuery));
+  const publicSecond = await call("GET", "/api/store/products?q=" + encodeURIComponent(cacheQuery));
+  const publicCachePolicy = "public, max-age=0, must-revalidate";
+  check(
+    "public storefront reads advertise the browser revalidation policy",
+    publicFirst.status === 200 && publicFirst.headers.get("cache-control") === publicCachePolicy,
+    { status: publicFirst.status, cacheControl: publicFirst.headers.get("cache-control") },
+  );
+  check(
+    "public storefront reads carry security headers on a cache miss",
+    (publicFirst.headers.get("content-security-policy") ?? "").includes("default-src 'self'") &&
+      publicFirst.headers.get("x-frame-options") === "DENY",
+    { xFrameOptions: publicFirst.headers.get("x-frame-options") },
+  );
+  check(
+    "a public storefront read misses the edge cache before it is stored and hits after",
+    publicFirst.headers.get("x-edge-cache") === "MISS" &&
+      publicSecond.headers.get("x-edge-cache") === "HIT" &&
+      publicSecond.rawText === publicFirst.rawText,
+    {
+      first: publicFirst.headers.get("x-edge-cache"),
+      second: publicSecond.headers.get("x-edge-cache"),
+      firstCache: publicFirst.headers.get("x-cache"),
+      secondCache: publicSecond.headers.get("x-cache"),
+    },
+  );
+  const missingProduct = await call("GET", "/api/store/products/qa-missing-" + cacheNonce);
+  check(
+    "a failed public read is not cached",
+    missingProduct.status === 404 && missingProduct.headers.get("cache-control") === "no-store",
+    { status: missingProduct.status, cacheControl: missingProduct.headers.get("cache-control") },
+  );
+  const cacheAuthProbe = await call("GET", "/api/auth/me");
+  check(
+    "the current-session read is never stored by a shared cache",
+    cacheAuthProbe.status === 200 &&
+      cacheAuthProbe.body?.user === null &&
+      cacheAuthProbe.headers.get("cache-control") === "no-store",
+    { status: cacheAuthProbe.status, cacheControl: cacheAuthProbe.headers.get("cache-control") },
+  );
+  const cacheAdminProbe = await call("GET", "/api/admin/overview", { cookie });
+  check(
+    "an admin read is never stored by a shared cache",
+    cacheAdminProbe.status === 200 && cacheAdminProbe.headers.get("cache-control") === "no-store",
+    { status: cacheAdminProbe.status, cacheControl: cacheAdminProbe.headers.get("cache-control") },
+  );
 
 
   console.log("\nCustomer accounts");

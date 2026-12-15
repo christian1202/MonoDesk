@@ -1,0 +1,24 @@
+{
+  "orderNumber": "ORD-20261215-523T",
+  "afterOrder": {
+    "stored": "[]",
+    "cartLabel": "Cart, 0 items",
+    "confirmation": true,
+    "statusPending": true
+  },
+  "cartEmpty": true,
+  "errors": [],
+  "adminRow": {
+    "status": "Pending",
+    "totalCentavos": 8550,
+    "paymentMethod": "Cash on Delivery",
+    "customerEmail": "local-accept-1797305049233@example.com"
+  },
+  "adminDetail": {
+    "items": 1,
+    "events": 1,
+    "total": 8550
+  }
+}
+RESULT PASSED
+EXIT:0

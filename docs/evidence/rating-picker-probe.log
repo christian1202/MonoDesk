@@ -1,0 +1,73 @@
+{
+  "failures": [],
+  "widths": {
+    "390": {
+      "box": {
+        "x": 16,
+        "y": 458.8125,
+        "width": 236,
+        "height": 44
+      },
+      "initial": "5",
+      "initialFill": [
+        "currentColor",
+        "currentColor",
+        "currentColor",
+        "currentColor",
+        "currentColor"
+      ],
+      "hoverFill": [
+        "currentColor",
+        "currentColor",
+        "currentColor",
+        "none",
+        "none"
+      ],
+      "afterClick": "2",
+      "clickFill": [
+        "currentColor",
+        "currentColor",
+        "none",
+        "none",
+        "none"
+      ],
+      "afterArrow": "3",
+      "focusOutline": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, oklab(0.604801 0.0291237 0.0875729 / 0.35) 0px 0px 0px 3px, rgba(0, 0, 0, 0) 0px 0px 0px 0px",
+      "errors": []
+    },
+    "1280": {
+      "box": {
+        "x": 56.5,
+        "y": 480.71875,
+        "width": 236,
+        "height": 44
+      },
+      "initial": "5",
+      "initialFill": [
+        "currentColor",
+        "currentColor",
+        "currentColor",
+        "currentColor",
+        "currentColor"
+      ],
+      "hoverFill": [
+        "currentColor",
+        "currentColor",
+        "currentColor",
+        "none",
+        "none"
+      ],
+      "afterClick": "2",
+      "clickFill": [
+        "currentColor",
+        "currentColor",
+        "none",
+        "none",
+        "none"
+      ],
+      "afterArrow": "3",
+      "focusOutline": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, oklab(0.604801 0.0291237 0.0875729 / 0.35) 0px 0px 0px 3px, rgba(0, 0, 0, 0) 0px 0px 0px 0px",
+      "errors": []
+    }
+  }
+}

@@ -1,0 +1,227 @@
+{
+  "failures": [],
+  "errors": [],
+  "headers": {
+    "html": {
+      "status": 200,
+      "cc": "public, max-age=0, must-revalidate",
+      "assetPath": "/assets/index-DyKVEiif.js",
+      "cssPath": "/assets/index-DttZwN6o.css"
+    },
+    "asset": {
+      "status": 200,
+      "cc": "public, max-age=31536000, immutable"
+    },
+    "image": {
+      "status": 200,
+      "cc": "public, max-age=2592000, stale-while-revalidate=86400",
+      "cf": "HIT"
+    },
+    "apiProduct": [
+      {
+        "edge": "MISS",
+        "cache": "MISS",
+        "cc": "public, max-age=0, must-revalidate",
+        "status": 200
+      },
+      {
+        "edge": "HIT",
+        "cache": "HIT",
+        "cc": "public, max-age=0, must-revalidate",
+        "status": 200
+      }
+    ],
+    "authMe": {
+      "status": 200,
+      "cc": "no-store"
+    },
+    "adminOverview": {
+      "status": 401,
+      "cc": "no-store"
+    }
+  },
+  "rating": {
+    "390": {
+      "box": {
+        "x": 16,
+        "y": 230.8125,
+        "width": 236,
+        "height": 44
+      },
+      "initial": "5",
+      "initialFill": [
+        "currentColor",
+        "currentColor",
+        "currentColor",
+        "currentColor",
+        "currentColor"
+      ],
+      "hoverFill": [
+        "currentColor",
+        "currentColor",
+        "currentColor",
+        "none",
+        "none"
+      ],
+      "afterClick": "2",
+      "clickFill": [
+        "currentColor",
+        "currentColor",
+        "none",
+        "none",
+        "none"
+      ],
+      "afterArrow": "3",
+      "focusOutline": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, oklab(0.604801 0.0291237 0.0875729 / 0.35) 0px 0px 0px 3px, rgba(0, 0, 0, 0) 0px 0px 0px 0px"
+    },
+    "768": {
+      "box": {
+        "x": 24,
+        "y": 265.78125,
+        "width": 236,
+        "height": 44
+      },
+      "initial": "5",
+      "initialFill": [
+        "currentColor",
+        "currentColor",
+        "currentColor",
+        "currentColor",
+        "currentColor"
+      ],
+      "hoverFill": [
+        "currentColor",
+        "currentColor",
+        "currentColor",
+        "none",
+        "none"
+      ],
+      "afterClick": "2",
+      "clickFill": [
+        "currentColor",
+        "currentColor",
+        "none",
+        "none",
+        "none"
+      ],
+      "afterArrow": "3",
+      "focusOutline": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, oklab(0.604801 0.0291237 0.0875729 / 0.35) 0px 0px 0px 3px, rgba(0, 0, 0, 0) 0px 0px 0px 0px"
+    },
+    "1280": {
+      "box": {
+        "x": 56.5,
+        "y": 480.71875,
+        "width": 236,
+        "height": 44
+      },
+      "initial": "5",
+      "initialFill": [
+        "currentColor",
+        "currentColor",
+        "currentColor",
+        "currentColor",
+        "currentColor"
+      ],
+      "hoverFill": [
+        "currentColor",
+        "currentColor",
+        "currentColor",
+        "none",
+        "none"
+      ],
+      "afterClick": "2",
+      "clickFill": [
+        "currentColor",
+        "currentColor",
+        "none",
+        "none",
+        "none"
+      ],
+      "afterArrow": "3",
+      "focusOutline": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, oklab(0.604801 0.0291237 0.0875729 / 0.35) 0px 0px 0px 3px, rgba(0, 0, 0, 0) 0px 0px 0px 0px"
+    }
+  },
+  "perf": {
+    "steps": [
+      {
+        "label": "cold-full-load-home",
+        "ms": 1365,
+        "apis": [
+          "/api/store/categories",
+          "/api/store/promos",
+          "/api/store/products",
+          "/api/auth/me"
+        ],
+        "imageRequests": 5,
+        "uniqueImages": 5
+      },
+      {
+        "label": "inapp-home-to-products",
+        "ms": 21,
+        "apis": [],
+        "imageRequests": 0,
+        "uniqueImages": 0
+      },
+      {
+        "label": "inapp-products-to-product",
+        "ms": 223,
+        "apis": [
+          "/api/store/products/a4-dot-grid-notebook"
+        ],
+        "imageRequests": 20,
+        "uniqueImages": 20
+      },
+      {
+        "label": "inapp-back-to-products",
+        "ms": 53,
+        "apis": [],
+        "imageRequests": 2,
+        "uniqueImages": 2
+      },
+      {
+        "label": "inapp-products-to-product-after-hover",
+        "ms": 61,
+        "apis": [],
+        "imageRequests": 0,
+        "uniqueImages": 0
+      },
+      {
+        "label": "inapp-product-to-home-logo",
+        "ms": 40,
+        "apis": [],
+        "imageRequests": 2,
+        "uniqueImages": 2
+      },
+      {
+        "label": "inapp-home-to-products-repeat",
+        "ms": 66,
+        "apis": [],
+        "imageRequests": 0,
+        "uniqueImages": 0
+      },
+      {
+        "label": "inapp-products-to-home-repeat",
+        "ms": 56,
+        "apis": [],
+        "imageRequests": 0,
+        "uniqueImages": 0
+      },
+      {
+        "label": "warm-full-reload-home",
+        "ms": 707,
+        "apis": [
+          "/api/store/categories",
+          "/api/store/promos",
+          "/api/store/products",
+          "/api/auth/me"
+        ],
+        "imageRequests": 5,
+        "uniqueImages": 5
+      }
+    ],
+    "hoverPrefetchApis": [
+      "/api/store/products/a4-sketchbook"
+    ]
+  },
+  "timing": "2026-12-15T05:12:13.675Z"
+}

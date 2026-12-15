@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { HttpError } from "./lib/errors";
 import { originGuard, securityHeaders } from "./middleware/security";
+import { storefrontCache } from "./middleware/storefront-cache";
 import { withDb } from "./middleware/db";
 import { attachUser } from "./middleware/session";
 import { accountRoutes } from "./routes/account";
@@ -14,6 +15,7 @@ const app = new Hono<AppContext>();
 
 app.use("*", withDb);
 app.use("*", securityHeaders());
+app.use("/api/*", storefrontCache());
 app.use("/api/*", originGuard);
 app.use("/api/*", attachUser);
 

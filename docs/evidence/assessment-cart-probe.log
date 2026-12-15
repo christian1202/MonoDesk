@@ -1,0 +1,47 @@
+{
+  "emptyCheckout": {
+    "path": "/cart",
+    "emptyText": true,
+    "placeOrderButtons": 0
+  },
+  "cart": {
+    "beforeRefresh": {
+      "rowCount": 20,
+      "total32550": true,
+      "stored": [
+        [
+          "Graphite Rollerball Pen",
+          2
+        ],
+        [
+          "Sticky Note Trio",
+          1
+        ]
+      ]
+    },
+    "afterRefresh": {
+      "total32550": true,
+      "penQuantity": "2"
+    }
+  },
+  "failedSave": {
+    "path": "/checkout",
+    "cartChangedShown": true,
+    "reviewCartLink": true,
+    "cartStillPresent": true,
+    "stored": [
+      [
+        "Graphite Rollerball Pen",
+        2
+      ],
+      [
+        "Sticky Note Trio",
+        1
+      ]
+    ],
+    "priceBefore": 12000,
+    "priceRestored": true
+  },
+  "failures": []
+}
+RESULT PASSED
