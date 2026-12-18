@@ -34,7 +34,6 @@ One Cloudflare Worker serves both the React storefront and the JSON API from the
 17. [Security notes](#security-notes)
 18. [Limitations and deliberate deviations](#limitations-and-deliberate-deviations)
 19. [AI tool disclosure](#ai-tool-disclosure)
-20. [Repository and submission](#repository-and-submission)
 
 ---
 
@@ -563,11 +562,3 @@ The system is built to hold 1,000 concurrent shoppers on Cloudflare Workers with
 ## AI tool disclosure
 
 In line with the assessment's disclosure requirement: this application was built with the assistance of an AI coding agent (DeepSeek Harness). The agent scaffolded the repository and wrote the schema, services, routes, React pages, seed data, tests and evidence scripts under my direction; I reviewed the architecture, ran the verification, and made the product and design decisions. All code in `src/`, `migrations/` and `scripts/`, and the evidence in `docs/evidence/`, was produced and executed in this repository during the build and can be re-run with the scripts documented above. No third-party application code was copied in, and no third-party templates or tutorials were used: the layout and components were authored for this repository.
-
-## Repository and submission
-
-- **Source:** <https://github.com/christian1202/MonoDesk.git> (default branch `main`).
-- **Live demo:** <https://monodesk.flowcheck.workers.dev>; admin console at `/admin`.
-- **Demo credentials:** both logins are listed under [Demo credentials](#demo-credentials). The admin sign-in uses one assessment-only operator account with real password verification and a signed session cookie; it has no roles or multi-user account management and is not suitable for production. The credentials are fictional and only work against the seeded demo data.
-- **Submission:** send the repository link, live link and demo-video link to <admin@sales-cubetech.cloud> with the subject `Web Development Intern Assessment - Christian Jay Basinillo`, plus any access instructions. The demo video is also included in this repository at [`docs/evidence/video/monodesk-demo.mp4`](docs/evidence/video/monodesk-demo.mp4).
-- **No secrets or customer personal data:** no API keys, passwords or tokens are committed; copy `.dev.vars.example` to `.dev.vars` and fill in your own values locally, and set production secrets with `wrangler secret put`. The tracked seed and evidence use fictional customer names and addresses only.
