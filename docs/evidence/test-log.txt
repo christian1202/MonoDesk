@@ -14,9 +14,11 @@ Database        local D1: 4 categories, 90 products (88 base products + 2 bundle
                 3 promo codes, 132 fictional demo reviews, 1 demo customer
 Date            15 December 2026
 
-Latest round    Section 19 (assessment completion) is the latest verification
-                and covers the current release. Sections 1-18 record earlier
-                rounds and are kept as history.
+Latest round    Section 20 (demo re-record) is the latest verification and
+                re-records the walkthrough against the current UI. Section
+                19 covers the assessment-completion release (Worker version
+                1c7e4155-5dcc-4383-b1e6-aa39a2982a22). Sections 1-18 record
+                earlier rounds and are kept as history.
 
 1. Type checking
 ----------------
@@ -1384,9 +1386,75 @@ recorded as remaining gaps rather than regressions.
   sticky/hamburger changes. It is disclosed as such in README and the
   acceptance log; it was not re-recorded for this pass because the recording
   script still targets older UI copy and selectors, and current screens are
-  covered by the UI sweep, 79 screenshots and 64 live captures.
+  covered by the UI sweep, 79 screenshots and 64 live captures. The walkthrough
+  was re-recorded on 18 December 2026; see section 20.
 - No new schema or seed was written to the remote database. The admin list
   stays server-paginated on the standard list; the storefront catalogue grid
   still has no pagination or Service Worker, admin thumbnails remain plain
   img elements, and the entry script is 109.73 kB gzip against the 90 kB
   target. Deferred items from 17.5 still stand.
+
+20. Demo re-record (current UI walkthrough)
+-------------------------------------------
+
+20.1 What changed
+
+- scripts/record-demo.mjs was rewritten for the current UI. It removes stale
+  .webm files, clears intermediate output, records the desktop and mobile passes
+  in one Chromium run, and fails fast when a required state is missing (variant
+  button disabled until a choice, add-to-cart feedback, checkout order route,
+  admin PATCH responses, order detail status). Chapter cards are now responsive.
+  The desktop pass covers home, catalogue search/category/price sort, product
+  gallery and add, variant options, a bundle, the cart preview, customer login,
+  checkout and confirmation, account history and guest tracking, admin login,
+  overview, a Sticky Note Trio price/stock edit and storefront reflection, order
+  acceptance, customers and the closing card. The mobile pass covers the
+  storefront hamburger, catalogue, product add, customer login, guest tracking,
+  admin login, the admin hamburger open/close and stacked admin order/product
+  cards.
+- scripts/assemble-video.mjs comment now names the 390x844 mobile clip; the
+  assembly behaviour is unchanged (desktop canvas, mobile padded, speed-up only
+  above 290 s).
+- docs/evidence/video/monodesk-demo.mp4 was re-recorded on 18 December 2026.
+- README.md, docs/evidence/README.md and
+  docs/evidence/acceptance-test-log.md now describe the current-UI video and
+  its chapter list; the stale "predates the UI" caveat was removed. Section
+  19.4 keeps the history and points to this section.
+
+20.2 Local recording and assembly
+
+- Local setup: $XDG_CONFIG_HOME=$PWD/.cache/xdg WRANGLER_LOG_PATH=$PWD/.cache/wrangler
+  npm run db:reset -> exit 0 (Seed complete); dev server npm run dev with the
+  same env -> ready at http://localhost:5173.
+- $ npm run evidence:video -> EXIT:0. Desktop clip 1280x800, 25 fps, 182.72 s;
+  mobile clip 390x844, 25 fps, 76.96 s. Every inline assertion passed; the one
+  local order created for the walkthrough is ORD-20261218-TPQX, status Confirmed.
+- $ npm run evidence:mp4 -> EXIT:0. Part 1/2 desktop 182.7 s at 1280 px; part
+  2/2 mobile 77.0 s padded onto 1280x800. Total 259.7 s, below the 290 s target,
+  so no speed-up was applied. Output: H.264 1280x800, 30 fps, 259.700 s,
+  5,646,696 bytes (5.4 MB), bit_rate 171055.
+- ffprobe and two 16-frame contact sheets plus selected full-resolution key
+  frames were inspected: title card, home, catalogue filter/sort, gallery,
+  variant/bundle/cart states, login, checkout, confirmation, account/tracking,
+  admin overview, edit/restore, order detail, customers, responsive 390/768
+  shots and all mobile chapters are visible with no blank or broken segments.
+- After recording the local Sticky Note Trio was restored to priceCentavos 8550
+  and stock 50 (API check); no remote database was written.
+- Static checks after the script/docs edits: npm run format:check pass;
+  npm run lint 0 warnings / 0 errors on 119 files with 96 rules;
+  npm run typecheck exit 0 (worker, app, node); node --check scripts passed.
+
+20.3 Deployment and limits
+
+- No application source, API or schema changed, so no new deploy was made. The
+  live origin remains Worker version 1c7e4155-5dcc-4383-b1e6-aa39a2982a22 at
+  https://monodesk.flowcheck.workers.dev; protected live order #7
+  (ORD-20261214-ABS9, Confirmed) and review #134 were not touched.
+- The pure cart/cache suites, API 237 checks and UI sweep of section 19 were not
+  re-run because this pass changes only the demo script and documentation; the
+  local demo order ORD-20261218-TPQX is local-only evidence and was not seeded
+  remotely.
+- The video is a silent screen recording; narration is carried by the chapter
+  cards. Raw .webm recordings are git-ignored intermediates; re-recording
+  requires a running local dev server and a fresh seed so the stock and price
+  steps match the script.

@@ -9,7 +9,7 @@ import { resolve, join } from "node:path";
  *   node scripts/assemble-video.mjs
  *
  * - The desktop clip (1280x800) becomes the main track.
- * - The mobile clip (375x812) is scaled to 720 px tall and centred on the same
+ * - The mobile clip (390x844) is scaled to 720 px tall and centred on the same
  *   1280x800 canvas, so the two can be concatenated without a second re-encode.
  * - If the total runs longer than TARGET_SECONDS the whole thing is sped up just
  *   enough to land inside the 3-5 minute brief.

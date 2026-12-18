@@ -24,7 +24,7 @@ The test log required by the assessment (Pass / Fail / Not tested for each check
 
 - Real payment processing, refunds and email delivery are out of scope for the assessment. Payment methods are selections only; the confirmation page intentionally does not claim an email was sent.
 - Browser verification was run in Chromium only (Playwright); Firefox/Safari were not tested. No formal screen-reader audit was run.
-- The demo video [video/monodesk-demo.mp4](video/monodesk-demo.mp4) (3 min 53 s, recorded 14 December 2026) predates the latest UI polish, responsive image/cart-feedback pass and sticky admin hamburger. It still shows the assessment's required purchase and admin-management flow; current screens are covered by the UI sweep, the 79 screenshots and the 64 live captures.
+- The demo video [video/monodesk-demo.mp4](video/monodesk-demo.mp4) (4 min 20 s, recorded 18 December 2026) was re-recorded with the current UI. It shows the required purchase and admin-management flow, including variant options, a bundle, account and guest order tracking, admin product editing, order acceptance and the responsive hamburger navigation.
 - The load test in [load-test-log.txt](load-test-log.txt) was run on 15 December 2026 against the same checkout/stock write path: 1,000 concurrent reads all returned 200 with 0 errors, and the oversell race accepted exactly 3 of 10 orders for stock 3. Read-burst timing varied between runs with host load (97-368 req/s, p50 2.4-10.0 s), while the status, cache-hit and oversell results were identical.
 
 ## Reproduce

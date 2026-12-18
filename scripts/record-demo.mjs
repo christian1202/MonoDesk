@@ -1,10 +1,13 @@
 import pw from "playwright";
-import { mkdirSync } from "node:fs";
-import { resolve } from "node:path";
+import { mkdirSync, readdirSync, rmSync } from "node:fs";
+import { join, resolve } from "node:path";
 
 const BASE = process.env.BASE_URL ?? "http://localhost:5173";
 const DIR = resolve("docs/evidence/video");
 mkdirSync(DIR, { recursive: true });
+for (const name of readdirSync(DIR)) {
+  if (name.endsWith(".webm")) rmSync(join(DIR, name));
+}
 
 const ADMIN = {
   email: process.env.ADMIN_EMAIL ?? "admin@monodesk.demo",
@@ -15,6 +18,10 @@ const CUSTOMER = {
   password: process.env.CUSTOMER_PASSWORD ?? "DeskCustomer2026!",
 };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function assert(condition, message) {
+  if (!condition) throw new Error(message);
+}
 
 async function waitForUrl(page, pattern, label, timeout = 20000) {
   try {
@@ -28,10 +35,10 @@ function cardHtml(title, lines) {
   const html =
     '<!doctype html><html><head><meta charset="utf-8"><style>' +
     "html,body{margin:0;height:100%;background:#17181a;color:#f7f5f0;font-family:Georgia,'Times New Roman',serif;display:grid;place-items:center}" +
-    ".wrap{max-width:820px;padding:0 56px}" +
+    ".wrap{max-width:820px;padding:0 clamp(24px,6vw,56px)}" +
     ".eyebrow{font-family:system-ui,sans-serif;font-size:12px;letter-spacing:.28em;text-transform:uppercase;color:#a4783f;margin-bottom:22px}" +
-    "h1{font-size:52px;line-height:1.1;margin:0 0 20px;font-weight:400}" +
-    "p{font-family:system-ui,sans-serif;font-size:17px;line-height:1.6;color:#cdc6b6;margin:0}" +
+    "h1{font-size:clamp(30px,5vw,52px);line-height:1.1;margin:0 0 20px;font-weight:400}" +
+    "p{font-family:system-ui,sans-serif;font-size:clamp(14px,1.7vw,17px);line-height:1.6;color:#cdc6b6;margin:0}" +
     '</style></head><body><div class="wrap"><div class="eyebrow">MonoDesk</div><h1>' +
     title +
     "</h1><p>" +
@@ -51,10 +58,49 @@ async function scrollThrough(page, hold = 480) {
   await wait(300);
 }
 
-async function typeInto(page, selector, value, delay = 55) {
-  await page.click(selector);
-  await page.fill(selector, "");
-  await page.type(selector, value, { delay });
+async function typeInto(locator, value, delay = 55) {
+  await locator.click();
+  await locator.fill("");
+  await locator.pressSequentially(value, { delay });
+}
+
+async function waitForApi(page, match, action, timeout = 20000) {
+  const [response] = await Promise.all([page.waitForResponse((res) => res.ok() && match(res), { timeout }), action()]);
+  return response;
+}
+
+async function signIn(page, email, password, pattern, label) {
+  await typeInto(page.locator('input[name="email"]').first(), email, 40);
+  await typeInto(page.locator('input[name="password"]').first(), password, 40);
+  await Promise.all([waitForUrl(page, pattern, label, 15000), page.locator('form button[type="submit"]').click()]);
+}
+
+async function editStickyNote(page, price, stock) {
+  await page.goto(BASE + "/admin/products", { waitUntil: "networkidle" });
+  await wait(1400);
+  const search = page.getByRole("searchbox", { name: "Search products" });
+  await waitForApi(
+    page,
+    (res) => res.url().includes("/api/admin/products") && res.url().includes("q=Sticky"),
+    () => typeInto(search, "Sticky Note Trio", 25),
+  );
+  await wait(1200);
+  const row = page.locator("tbody tr", { hasText: "Sticky Note Trio" }).first();
+  await row.waitFor();
+  await row.getByRole("button", { name: "Edit", exact: true }).click();
+  const priceInput = page.locator("#price");
+  await priceInput.waitFor();
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  await wait(500);
+  await typeInto(priceInput, price, 35);
+  await page.locator("#stock").fill(stock);
+  await wait(700);
+  await waitForApi(
+    page,
+    (res) => /\/api\/admin\/products\/\d+$/.test(new URL(res.url()).pathname) && res.request().method() === "PATCH",
+    () => page.getByRole("button", { name: "Save changes" }).click(),
+  );
+  await wait(1600);
 }
 
 async function recordDesktop(browser) {
@@ -81,29 +127,34 @@ async function recordDesktop(browser) {
   await scrollThrough(page, 620);
 
   await showCard(
-    "1 - Browsing 88 products",
-    "Search, category filter and price sort across four shelves. Filtering and aggregation run in SQL, not in the browser.",
+    "1 - Browsing 90 products",
+    "Search, category filter and price sort across the catalogue. Filtering and aggregation run in SQL, not in the browser.",
     2400,
   );
   await page.goto(BASE + "/products", { waitUntil: "networkidle" });
   await wait(1800);
-  const searchResponse = page.waitForResponse(
+  const search = page.getByRole("searchbox", { name: "Search products" });
+  await waitForApi(
+    page,
     (res) => res.url().includes("/api/store/products") && res.url().includes("q=pen"),
+    () => typeInto(search, "pen", 150),
   );
-  await typeInto(page, 'input[type="search"]', "pen", 150);
-  await searchResponse;
   await wait(2000);
-  const categoryResponse = page.waitForResponse(
+  await waitForApi(
+    page,
     (res) => res.url().includes("/api/store/products") && res.url().includes("category=writing-tools"),
+    () =>
+      page
+        .getByRole("button", { name: /Writing Tools/ })
+        .first()
+        .click(),
   );
-  await page.getByRole("button", { name: "Writing Tools" }).first().click();
-  await categoryResponse;
   await wait(1600);
-  const sortResponse = page.waitForResponse(
+  await waitForApi(
+    page,
     (res) => res.url().includes("/api/store/products") && res.url().includes("sort=price_asc"),
+    () => page.selectOption("#sort", "price_asc"),
   );
-  await page.selectOption("select", "price_asc");
-  await sortResponse;
   await wait(1800);
   await page.goto(BASE + "/products", { waitUntil: "networkidle" });
   await wait(1400);
@@ -116,131 +167,156 @@ async function recordDesktop(browser) {
   await page.goto(BASE + "/products/contour-mechanical-pencil", { waitUntil: "networkidle" });
   await wait(2200);
   await page
-    .getByRole("button", { name: /^View 2/ })
+    .getByRole("button", { name: /^View 2:/ })
     .first()
-    .click()
-    .catch(() => {});
-  await wait(1500);
+    .click();
+  await wait(1400);
   await page
-    .getByRole("button", { name: /^View 3/ })
+    .getByRole("button", { name: /^View 3:/ })
     .first()
-    .click()
-    .catch(() => {});
-  await wait(1500);
+    .click();
+  await wait(1400);
   await page
-    .getByRole("button", { name: /^View 1/ })
+    .getByRole("button", { name: /^View 1:/ })
     .first()
-    .click()
-    .catch(() => {});
+    .click();
   await wait(900);
-  await scrollThrough(page, 420).catch(() => {});
+  await scrollThrough(page, 420);
   await page
-    .getByRole("button", { name: /add to cart/i })
+    .getByRole("button", { name: /^Add to cart$/ })
     .first()
     .click();
-  await wait(1500);
-  await page.goto(BASE + "/products/a5-dot-grid-notebook", { waitUntil: "networkidle" });
-  await wait(1500);
   await page
-    .getByRole("button", { name: /add to cart/i })
+    .getByText(/Added 1 × Contour Mechanical Pencil/)
     .first()
-    .click();
+    .waitFor();
   await wait(1500);
 
   await showCard(
-    "3 - The cart recalculates server-side",
+    "3 - Variant options",
+    "A product with options asks for a choice first: the button stays disabled and a hint explains why until one is selected.",
+    2200,
+  );
+  await page.goto(BASE + "/products/brass-pen-cup", { waitUntil: "networkidle" });
+  await wait(1800);
+  const choose = page.getByRole("button", { name: /^Choose an option/ }).first();
+  await choose.waitFor();
+  assert(await choose.isDisabled(), "Variant product primary action should start disabled");
+  const hint = page.locator("#add-to-cart-hint");
+  await hint.waitFor();
+  assert((await hint.textContent()).includes("Choose an option above"), "Variant hint is missing");
+  await page.locator('input[type="radio"][name="variant"]').first().check();
+  await wait(900);
+  const addVariant = page.getByRole("button", { name: /^Add to cart$/ }).first();
+  await addVariant.click();
+  await page
+    .getByText(/Added 1 × Brass Pen Cup/)
+    .first()
+    .waitFor();
+  await wait(1600);
+
+  await showCard(
+    "4 - Bundles and components",
+    "A bundle lists what is inside and adds as a single line that still carries its component count.",
+    2200,
+  );
+  await page.goto(BASE + "/products/writers-desk-set", { waitUntil: "networkidle" });
+  await wait(1800);
+  await page.locator("#bundle-contents-heading").waitFor();
+  await page
+    .getByRole("button", { name: /^Add to cart$/ })
+    .first()
+    .click();
+  await page
+    .getByText(/Added 1 × Writer's Desk Set/)
+    .first()
+    .waitFor();
+  await wait(1200);
+  await scrollThrough(page, 420);
+
+  await showCard(
+    "5 - The cart recalculates server-side",
     "Every change posts the cart to /api/store/cart/preview: stock, active status and price are re-checked, and money is integer centavos.",
     2400,
   );
   await page.goto(BASE + "/cart", { waitUntil: "networkidle" });
   await wait(2000);
-  const plus = page.getByRole("button", { name: /increase/i });
-  if (await plus.count()) {
-    await plus.first().click();
-    await wait(1500);
-  }
+  const plus = page.getByRole("button", { name: "Increase quantity" }).first();
+  await plus.waitFor();
+  await waitForApi(
+    page,
+    (res) => res.url().includes("/api/store/cart/preview"),
+    () => plus.click(),
+  );
+  await wait(1500);
   await scrollThrough(page, 400);
 
   await showCard(
-    "4 - Accounts are optional, not required",
+    "6 - Accounts are optional, not required",
     "Sign in to keep delivery details on file and to see order history. Guest checkout still works exactly as before.",
     2600,
   );
   await page.goto(BASE + "/login", { waitUntil: "networkidle" });
   await wait(1600);
-  await typeInto(page, 'input[name="email"]', CUSTOMER.email, 40);
-  await typeInto(page, 'input[name="password"]', CUSTOMER.password, 40);
-  await Promise.all([waitForUrl(page, /\/account/, "Customer sign-in", 15000), page.click('button[type="submit"]')]);
+  await signIn(page, CUSTOMER.email, CUSTOMER.password, /\/account/, "Customer sign-in");
   await wait(2400);
   await scrollThrough(page, 520);
 
   await showCard(
-    "5 - Checkout, pre-filled from the profile",
-    "The form arrives with the saved name, email and address; every field is still editable at checkout.",
+    "7 - Checkout, pre-filled from the profile",
+    "The form arrives with the saved name, email and address; every field is still editable at checkout. International orders offer bank transfer only.",
     2400,
   );
   await page.goto(BASE + "/checkout", { waitUntil: "networkidle" });
   await wait(2200);
-  // Show the international rule: a US delivery offers bank transfer only.
-  await page.selectOption('select[name="deliveryCountry"]', "US").catch(() => {});
+  await page.selectOption("#deliveryCountry", "US");
   await wait(2200);
-  await page.selectOption('select[name="deliveryCountry"]', "PH").catch(() => {});
+  const paymentRadios = page.locator('input[name="paymentMethod"]');
+  assert((await paymentRadios.count()) === 1, "International checkout should offer only bank transfer");
+  await page.selectOption("#deliveryCountry", "PH");
   await wait(1400);
-  await page
-    .getByText("E-Wallet", { exact: false })
-    .first()
-    .click()
-    .catch(() => {});
+  await page.getByRole("radio", { name: /E-Wallet/ }).check();
   await wait(900);
-  await page
-    .getByRole("button", { name: /place order/i })
-    .first()
-    .click();
+  await page.getByRole("button", { name: "Place order" }).click();
   await waitForUrl(page, /\/order\//, "Checkout", 20000);
   await wait(2600);
   await scrollThrough(page, 480);
   const orderUrl = page.url();
+  const orderNumber = (orderUrl.match(/order\/([A-Z0-9-]+)/) || [])[1] || "";
+  assert(orderNumber, "Could not read the order number from " + orderUrl);
 
   await showCard(
-    "6 - Order history and order tracking",
+    "8 - Order history and order tracking",
     "A signed-in order lands in the account history. Guests can track with the order number plus the email used at checkout.",
     2600,
   );
   await page.goto(BASE + "/account", { waitUntil: "networkidle" });
   await wait(2400);
   await scrollThrough(page, 520);
-  const orderNumber = (orderUrl.match(/order\/([A-Z0-9-]+)/) || [])[1] || "";
   await page.goto(BASE + "/track-order", { waitUntil: "networkidle" });
   await wait(1600);
-  if (orderNumber) {
-    await typeInto(page, 'input[id="orderNumber"]', orderNumber, 30);
-    await typeInto(page, "input#email", CUSTOMER.email, 30);
-    await page
-      .getByRole("button", { name: /^track$/i })
-      .first()
-      .click()
-      .catch(() => {});
-    await wait(2600);
-    await scrollThrough(page, 420);
-  }
+  await typeInto(page.locator("#orderNumber"), orderNumber, 30);
+  await typeInto(page.locator("input#email"), CUSTOMER.email, 30);
+  await waitForApi(
+    page,
+    (res) => res.url().includes("/api/store/orders/track"),
+    () => page.getByRole("button", { name: "Track", exact: true }).click(),
+  );
+  await wait(2600);
+  await scrollThrough(page, 420);
 
   await showCard(
-    "7 - The admin console",
+    "9 - The admin console",
     "Signed HttpOnly cookie, HMAC session, PBKDF2 password check. Every admin route is behind the same middleware.",
     2400,
   );
   await page.goto(BASE + "/admin/login", { waitUntil: "networkidle" });
   await wait(1500);
-  await typeInto(page, 'input[name="email"]', ADMIN.email, 40);
-  await typeInto(page, 'input[name="password"]', ADMIN.password, 40);
-  await Promise.all([
-    waitForUrl(page, /\/admin\/overview/, "Admin sign-in", 15000),
-    page.click('button[type="submit"]'),
-  ]);
+  await signIn(page, ADMIN.email, ADMIN.password, /\/admin\/overview/, "Admin sign-in");
   await wait(2600);
 
   await showCard(
-    "8 - Six numbers that matter",
+    "10 - Six numbers that matter",
     "Sales only count completed orders. Unique customers counts distinct normalised emails.",
     2200,
   );
@@ -249,86 +325,50 @@ async function recordDesktop(browser) {
   await scrollThrough(page, 460);
 
   await showCard(
-    "9 - Editing stock and price",
-    "Changes save to D1 and appear on the storefront immediately; orders already placed keep their snapshots.",
+    "11 - Editing a product's price and stock",
+    "Changes save to D1 and appear on the storefront immediately. Orders already placed keep their snapshots.",
     2400,
   );
-  await page.goto(BASE + "/admin/products", { waitUntil: "networkidle" });
-  await wait(2000);
-  const edit = page
-    .locator("tr", { hasText: "Sticky Note Trio" })
-    .first()
-    .getByRole("button", { name: /^edit$/i })
-    .first();
-  if (await edit.count()) {
-    await edit.click();
-    await wait(1300);
-    const price = page.locator("#price");
-    if (await price.count()) {
-      await price.fill("88.00");
-      await wait(700);
-    }
-    await page
-      .getByRole("button", { name: /save changes/i })
-      .first()
-      .click()
-      .catch(() => {});
-    await wait(2200);
-  }
+  await editStickyNote(page, "88.00", "4");
 
   await showCard(
-    "10 - The storefront after the edit",
-    "Same product, new price, no redeploy. The order placed earlier still shows the old price.",
+    "12 - The storefront after the edit",
+    "Same product, new price and a low-stock notice, no redeploy. The order placed earlier still shows the old price.",
     2200,
   );
   await page.goto(BASE + "/products/sticky-note-trio", { waitUntil: "networkidle" });
   await wait(2800);
-  await page.goto(BASE + "/admin/products", { waitUntil: "networkidle" });
-  await wait(1400);
-  const edit2 = page
-    .locator("tr", { hasText: "Sticky Note Trio" })
-    .first()
-    .getByRole("button", { name: /^edit$/i })
-    .first();
-  if (await edit2.count()) {
-    await edit2.click();
-    await wait(1100);
-    const price2 = page.locator("#price");
-    if (await price2.count()) await price2.fill("85.50");
-    await page
-      .getByRole("button", { name: /save changes/i })
-      .first()
-      .click()
-      .catch(() => {});
-    await wait(1500);
-  }
+  await editStickyNote(page, "85.50", "50");
 
   await showCard(
-    "11 - Order lifecycle",
+    "13 - Order lifecycle",
     "Only legal transitions are offered. Cancelling restores stock exactly once, inside a database trigger.",
     2400,
   );
   await page.goto(BASE + "/admin/orders", { waitUntil: "networkidle" });
   await wait(2200);
   const row = page.getByRole("link", { name: /ORD-/ }).first();
-  if (await row.count()) {
-    await row.click();
-    await wait(2400);
-    const confirm = page.getByRole("button", { name: /confirmed/i }).first();
-    if (await confirm.count()) {
-      await confirm.click();
-      await wait(2400);
-    }
-    await scrollThrough(page, 620);
-  }
+  await row.click();
+  await wait(2400);
+  const accept = page.getByRole("button", { name: "Accept order" }).first();
+  await accept.waitFor();
+  await waitForApi(
+    page,
+    (res) =>
+      res.request().method() === "PATCH" && /\/api\/admin\/orders\/\d+\/status$/.test(new URL(res.url()).pathname),
+    () => accept.click(),
+  );
+  await wait(2000);
+  await page.getByText("Confirmed", { exact: true }).first().waitFor();
+  await scrollThrough(page, 620);
 
   await page.goto(BASE + "/admin/customers", { waitUntil: "networkidle" });
   await wait(2400);
   await scrollThrough(page, 460);
 
   await showCard(
-    "12 - Responsive at phone, tablet and desktop",
-    "Desktop tables become stacked cards on phones; nothing overflows or clips.",
+    "14 - Responsive at phone, tablet and desktop",
+    "Desktop tables become stacked cards on phones; the admin bar stays pinned and becomes a hamburger menu. Nothing overflows or clips.",
     2400,
   );
   await page.goto(BASE + "/", { waitUntil: "networkidle" });
@@ -340,15 +380,15 @@ async function recordDesktop(browser) {
 
   await showCard(
     "MonoDesk - built for the CubeTech assessment",
-    "React + Vite + Tailwind on the client, Hono + Drizzle + D1 on the server, one Worker serving both.<br/>API acceptance checks pass; the UI sweep reports zero console errors.",
+    "React + Vite + Tailwind on the client, Hono + Drizzle + D1 on the server, one Worker serving both.<br/>237 API acceptance checks pass; the UI sweep reports zero console errors.",
     4200,
   );
 
   await context.close();
-  return await video.path();
+  return { path: await video.path(), orderNumber };
 }
 
-async function recordMobile(browser) {
+async function recordMobile(browser, orderNumber) {
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },
     isMobile: true,
@@ -359,46 +399,65 @@ async function recordMobile(browser) {
   const page = await context.newPage();
   const video = page.video();
 
-  await page.goto(BASE + "/", { waitUntil: "networkidle" });
+  await page.goto(
+    cardHtml(
+      "The same flows on a phone",
+      "Hamburger navigation, touch-friendly controls and responsive cards at 390 px.",
+    ),
+  );
   await wait(2400);
-  await page
-    .getByRole("button", { name: /menu/i })
-    .first()
-    .click()
-    .catch(() => {});
+
+  await page.goto(BASE + "/", { waitUntil: "networkidle" });
+  await wait(2200);
+  await page.getByRole("button", { name: "Open menu", exact: true }).click();
   await wait(1600);
-  await page.keyboard.press("Escape").catch(() => {});
+  await page.keyboard.press("Escape");
+  await wait(600);
   await scrollThrough(page, 360);
 
   await page.goto(BASE + "/products", { waitUntil: "networkidle" });
-  await wait(2000);
+  await wait(1800);
   await scrollThrough(page, 360);
 
   await page.goto(BASE + "/products/brass-task-lamp", { waitUntil: "networkidle" });
   await wait(1800);
+  await page
+    .getByRole("button", { name: /^Add to cart$/ })
+    .first()
+    .click();
+  await page
+    .getByText(/Added 1 × Brass Task Lamp/)
+    .first()
+    .waitFor();
+  await wait(900);
   await scrollThrough(page, 360);
 
   await page.goto(BASE + "/login", { waitUntil: "networkidle" });
   await wait(1500);
-  await typeInto(page, 'input[name="email"]', CUSTOMER.email, 25);
-  await typeInto(page, 'input[name="password"]', CUSTOMER.password, 25);
-  await Promise.all([waitForUrl(page, /\/account/, "Customer sign-in", 15000), page.click('button[type="submit"]')]);
+  await signIn(page, CUSTOMER.email, CUSTOMER.password, /\/account/, "Customer sign-in");
   await wait(2200);
   await scrollThrough(page, 400);
 
   await page.goto(BASE + "/track-order", { waitUntil: "networkidle" });
-  await wait(1800);
-  await scrollThrough(page, 360);
+  await wait(1600);
+  await typeInto(page.locator("#orderNumber"), orderNumber, 25);
+  await typeInto(page.locator("input#email"), CUSTOMER.email, 25);
+  await waitForApi(
+    page,
+    (res) => res.url().includes("/api/store/orders/track"),
+    () => page.getByRole("button", { name: "Track", exact: true }).click(),
+  );
+  await wait(2200);
+  await scrollThrough(page, 400);
 
   await page.goto(BASE + "/admin/login", { waitUntil: "networkidle" });
   await wait(1400);
-  await typeInto(page, 'input[name="email"]', ADMIN.email, 25);
-  await typeInto(page, 'input[name="password"]', ADMIN.password, 25);
-  await Promise.all([
-    waitForUrl(page, /\/admin\/overview/, "Admin sign-in", 15000),
-    page.click('button[type="submit"]'),
-  ]);
+  await signIn(page, ADMIN.email, ADMIN.password, /\/admin\/overview/, "Admin sign-in");
   await wait(2200);
+  await page.getByRole("button", { name: "Open admin menu", exact: true }).click();
+  await wait(1500);
+  await page.getByRole("button", { name: "Close admin menu", exact: true }).click();
+  await wait(700);
   await scrollThrough(page, 420);
 
   await page.goto(BASE + "/admin/orders", { waitUntil: "networkidle" });
@@ -415,7 +474,7 @@ async function recordMobile(browser) {
 
 const browser = await pw.chromium.launch();
 const desktop = await recordDesktop(browser);
-console.log("desktop:", desktop);
-const mobile = await recordMobile(browser);
+console.log("desktop:", desktop.path);
+const mobile = await recordMobile(browser, desktop.orderNumber);
 console.log("mobile:", mobile);
 await browser.close();
