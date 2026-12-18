@@ -11,9 +11,250 @@ const BASE = process.env.BASE_URL ?? "http://localhost:5173";
 const ADMIN_EMAIL = process.env.ADMIN_EMAIL ?? "admin@monodesk.demo";
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD ?? "MonoDeskDemo2026";
 
-interface CallResult {
+interface ValidationField {
+  path: string;
+}
+
+interface CartChange {
+  issue: string;
+}
+
+interface ApiError {
+  code: string;
+  message: string;
+  details: {
+    fields: ValidationField[];
+    changes: CartChange[];
+    allowed: string[];
+  };
+}
+
+interface ProductVariant {
+  id: number;
+  name: string;
+  finish: string;
+  material: string;
+  sku: string;
+  priceCentavos: number;
+  stock: number;
+  isActive: boolean;
+}
+
+interface BundleItem {
+  productId: number;
+  name: string;
+  quantity: number;
+}
+
+interface Review {
+  id: number;
+  rating: number;
+  authorName: string;
+  title: string;
+  body: string;
+}
+
+interface ReviewSummary {
+  count: number;
+  distribution: number[];
+}
+
+interface ProductReviews {
+  summary: ReviewSummary;
+}
+
+interface Product {
+  id: number;
+  slug: string;
+  name: string;
+  description: string;
+  images: string[];
+  imageUrl: string;
+  categorySlug: string;
+  priceCentavos: number;
+  stock: number;
+  inStock: boolean;
+  isActive: boolean;
+  isBundle: boolean;
+  hasVariants: boolean;
+  ratingAverage: number;
+  reviewCount: number;
+  soldCount: number;
+  variants: ProductVariant[];
+  bundleItems: BundleItem[];
+  reviews: ProductReviews;
+}
+
+interface Category {
+  id: number;
+  name: string;
+  slug: string;
+}
+
+interface Customer {
+  id: number;
+  name: string;
+  email: string;
+  contactNumber: string;
+  deliveryCountry: string;
+  deliveryAddress: string;
+}
+
+interface Admin {
+  email: string;
+}
+
+interface CartLine {
+  productId: number;
+  variantId: number | null;
+  variantName: string | null;
+  quantity: number;
+  unitPriceCentavos: number;
+  lineTotalCentavos: number;
+  stock: number;
+  issue: string | null;
+}
+
+interface Promo {
+  id: number;
+  code: string;
+  description: string;
+  kind: string;
+  value: number;
+  minSubtotalCentavos: number;
+  maxRedemptions: number | null;
+  redemptionCount: number;
+  isActive: boolean;
+  isPublic: boolean;
+}
+
+interface OrderItem {
+  productId: number;
+  variantId: number | null;
+  variantName: string | null;
+  productName: string;
+  quantity: number;
+  unitPriceCentavos: number;
+  lineTotalCentavos: number;
+}
+
+interface OrderEvent {
+  id: number;
+  status: string;
+  note: string | null;
+  isCustomerVisible: boolean;
+  createdAt: string;
+}
+
+interface ReturnRow {
+  id: number;
+  orderNumber: string;
+  status: string;
+  reason: string;
+  adminNote: string | null;
+  resolvedAt: string | null;
+  customerEmail: string;
+  itemCount: number;
+  totalCentavos: number;
+}
+
+interface OrderRow {
+  id: number;
+  orderNumber: string;
+  status: string;
+  customerName: string;
+  customerEmail: string;
+  deliveryCountry: string;
+  paymentMethod: string;
+  subtotalCentavos: number;
+  discountCentavos: number;
+  promoCode: string | null;
+  totalCentavos: number;
+  createdAt: string;
+}
+
+interface OrderDetail extends OrderRow {
+  availableStatuses: string[];
+  items: OrderItem[];
+  events: OrderEvent[];
+  latestReturn: ReturnRow | null;
+}
+
+interface CustomerRow {
+  email: string;
+  orderCount: number;
+}
+
+interface SalesDay {
+  date: string;
+  orderCount: number;
+  revenueCentavos: number;
+}
+
+interface PendingOrderPreview {
+  id: number;
+  orderNumber: string;
+  totalCentavos: number;
+  itemCount: number;
+  createdAt: string;
+}
+
+interface Overview {
+  totalProducts: number;
+  totalOrders: number;
+  pendingOrders: number;
+  completedOrders: number;
+  uniqueCustomers: number;
+  completedSalesCentavos: number;
+  salesSeries: SalesDay[];
+  lowStockThreshold: number;
+  lowStockCount: number;
+  lowStockProducts: Product[];
+  pendingOrderPreview: PendingOrderPreview[];
+  openReturns: number;
+  requestedReturns: number;
+}
+
+interface ApiBody {
+  error: ApiError;
+  ok: boolean;
+  resetUrl: string | null;
+  user: Customer | null;
+  admin: Admin;
+  categories: Category[];
+  category: Category;
+  products: Product[];
+  product: Product;
+  total: number;
+  lines: CartLine[];
+  hasIssues: boolean;
+  subtotalCentavos: number;
+  totalCentavos: number;
+  discountCentavos: number;
+  promo: Promo;
+  promoError: string;
+  order: OrderDetail;
+  orders: OrderRow[];
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  customers: CustomerRow[];
+  reviews: Review[];
+  review: Review;
+  promos: Promo[];
+  returns: ReturnRow[];
+  return: ReturnRow;
+  overview: Overview;
+}
+
+interface ReviewSubmissionResponse {
+  review: Review;
+  reviews: ProductReviews;
+}
+
+interface CallResult<TBody = ApiBody> {
   status: number;
-  body: any;
+  body: TBody;
   setCookies: string[];
   retryAfterSeconds: number | null;
   contentType: string | null;
@@ -47,11 +288,11 @@ function check(name: string, condition: boolean, detail?: unknown): void {
   }
 }
 
-async function call(
+async function call<TBody = ApiBody>(
   method: string,
   path: string,
   options: { body?: unknown; cookie?: string; origin?: string } = {},
-): Promise<CallResult> {
+): Promise<CallResult<TBody>> {
   const headers: Record<string, string> = {};
   if (options.body !== undefined) headers["content-type"] = "application/json";
   if (options.cookie) headers.cookie = options.cookie;
@@ -66,7 +307,7 @@ async function call(
   // Decode raw bytes with ignoreBOM so CSV exports keep their leading BOM for assertions.
   const buffer = await response.arrayBuffer();
   const text = new TextDecoder("utf-8", { ignoreBOM: true, fatal: false }).decode(buffer);
-  let body: any = null;
+  let body: unknown = null;
   try {
     body = text ? JSON.parse(text) : null;
   } catch {
@@ -76,7 +317,7 @@ async function call(
   const retryAfter = response.headers.get("retry-after");
   return {
     status: response.status,
-    body,
+    body: body as TBody,
     setCookies: readSetCookies(response.headers),
     retryAfterSeconds: retryAfter === null ? null : Number(retryAfter),
     contentType: response.headers.get("content-type"),
@@ -91,11 +332,15 @@ async function call(
  * inside one window would exhaust it, so a 429 waits out the advertised window once and
  * retries; the limiter itself is asserted separately in the security section.
  */
-function createOrder(args: { body: unknown; cookie?: string }): Promise<CallResult> {
-  return retryOnRateLimit(() => call("POST", "/api/store/orders", args), "order placement");
+function createOrder<TBody = ApiBody>(args: { body: unknown; cookie?: string }): Promise<CallResult<TBody>> {
+  return retryOnRateLimit(() => call<TBody>("POST", "/api/store/orders", args), "order placement");
 }
 
-async function retryOnRateLimit(run: () => Promise<CallResult>, label: string, attempts = 3): Promise<CallResult> {
+async function retryOnRateLimit<TBody = ApiBody>(
+  run: () => Promise<CallResult<TBody>>,
+  label: string,
+  attempts = 3,
+): Promise<CallResult<TBody>> {
   let result = await run();
   for (let attempt = 1; attempt < attempts && result.status === 429; attempt += 1) {
     const waitSeconds = Math.min(result.retryAfterSeconds ?? 60, 90);
@@ -124,8 +369,8 @@ function customerCookie(result: CallResult): string {
   return "";
 }
 
-async function productBySlug(slug: string): Promise<any> {
-  const result = await call("GET", `/api/store/products/${slug}`);
+async function productBySlug(slug: string): Promise<Product> {
+  const result = await call<{ product: Product }>("GET", `/api/store/products/${slug}`);
   return result.body?.product;
 }
 
@@ -144,10 +389,10 @@ async function main(): Promise<void> {
   check("product list is 200", all.status === 200);
   check(
     "only active products are listed",
-    all.body.products.every((product: any) => product.inStock === true || product.stock === 0),
+    all.body.products.every((product) => product.inStock === true || product.stock === 0),
     all.body.total,
   );
-  check("inactive product is hidden", !all.body.products.some((product: any) => product.slug === "oak-pen-tray"));
+  check("inactive product is hidden", !all.body.products.some((product) => product.slug === "oak-pen-tray"));
 
   const filtered = await call("GET", "/api/store/products?q=pen&category=writing-tools&sort=price_asc");
   check(
@@ -158,13 +403,12 @@ async function main(): Promise<void> {
   check(
     "sort=price_asc orders by price",
     filtered.body.products.every(
-      (product: any, index: number) =>
-        index === 0 || filtered.body.products[index - 1].priceCentavos <= product.priceCentavos,
+      (product, index) => index === 0 || filtered.body.products[index - 1]!.priceCentavos <= product.priceCentavos,
     ),
   );
 
   const lighting = await call("GET", "/api/store/products?category=lighting");
-  const lightingExpected = all.body.products.filter((product: any) => product.categorySlug === "lighting").length;
+  const lightingExpected = all.body.products.filter((product) => product.categorySlug === "lighting").length;
   check("category filter narrows to lighting", lightingExpected > 0 && lighting.body.total === lightingExpected, {
     lightingExpected,
     got: lighting.body.total,
@@ -211,7 +455,7 @@ async function main(): Promise<void> {
   });
   check(
     "duplicate lines merge into one line of 3",
-    mergedPreview.body.lines.length === 1 && mergedPreview.body.lines[0].quantity === 3,
+    mergedPreview.body.lines.length === 1 && mergedPreview.body.lines[0]!.quantity === 3,
     mergedPreview.body.lines,
   );
 
@@ -286,7 +530,7 @@ async function main(): Promise<void> {
   });
   check(
     "stale price returns 409",
-    priceMismatch.status === 409 && priceMismatch.body.error.details.changes[0].issue === "price_changed",
+    priceMismatch.status === 409 && priceMismatch.body.error.details.changes[0]!.issue === "price_changed",
     priceMismatch.body?.error,
   );
 
@@ -315,11 +559,11 @@ async function main(): Promise<void> {
   );
   check("order total is 32550", order?.totalCentavos === 32550, order?.totalCentavos);
   check("order starts as Pending", order?.status === "Pending", order?.status);
-  check("order snapshots the product name", order?.items?.[0]?.productName?.length > 0, order?.items);
+  check("order snapshots the product name", (order?.items?.[0]?.productName?.length ?? 0) > 0, order?.items);
   check(
     "order items carry unit price snapshots",
     order?.items?.every(
-      (item: any) => item.unitPriceCentavos > 0 && item.lineTotalCentavos === item.unitPriceCentavos * item.quantity,
+      (item) => item.unitPriceCentavos > 0 && item.lineTotalCentavos === item.unitPriceCentavos * item.quantity,
     ),
   );
 
@@ -379,17 +623,17 @@ async function main(): Promise<void> {
   console.log("\nAdmin overview and customers");
   const overview = await call("GET", "/api/admin/overview", { cookie });
   const adminProducts = await call("GET", "/api/admin/products", { cookie });
+  const overviewKpiKeys: (keyof Overview)[] = [
+    "totalProducts",
+    "totalOrders",
+    "pendingOrders",
+    "completedOrders",
+    "uniqueCustomers",
+    "completedSalesCentavos",
+  ];
   check(
     "overview returns the six core KPIs",
-    overview.status === 200 &&
-      [
-        "totalProducts",
-        "totalOrders",
-        "pendingOrders",
-        "completedOrders",
-        "uniqueCustomers",
-        "completedSalesCentavos",
-      ].every((key) => typeof overview.body?.overview?.[key] === "number"),
+    overview.status === 200 && overviewKpiKeys.every((key) => typeof overview.body?.overview?.[key] === "number"),
     overview.body,
   );
   check("overview counts every product", overview.body.overview.totalProducts === adminProducts.body.products.length, {
@@ -404,7 +648,7 @@ async function main(): Promise<void> {
   );
 
   const customers = await call("GET", "/api/admin/customers", { cookie });
-  const anaRow = customers.body.customers.find((row: any) => row.email === "ana@example.com");
+  const anaRow = customers.body.customers.find((row) => row.email === "ana@example.com")!;
   check("customer aggregation lists the buyer", Boolean(anaRow), customers.body.customers);
   check("customer row counts orders", anaRow?.orderCount >= 1, anaRow);
 
@@ -491,7 +735,7 @@ async function main(): Promise<void> {
 
   console.log("\nProduct and category administration");
   const categoriesList = await call("GET", "/api/admin/categories", { cookie });
-  const deskCategory = categoriesList.body.categories.find((row: any) => row.slug === "desk-accessories");
+  const deskCategory = categoriesList.body.categories.find((row) => row.slug === "desk-accessories")!;
 
   const createdProduct = await call("POST", "/api/admin/products", {
     cookie,
@@ -546,9 +790,7 @@ async function main(): Promise<void> {
   check("unsafe image URLs are rejected", invalidImage.status === 400, invalidImage.status);
 
   const snapshotAfterEdit = await call("GET", `/api/admin/orders/${order.id}`, { cookie });
-  const snapshotPrice = snapshotAfterEdit.body.order.items.find(
-    (item: any) => item.productId === pen.id,
-  )?.unitPriceCentavos;
+  const snapshotPrice = snapshotAfterEdit.body.order.items.find((item) => item.productId === pen.id)?.unitPriceCentavos;
   check("order snapshots survive product edits", snapshotPrice === pen.priceCentavos, {
     snapshotPrice,
     current: pen.priceCentavos,
@@ -592,7 +834,7 @@ async function main(): Promise<void> {
   check(
     "product listings carry rating, review count and sold counts",
     all.body.products.every(
-      (product: any) =>
+      (product) =>
         typeof product.ratingAverage === "number" &&
         typeof product.reviewCount === "number" &&
         typeof product.soldCount === "number",
@@ -615,7 +857,13 @@ async function main(): Promise<void> {
     title: "Quiet precision",
     body: "A temporary review written by the API acceptance suite to exercise publishing and moderation.",
   };
-  const newReview = await call("POST", "/api/store/products/graphite-rollerball-pen/reviews", { body: reviewPayload });
+  const newReview = await call<ReviewSubmissionResponse>(
+    "POST",
+    "/api/store/products/graphite-rollerball-pen/reviews",
+    {
+      body: reviewPayload,
+    },
+  );
   check(
     "a guest can publish a review",
     newReview.status === 201 && newReview.body?.review?.rating === 5,
@@ -628,7 +876,7 @@ async function main(): Promise<void> {
   );
   check(
     "the review distribution counts the new five-star rating",
-    newReview.body?.reviews?.summary?.distribution?.[4] >= 1,
+    (newReview.body?.reviews?.summary?.distribution?.[4] ?? 0) >= 1,
     newReview.body?.reviews?.summary?.distribution,
   );
   const invalidReview = await call("POST", "/api/store/products/graphite-rollerball-pen/reviews", {
@@ -646,7 +894,7 @@ async function main(): Promise<void> {
   const adminReviews = await call("GET", "/api/admin/reviews", { cookie });
   check(
     "admin lists reviews across products",
-    adminReviews.status === 200 && adminReviews.body.reviews.some((row: any) => row.id === newReview.body?.review?.id),
+    adminReviews.status === 200 && adminReviews.body.reviews.some((row) => row.id === newReview.body?.review?.id),
     adminReviews.status,
   );
   const deleteReview = await call("DELETE", `/api/admin/reviews/${newReview.body.review.id}`, { cookie });
@@ -663,20 +911,18 @@ async function main(): Promise<void> {
   check(
     "public promos list WELCOME10 and STUDY15",
     publicPromos.status === 200 &&
-      publicPromos.body.promos.some((promo: any) => promo.code === "WELCOME10") &&
-      publicPromos.body.promos.some((promo: any) => promo.code === "STUDY15"),
+      publicPromos.body.promos.some((promo) => promo.code === "WELCOME10") &&
+      publicPromos.body.promos.some((promo) => promo.code === "STUDY15"),
     publicPromos.body,
   );
   check(
     "private promo DESK250 is not advertised",
-    !publicPromos.body.promos.some((promo: any) => promo.code === "DESK250"),
-    publicPromos.body.promos.map((promo: any) => promo.code),
+    !publicPromos.body.promos.some((promo) => promo.code === "DESK250"),
+    publicPromos.body.promos.map((promo) => promo.code),
   );
 
   const priciest = await call("GET", "/api/store/products?sort=price_desc");
-  const promoProduct = priciest.body.products.find(
-    (product: any) => product.stock > 0 && product.priceCentavos >= 100_000,
-  );
+  const promoProduct = priciest.body.products.find((product) => product.stock > 0 && product.priceCentavos >= 100_000)!;
   check("a product suitable for promo tests is in stock", Boolean(promoProduct), priciest.body.total);
 
   const welcomePreview = await call("POST", "/api/store/cart/preview", {
@@ -730,7 +976,7 @@ async function main(): Promise<void> {
   );
 
   const promosBefore = await call("GET", "/api/admin/promos", { cookie });
-  const welcomeBefore = promosBefore.body.promos.find((promo: any) => promo.code === "WELCOME10");
+  const welcomeBefore = promosBefore.body.promos.find((promo) => promo.code === "WELCOME10")!;
   check("promo admin list includes usage counts", welcomeBefore?.redemptionCount >= 0, welcomeBefore);
   const soldBeforePromo = promoProduct.soldCount;
 
@@ -766,7 +1012,7 @@ async function main(): Promise<void> {
   );
 
   const promosAfter = await call("GET", "/api/admin/promos", { cookie });
-  const welcomeAfter = promosAfter.body.promos.find((promo: any) => promo.code === "WELCOME10");
+  const welcomeAfter = promosAfter.body.promos.find((promo) => promo.code === "WELCOME10")!;
   check(
     "redeeming a code increments its redemption count",
     welcomeAfter?.redemptionCount === welcomeBefore.redemptionCount + 1,
@@ -1217,12 +1463,12 @@ async function main(): Promise<void> {
     allProducts.status === 200 &&
       listedProducts.length >= 1 &&
       listedProducts.every(
-        (product: any) => typeof product.hasVariants === "boolean" && typeof product.isBundle === "boolean",
+        (product) => typeof product.hasVariants === "boolean" && typeof product.isBundle === "boolean",
       ),
     listedProducts.slice(0, 3),
   );
-  const feltListed = listedProducts.find((product: any) => product.slug === "felt-desk-mat-charcoal");
-  const writersListed = listedProducts.find((product: any) => product.slug === "writers-desk-set");
+  const feltListed = listedProducts.find((product) => product.slug === "felt-desk-mat-charcoal")!;
+  const writersListed = listedProducts.find((product) => product.slug === "writers-desk-set")!;
   check(
     "store listings use effective variant prices and flag bundles",
     Boolean(feltListed && writersListed) &&
@@ -1242,7 +1488,7 @@ async function main(): Promise<void> {
       Array.isArray(feltDetail.variants) &&
       feltDetail.variants.length >= 2 &&
       feltDetail.variants.every(
-        (variant: any) => typeof variant.id === "number" && variant.priceCentavos > 0 && variant.isActive === true,
+        (variant) => typeof variant.id === "number" && variant.priceCentavos > 0 && variant.isActive === true,
       ),
     feltDetail?.variants,
   );
@@ -1254,7 +1500,7 @@ async function main(): Promise<void> {
       Array.isArray(writersDetail.bundleItems) &&
       writersDetail.bundleItems.length >= 1 &&
       writersDetail.bundleItems.every(
-        (item: any) =>
+        (item) =>
           typeof item.productId === "number" &&
           typeof item.name === "string" &&
           item.name.length > 0 &&
@@ -1263,7 +1509,7 @@ async function main(): Promise<void> {
     writersDetail?.bundleItems,
   );
 
-  const feltVariant = feltDetail.variants[0];
+  const feltVariant = feltDetail.variants[0]!;
   const feltNoVariant = await call("POST", "/api/store/cart/preview", {
     body: { items: [{ productId: feltDetail.id, quantity: 1, seenPriceCentavos: feltDetail.priceCentavos }] },
   });
@@ -1290,10 +1536,10 @@ async function main(): Promise<void> {
     "preview with a valid variantId computes the variant price",
     feltWithVariant.status === 200 &&
       feltWithVariant.body?.lines?.[0]?.issue === null &&
-      feltWithVariant.body.lines[0].variantId === feltVariant.id &&
-      feltWithVariant.body.lines[0].variantName === feltVariant.name &&
-      feltWithVariant.body.lines[0].unitPriceCentavos === feltVariant.priceCentavos &&
-      feltWithVariant.body.lines[0].lineTotalCentavos === feltVariant.priceCentavos * 2 &&
+      feltWithVariant.body.lines[0]!.variantId === feltVariant.id &&
+      feltWithVariant.body.lines[0]!.variantName === feltVariant.name &&
+      feltWithVariant.body.lines[0]!.unitPriceCentavos === feltVariant.priceCentavos &&
+      feltWithVariant.body.lines[0]!.lineTotalCentavos === feltVariant.priceCentavos * 2 &&
       feltWithVariant.body.subtotalCentavos === feltVariant.priceCentavos * 2,
     feltWithVariant.body,
   );
@@ -1359,7 +1605,7 @@ async function main(): Promise<void> {
       Array.isArray(variantProduct.variants) &&
       variantProduct.variants.length === 2 &&
       variantProduct.stock === 9 &&
-      variantProduct.variants.every((variant: any) => typeof variant.id === "number"),
+      variantProduct.variants.every((variant) => typeof variant.id === "number"),
     variantCreate.body,
   );
   const variantUpdate = await call("PATCH", "/api/admin/products/" + variantProduct.id, {
@@ -1374,9 +1620,7 @@ async function main(): Promise<void> {
     variantUpdate.body,
   );
   const storeAfterCreate = await call("GET", "/api/store/products?page=1&pageSize=100");
-  const variantListed = (storeAfterCreate.body?.products ?? []).find(
-    (product: any) => product.id === variantProduct.id,
-  );
+  const variantListed = (storeAfterCreate.body?.products ?? []).find((product) => product.id === variantProduct.id)!;
   check(
     "store listing uses the cheapest active variant as the effective price",
     variantListed?.hasVariants === true &&
@@ -1387,8 +1631,8 @@ async function main(): Promise<void> {
   );
 
   const variantBefore = await productBySlug(variantProduct.slug);
-  const charcoal = variantBefore.variants.find((variant: any) => variant.name === "Charcoal");
-  const forest = variantBefore.variants.find((variant: any) => variant.name === "Forest");
+  const charcoal = variantBefore.variants.find((variant) => variant.name === "Charcoal")!;
+  const forest = variantBefore.variants.find((variant) => variant.name === "Forest")!;
   const customerVariantOrder = await createOrder({
     cookie: demoSession,
     body: {
@@ -1405,14 +1649,14 @@ async function main(): Promise<void> {
     "signed-in customer order with a variant is created",
     customerVariantOrder.status === 201 &&
       customerVariantOrderData?.items?.[0]?.variantId === forest.id &&
-      customerVariantOrderData.items[0].variantName === "Forest" &&
-      customerVariantOrderData.items[0].unitPriceCentavos === 56000 &&
+      customerVariantOrderData.items[0]!.variantName === "Forest" &&
+      customerVariantOrderData.items[0]!.unitPriceCentavos === 56000 &&
       customerVariantOrderData.totalCentavos === 112000,
     customerVariantOrder.body,
   );
   const variantAfterOrder = await productBySlug(variantProduct.slug);
-  const forestAfterOrder = variantAfterOrder.variants.find((variant: any) => variant.id === forest.id);
-  const charcoalAfterOrder = variantAfterOrder.variants.find((variant: any) => variant.id === charcoal.id);
+  const forestAfterOrder = variantAfterOrder.variants.find((variant) => variant.id === forest.id)!;
+  const charcoalAfterOrder = variantAfterOrder.variants.find((variant) => variant.id === charcoal.id)!;
   check(
     "variant order decrements the selected variant and product stock",
     forestAfterOrder.stock === forest.stock - 2 &&
@@ -1436,12 +1680,12 @@ async function main(): Promise<void> {
     customerCancel.body,
   );
   const variantAfterCancel = await productBySlug(variantProduct.slug);
-  const forestAfterCancel = variantAfterCancel.variants.find((variant: any) => variant.id === forest.id);
+  const forestAfterCancel = variantAfterCancel.variants.find((variant) => variant.id === forest.id)!;
   check(
     "cancelling restores variant and product stock",
     forestAfterCancel.stock === forest.stock &&
       variantAfterCancel.stock === variantBefore.stock &&
-      variantAfterCancel.variants.find((variant: any) => variant.id === charcoal.id).stock === charcoal.stock,
+      variantAfterCancel.variants.find((variant) => variant.id === charcoal.id)!.stock === charcoal.stock,
     { forest: forestAfterCancel.stock, product: variantAfterCancel.stock },
   );
   check("cancelling restores units sold", variantAfterCancel.soldCount === variantBefore.soldCount, {
@@ -1547,8 +1791,8 @@ async function main(): Promise<void> {
     "bundle preview is valid at the updated bundle price",
     bundlePreview.status === 200 &&
       bundlePreview.body?.lines?.[0]?.issue === null &&
-      bundlePreview.body.lines[0].unitPriceCentavos === 99000 &&
-      bundlePreview.body.lines[0].stock === 4 &&
+      bundlePreview.body.lines[0]!.unitPriceCentavos === 99000 &&
+      bundlePreview.body.lines[0]!.stock === 4 &&
       bundlePreview.body.totalCentavos === 99000,
     bundlePreview.body,
   );
@@ -1569,7 +1813,7 @@ async function main(): Promise<void> {
     "bundle order is created with 201",
     bundleOrderRes.status === 201 &&
       bundleOrder?.totalCentavos === 99000 &&
-      bundleOrder.items[0].productId === bundleProduct.id,
+      bundleOrder.items[0]!.productId === bundleProduct.id,
     bundleOrderRes.body,
   );
   const [compAAfterOrderRes, compBAfterOrderRes] = await Promise.all([
@@ -1729,7 +1973,7 @@ async function main(): Promise<void> {
     "bundle with variants is rejected with 400",
     invalidBundleVariants.status === 400 &&
       invalidBundleVariants.body?.error?.code === "VALIDATION_FAILED" &&
-      invalidBundleVariants.body?.error?.details?.fields?.some((field: any) => field.path === "variants"),
+      invalidBundleVariants.body?.error?.details?.fields?.some((field) => field.path === "variants"),
     invalidBundleVariants.body,
   );
   const invalidBundleEmpty = await call("POST", "/api/admin/products", {
@@ -1746,7 +1990,7 @@ async function main(): Promise<void> {
     "bundle without components is rejected with 400",
     invalidBundleEmpty.status === 400 &&
       invalidBundleEmpty.body?.error?.code === "VALIDATION_FAILED" &&
-      invalidBundleEmpty.body?.error?.details?.fields?.some((field: any) => field.path === "bundleItems"),
+      invalidBundleEmpty.body?.error?.details?.fields?.some((field) => field.path === "bundleItems"),
     invalidBundleEmpty.body,
   );
   const invalidDuplicateVariants = await call("POST", "/api/admin/products", {
@@ -1766,7 +2010,7 @@ async function main(): Promise<void> {
     "duplicate variant names are rejected with 400",
     invalidDuplicateVariants.status === 400 &&
       invalidDuplicateVariants.body?.error?.code === "VALIDATION_FAILED" &&
-      invalidDuplicateVariants.body?.error?.details?.fields?.some((field: any) => field.path === "variants"),
+      invalidDuplicateVariants.body?.error?.details?.fields?.some((field) => field.path === "variants"),
     invalidDuplicateVariants.body,
   );
   const invalidUnknownComponent = await call("POST", "/api/admin/products", {
@@ -1783,7 +2027,7 @@ async function main(): Promise<void> {
     "unknown bundle component is rejected with 400",
     invalidUnknownComponent.status === 400 &&
       invalidUnknownComponent.body?.error?.code === "VALIDATION_FAILED" &&
-      invalidUnknownComponent.body?.error?.details?.fields?.some((field: any) => field.path === "bundleItems"),
+      invalidUnknownComponent.body?.error?.details?.fields?.some((field) => field.path === "bundleItems"),
     invalidUnknownComponent.body,
   );
 
@@ -1794,16 +2038,16 @@ async function main(): Promise<void> {
       Array.isArray(productOptions.body?.products) &&
       productOptions.body.products.length >= 1 &&
       productOptions.body.products.every(
-        (product: any) =>
+        (product) =>
           typeof product.id === "number" &&
           typeof product.name === "string" &&
           typeof product.priceCentavos === "number" &&
           typeof product.stock === "number" &&
           typeof product.imageUrl === "string",
       ) &&
-      productOptions.body.products.some((product: any) => product.id === compA.id) &&
+      productOptions.body.products.some((product) => product.id === compA.id) &&
       !productOptions.body.products.some(
-        (product: any) =>
+        (product) =>
           product.id === variantProduct.id ||
           product.id === bundleProduct.id ||
           product.slug === "felt-desk-mat-charcoal" ||
@@ -1886,9 +2130,7 @@ async function main(): Promise<void> {
     "admin can add a customer-visible timeline note",
     visibleNoteRes.status === 201 &&
       Array.isArray(visibleNoteRes.body?.order?.events) &&
-      visibleNoteRes.body.order.events.some(
-        (event: any) => event.note === visibleNote && event.isCustomerVisible === true,
-      ),
+      visibleNoteRes.body.order.events.some((event) => event.note === visibleNote && event.isCustomerVisible === true),
     visibleNoteRes.body,
   );
   const internalNoteRes = await call("POST", "/api/admin/orders/" + returnOrder.id + "/notes", {
@@ -1899,7 +2141,7 @@ async function main(): Promise<void> {
     "admin can add an internal-only timeline note",
     internalNoteRes.status === 201 &&
       internalNoteRes.body?.order?.events?.some(
-        (event: any) => event.note === internalNote && event.isCustomerVisible === false,
+        (event) => event.note === internalNote && event.isCustomerVisible === false,
       ),
     internalNoteRes.body,
   );
@@ -1908,10 +2150,10 @@ async function main(): Promise<void> {
   check(
     "admin order detail includes internal notes and status notes",
     adminReturnOrderDetail.status === 200 &&
-      adminEvents.some((event: any) => event.note === internalNote) &&
-      adminEvents.some((event: any) => event.note === visibleNote) &&
-      adminEvents.some((event: any) => event.status === "Preparing" && event.note === "Packed with care.") &&
-      adminEvents.some((event: any) => event.status === "Shipped" && event.note === "Handed to courier."),
+      adminEvents.some((event) => event.note === internalNote) &&
+      adminEvents.some((event) => event.note === visibleNote) &&
+      adminEvents.some((event) => event.status === "Preparing" && event.note === "Packed with care.") &&
+      adminEvents.some((event) => event.status === "Shipped" && event.note === "Handed to courier."),
     adminEvents,
   );
   const returnGuestTrack = await call("POST", "/api/store/orders/track", {
@@ -1921,17 +2163,17 @@ async function main(): Promise<void> {
   check(
     "guest tracking shows customer-visible timeline events",
     returnGuestTrack.status === 200 &&
-      guestEvents.some((event: any) => event.note === visibleNote) &&
-      guestEvents.some((event: any) => event.status === "Preparing" && event.note === "Packed with care.") &&
-      guestEvents.some((event: any) => event.status === "Completed") &&
-      guestEvents.every((event: any) => event.isCustomerVisible === true),
+      guestEvents.some((event) => event.note === visibleNote) &&
+      guestEvents.some((event) => event.status === "Preparing" && event.note === "Packed with care.") &&
+      guestEvents.some((event) => event.status === "Completed") &&
+      guestEvents.every((event) => event.isCustomerVisible === true),
     guestEvents,
   );
   check(
     "guest tracking hides admin-only internal notes",
     returnGuestTrack.status === 200 &&
       guestEvents.length > 0 &&
-      !guestEvents.some((event: any) => event.note === internalNote) &&
+      !guestEvents.some((event) => event.note === internalNote) &&
       !JSON.stringify(returnGuestTrack.body).includes(internalNote),
     guestEvents,
   );
@@ -1941,8 +2183,8 @@ async function main(): Promise<void> {
   check(
     "account order timeline hides internal notes",
     accountReturnOrderDetail.status === 200 &&
-      accountReturnOrderDetail.body?.order?.events?.some((event: any) => event.note === visibleNote) &&
-      !accountReturnOrderDetail.body.order.events.some((event: any) => event.note === internalNote),
+      accountReturnOrderDetail.body?.order?.events?.some((event) => event.note === visibleNote) &&
+      !accountReturnOrderDetail.body.order.events.some((event) => event.note === internalNote),
     accountReturnOrderDetail.body?.order?.events,
   );
 
@@ -1993,7 +2235,7 @@ async function main(): Promise<void> {
     adminReturns.status === 200 &&
       Array.isArray(adminReturns.body?.returns) &&
       adminReturns.body.returns.some(
-        (row: any) =>
+        (row) =>
           row.id === createdReturn.id &&
           row.orderNumber === returnOrder.orderNumber &&
           row.status === "Requested" &&
@@ -2013,11 +2255,11 @@ async function main(): Promise<void> {
       Array.isArray(ov?.salesSeries) &&
       ov.salesSeries.length === 14 &&
       ov.salesSeries.every(
-        (day: any, index: number) =>
+        (day, index) =>
           /^\d{4}-\d{2}-\d{2}$/.test(day.date) &&
           typeof day.orderCount === "number" &&
           typeof day.revenueCentavos === "number" &&
-          (index === 0 || ov.salesSeries[index - 1].date < day.date),
+          (index === 0 || ov.salesSeries[index - 1]!.date < day.date),
       ),
     ov?.salesSeries,
   );
@@ -2028,7 +2270,7 @@ async function main(): Promise<void> {
       Array.isArray(ov?.lowStockProducts) &&
       ov.lowStockProducts.length <= 5 &&
       ov.lowStockProducts.every(
-        (product: any) =>
+        (product) =>
           product.stock <= ov.lowStockThreshold &&
           typeof product.isBundle === "boolean" &&
           typeof product.hasVariants === "boolean",
@@ -2040,7 +2282,7 @@ async function main(): Promise<void> {
     Array.isArray(ov?.pendingOrderPreview) &&
       ov.pendingOrderPreview.length <= 5 &&
       ov.pendingOrderPreview.every(
-        (preview: any) =>
+        (preview) =>
           typeof preview.id === "number" &&
           typeof preview.orderNumber === "string" &&
           typeof preview.totalCentavos === "number" &&
@@ -2091,6 +2333,31 @@ async function main(): Promise<void> {
       totalPages: ordersPage.body?.totalPages,
     },
   );
+  const clampedOrdersPage = await call("GET", "/api/admin/orders?page=999&pageSize=5", { cookie });
+  check(
+    "admin order pagination clamps an out-of-range page and preserves the total",
+    clampedOrdersPage.status === 200 &&
+      clampedOrdersPage.body?.total === ordersPage.body?.total &&
+      clampedOrdersPage.body?.page === clampedOrdersPage.body?.totalPages &&
+      clampedOrdersPage.body?.pageSize === 5 &&
+      Array.isArray(clampedOrdersPage.body?.orders) &&
+      clampedOrdersPage.body.orders.length <= 5 &&
+      clampedOrdersPage.body.orders.length ===
+        Math.max(0, clampedOrdersPage.body.total - (clampedOrdersPage.body.page - 1) * 5),
+    {
+      page: clampedOrdersPage.body?.page,
+      pageSize: clampedOrdersPage.body?.pageSize,
+      total: clampedOrdersPage.body?.total,
+      totalPages: clampedOrdersPage.body?.totalPages,
+      rows: clampedOrdersPage.body?.orders?.length,
+    },
+  );
+  const invalidPageOrders = await call("GET", "/api/admin/orders?page=0&pageSize=1000", { cookie });
+  check(
+    "admin order pagination rejects a zero page and an oversized page size",
+    invalidPageOrders.status === 400 && invalidPageOrders.body?.error?.code === "VALIDATION_FAILED",
+    { status: invalidPageOrders.status, code: invalidPageOrders.body?.error?.code },
+  );
   const cancelledOrders = await call("GET", "/api/admin/orders?status=Cancelled&page=1&pageSize=100", {
     cookie,
   });
@@ -2099,7 +2366,7 @@ async function main(): Promise<void> {
     cancelledOrders.status === 200 &&
       cancelledOrders.body?.total >= 1 &&
       cancelledOrders.body.orders.length === cancelledOrders.body.total &&
-      cancelledOrders.body.orders.every((row: any) => row.status === "Cancelled"),
+      cancelledOrders.body.orders.every((row) => row.status === "Cancelled"),
     { total: cancelledOrders.body?.total },
   );
   const searchedOrders = await call(
@@ -2111,8 +2378,8 @@ async function main(): Promise<void> {
     "admin orders filters by search term",
     searchedOrders.status === 200 &&
       searchedOrders.body?.total >= 1 &&
-      searchedOrders.body.orders.some((row: any) => row.orderNumber === bundleOrder.orderNumber) &&
-      searchedOrders.body.orders.every((row: any) =>
+      searchedOrders.body.orders.some((row) => row.orderNumber === bundleOrder.orderNumber) &&
+      searchedOrders.body.orders.every((row) =>
         (row.orderNumber + " " + row.customerName + " " + row.customerEmail)
           .toLowerCase()
           .includes(bundleEmail.toLowerCase()),
@@ -2145,7 +2412,7 @@ async function main(): Promise<void> {
     "admin products filters by low stock",
     lowStockFiltered.status === 200 &&
       lowStockFiltered.body?.products?.length >= 1 &&
-      lowStockFiltered.body.products.every((product: any) => product.stock <= 5 && product.isActive === true) &&
+      lowStockFiltered.body.products.every((product) => product.stock <= 5 && product.isActive === true) &&
       lowStockFiltered.body.total === lowStockFiltered.body.products.length,
     { total: lowStockFiltered.body?.total },
   );
@@ -2161,12 +2428,12 @@ async function main(): Promise<void> {
     "admin products filters by derived out-of-stock status",
     outOfStockFiltered.status === 200 &&
       outOfStockFiltered.body?.products?.length >= 1 &&
-      outOfStockFiltered.body.products.every((product: any) => product.stock === 0 && product.inStock === false) &&
+      outOfStockFiltered.body.products.every((product) => product.stock === 0 && product.inStock === false) &&
       outOfStockFiltered.body.total === outOfStockFiltered.body.products.length,
     { total: outOfStockFiltered.body?.total },
   );
 
-  const orderCsv = await call("GET", "/api/admin/orders/export", { cookie });
+  const orderCsv = await call<string>("GET", "/api/admin/orders/export", { cookie });
   const orderCsvText = typeof orderCsv.body === "string" ? orderCsv.body : "";
   const orderCsvNoBom = orderCsvText.replace(/^\uFEFF/, "");
   const orderCsvLines = orderCsvNoBom.split("\r\n");
@@ -2190,7 +2457,7 @@ async function main(): Promise<void> {
       orderCsvNoBom.includes('"' + bundleBuyerName.replace(/"/g, '""') + '"'),
     orderCsvLines.find((line: string) => line.includes(bundleOrder.orderNumber)),
   );
-  const productCsv = await call("GET", "/api/admin/products/export", { cookie });
+  const productCsv = await call<string>("GET", "/api/admin/products/export", { cookie });
   const productCsvText = typeof productCsv.body === "string" ? productCsv.body : "";
   const productCsvNoBom = productCsvText.replace(/^\uFEFF/, "");
   const productCsvLines = productCsvNoBom.split("\r\n");
@@ -2241,7 +2508,7 @@ async function main(): Promise<void> {
   check(
     "approved return appears in the admin Approved filter",
     approvedList.status === 200 &&
-      approvedList.body?.returns?.some((row: any) => row.id === createdReturn.id && row.status === "Approved"),
+      approvedList.body?.returns?.some((row) => row.id === createdReturn.id && row.status === "Approved"),
     approvedList.body,
   );
   const receivedReturn = await call("PATCH", "/api/admin/returns/" + createdReturn.id, {
@@ -2283,7 +2550,7 @@ async function main(): Promise<void> {
   );
 
   console.log("\nOverview figures reconcile with saved orders");
-  const allOrderRows: any[] = [];
+  const allOrderRows: OrderRow[] = [];
   let ordersPageNumber = 1;
   let ordersTotalPages = 1;
   do {
@@ -2295,15 +2562,15 @@ async function main(): Promise<void> {
   } while (ordersPageNumber <= ordersTotalPages);
   check(
     "admin order pages expose every saved order",
-    allOrderRows.length > 0 && allOrderRows.every((row: any) => typeof row.orderNumber === "string"),
+    allOrderRows.length > 0 && allOrderRows.every((row) => typeof row.orderNumber === "string"),
     { rows: allOrderRows.length, pages: ordersTotalPages },
   );
   check(
     "admin order rows include a payment method",
-    allOrderRows.every((row: any) => typeof row.paymentMethod === "string" && row.paymentMethod.length > 0),
-    allOrderRows.slice(0, 3).map((row: any) => ({ number: row.orderNumber, paymentMethod: row.paymentMethod })),
+    allOrderRows.every((row) => typeof row.paymentMethod === "string" && row.paymentMethod.length > 0),
+    allOrderRows.slice(0, 3).map((row) => ({ number: row.orderNumber, paymentMethod: row.paymentMethod })),
   );
-  const bundleOrderRow = allOrderRows.find((row: any) => row.orderNumber === bundleOrder.orderNumber);
+  const bundleOrderRow = allOrderRows.find((row) => row.orderNumber === bundleOrder.orderNumber);
   check(
     "admin order row carries the payment method chosen at checkout",
     bundleOrderRow?.paymentMethod === bundleOrder.paymentMethod,
@@ -2311,14 +2578,14 @@ async function main(): Promise<void> {
   );
   const metricsAfterOrders = await call("GET", "/api/admin/overview", { cookie });
   const reconciled = metricsAfterOrders.body?.overview;
-  const completedOrderRows = allOrderRows.filter((row: any) => row.status === "Completed");
-  const pendingOrderRows = allOrderRows.filter((row: any) => row.status === "Pending");
-  const expectedCompletedSales = completedOrderRows.reduce((sum: number, row: any) => sum + row.totalCentavos, 0);
-  const allOrderSales = allOrderRows.reduce((sum: number, row: any) => sum + row.totalCentavos, 0);
+  const completedOrderRows = allOrderRows.filter((row) => row.status === "Completed");
+  const pendingOrderRows = allOrderRows.filter((row) => row.status === "Pending");
+  const expectedCompletedSales = completedOrderRows.reduce((sum: number, row) => sum + row.totalCentavos, 0);
+  const allOrderSales = allOrderRows.reduce((sum: number, row) => sum + row.totalCentavos, 0);
   const nonCompletedSales = allOrderSales - expectedCompletedSales;
   const expectedCustomerCount = new Set(
     allOrderRows
-      .map((row: any) =>
+      .map((row) =>
         String(row.customerEmail ?? "")
           .trim()
           .toLowerCase(),
@@ -2359,7 +2626,7 @@ async function main(): Promise<void> {
 
   const cleanupTargets = [variantProduct, bundleProduct, compA, compB];
   const cleanupResults = await Promise.all(
-    cleanupTargets.map((product: any) =>
+    cleanupTargets.map((product) =>
       call("PATCH", "/api/admin/products/" + product.id, { cookie, body: { isActive: false } }),
     ),
   );

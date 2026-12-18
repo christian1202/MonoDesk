@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
-import type { AdminCustomer } from "../../../shared/dto";
+import type { AdminCustomer } from "@/shared/dto";
 import { AdminPageHeader, AdminPageSkeleton, LazyListFooter, TableShell, Td, Th } from "../../components/admin";
 import { MapsLink } from "../../components/MapsLink";
 import { EmptyState, ErrorNotice } from "../../components/ui";
 import { api } from "../../lib/api";
-import { countryName } from "../../../shared/countries";
-import { formatPhoneDisplay } from "../../../shared/phone";
+import { countryName } from "@/shared/countries";
+import { formatPhoneDisplay } from "@/shared/phone";
 import { formatCentavos, formatDate } from "../../lib/format";
 import { useLazyList } from "../../lib/use-lazy-list";
 

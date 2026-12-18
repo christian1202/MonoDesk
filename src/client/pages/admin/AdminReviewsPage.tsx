@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import type { AdminReview } from "../../../shared/dto";
+import type { AdminReview } from "@/shared/dto";
 import { AdminPageHeader, AdminPageSkeleton, ConfirmButton, LazyListFooter } from "../../components/admin";
 import { StarRating } from "../../components/StarRating";
 import { Alert, EmptyState, ErrorNotice } from "../../components/ui";

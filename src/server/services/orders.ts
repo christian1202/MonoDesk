@@ -1,4 +1,5 @@
-import { and, asc, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
+import { cartLineKey } from "../../shared/cart";
 import { sumCentavos } from "../../shared/money";
 import { quotePromo } from "./promos";
 import {
@@ -60,7 +61,7 @@ function mergeLines(items: readonly CartItemInput[]): MergedLine[] {
   const merged = new Map<string, MergedLine>();
   for (const item of items) {
     const variantId = item.variantId ?? null;
-    const key = item.productId + ":" + (variantId ?? "");
+    const key = cartLineKey({ productId: item.productId, variantId });
     const existing = merged.get(key);
     if (existing) {
       existing.quantity += item.quantity;
@@ -163,58 +164,113 @@ function buildMissingPreviewLine(line: MergedLine): CartPreviewLine {
   };
 }
 
+function resolveBundleLineSelection(
+  line: MergedLine,
+  product: PreviewProduct,
+  bundle: BundleComposition | undefined,
+): LineSelection {
+  if (line.variantId !== null) {
+    return {
+      unitPriceCentavos: product.priceCentavos,
+      stock: product.stock,
+      variantName: null,
+      issue: "variant_unavailable",
+    };
+  }
+  return {
+    unitPriceCentavos: product.priceCentavos,
+    stock: bundle?.stock ?? 0,
+    variantName: null,
+    issue: null,
+  };
+}
+
+function resolveOptionRequiredSelection(
+  product: PreviewProduct,
+  allVariants: readonly StoreProductVariant[],
+): LineSelection {
+  const active = allVariants.filter((variant) => variant.isActive);
+  const unitPriceCentavos = active.length
+    ? Math.min(...active.map((variant) => variant.priceCentavos))
+    : product.priceCentavos;
+  const stock = active.reduce((sum, variant) => sum + variant.stock, 0);
+  return { unitPriceCentavos, stock, variantName: null, issue: "variant_required" };
+}
+
+function resolveSelectedVariantSelection(
+  line: MergedLine,
+  product: PreviewProduct,
+  allVariants: readonly StoreProductVariant[],
+): LineSelection {
+  const selected = allVariants.find((variant) => variant.id === line.variantId);
+  if (!selected) {
+    return {
+      unitPriceCentavos: product.priceCentavos,
+      stock: 0,
+      variantName: null,
+      issue: "variant_unavailable",
+    };
+  }
+  const selectable = selected.isActive && selected.productId === product.id;
+  return {
+    unitPriceCentavos: selected.priceCentavos,
+    stock: selected.stock,
+    variantName: selected.name,
+    issue: selectable ? null : "variant_unavailable",
+  };
+}
+
+function resolveVariantLineSelection(
+  line: MergedLine,
+  product: PreviewProduct,
+  allVariants: readonly StoreProductVariant[],
+): LineSelection {
+  if (line.variantId === null) {
+    return resolveOptionRequiredSelection(product, allVariants);
+  }
+  return resolveSelectedVariantSelection(line, product, allVariants);
+}
+
+function resolveSimpleLineSelection(line: MergedLine, product: PreviewProduct): LineSelection {
+  if (product.hasVariants) {
+    // The product defines variants, but none are active: keep the line blocked just as
+    // an inactive-only product is out of stock in the storefront.
+    return {
+      unitPriceCentavos: product.priceCentavos,
+      stock: 0,
+      variantName: null,
+      issue: line.variantId === null ? "variant_required" : "variant_unavailable",
+    };
+  }
+  if (line.variantId !== null) {
+    return {
+      unitPriceCentavos: product.priceCentavos,
+      stock: product.stock,
+      variantName: null,
+      issue: "variant_unavailable",
+    };
+  }
+  return {
+    unitPriceCentavos: product.priceCentavos,
+    stock: product.stock,
+    variantName: null,
+    issue: null,
+  };
+}
+
 function resolveLineSelection(
   line: MergedLine,
   product: PreviewProduct,
   allVariants: readonly StoreProductVariant[],
   bundle: BundleComposition | undefined,
 ): LineSelection {
-  let unitPriceCentavos = product.priceCentavos;
-  let stock = product.stock;
-  let variantName: string | null = null;
-  let issue: CartLineIssue | null = null;
-
   if (product.isBundle) {
-    if (line.variantId !== null) {
-      issue = "variant_unavailable";
-    } else {
-      stock = bundle?.stock ?? 0;
-    }
-  } else if (allVariants.length > 0) {
-    if (line.variantId === null) {
-      issue = "variant_required";
-      const active = allVariants.filter((variant) => variant.isActive);
-      unitPriceCentavos = active.length
-        ? Math.min(...active.map((variant) => variant.priceCentavos))
-        : product.priceCentavos;
-      stock = active.reduce((sum, variant) => sum + variant.stock, 0);
-    } else {
-      const selected = allVariants.find((variant) => variant.id === line.variantId);
-      if (!selected || !selected.isActive || selected.productId !== product.id) {
-        issue = "variant_unavailable";
-        if (selected) {
-          unitPriceCentavos = selected.priceCentavos;
-          stock = selected.stock;
-          variantName = selected.name;
-        } else {
-          stock = 0;
-        }
-      } else {
-        unitPriceCentavos = selected.priceCentavos;
-        stock = selected.stock;
-        variantName = selected.name;
-      }
-    }
-  } else if (product.hasVariants) {
-    // The product defines variants, but none are active: keep the line blocked just as
-    // an inactive-only product is out of stock in the storefront.
-    issue = line.variantId === null ? "variant_required" : "variant_unavailable";
-    stock = 0;
-  } else if (line.variantId !== null) {
-    issue = "variant_unavailable";
+    return resolveBundleLineSelection(line, product, bundle);
   }
-
-  return { unitPriceCentavos, stock, variantName, issue };
+  if (allVariants.length > 0) {
+    return resolveVariantLineSelection(line, product, allVariants);
+  }
+  return resolveSimpleLineSelection(line, product);
 }
 
 function resolveLineIssue(line: MergedLine, product: PreviewProduct, selection: LineSelection): CartLineIssue | null {
@@ -669,37 +725,39 @@ export async function getOrderDetail(
     throw new HttpError(404, "Order not found.", { code: "ORDER_NOT_FOUND" });
   }
 
-  const items = await db
-    .select({
-      id: orderItems.id,
-      productId: orderItems.productId,
-      productName: orderItems.productNameSnapshot,
-      variantId: orderItems.variantId,
-      variantName: orderItems.variantName,
-      unitPriceCentavos: orderItems.unitPriceCentavos,
-      quantity: orderItems.quantity,
-      lineTotalCentavos: orderItems.lineTotalCentavos,
-    })
-    .from(orderItems)
-    .where(eq(orderItems.orderId, id))
-    .orderBy(asc(orderItems.id));
-
   const eventConditions: SQL[] = [eq(orderEvents.orderId, id)];
   if (!options.includeInternal) {
     eventConditions.push(eq(orderEvents.isCustomerVisible, true));
   }
-  const eventRows = await db
-    .select({
-      id: orderEvents.id,
-      status: orderEvents.status,
-      note: orderEvents.note,
-      isCustomerVisible: orderEvents.isCustomerVisible,
-      createdBy: orderEvents.createdBy,
-      createdAt: orderEvents.createdAt,
-    })
-    .from(orderEvents)
-    .where(and(...eventConditions))
-    .orderBy(asc(orderEvents.createdAt), asc(orderEvents.id));
+  const [items, eventRows, latestReturn] = await Promise.all([
+    db
+      .select({
+        id: orderItems.id,
+        productId: orderItems.productId,
+        productName: orderItems.productNameSnapshot,
+        variantId: orderItems.variantId,
+        variantName: orderItems.variantName,
+        unitPriceCentavos: orderItems.unitPriceCentavos,
+        quantity: orderItems.quantity,
+        lineTotalCentavos: orderItems.lineTotalCentavos,
+      })
+      .from(orderItems)
+      .where(eq(orderItems.orderId, id))
+      .orderBy(asc(orderItems.id)),
+    db
+      .select({
+        id: orderEvents.id,
+        status: orderEvents.status,
+        note: orderEvents.note,
+        isCustomerVisible: orderEvents.isCustomerVisible,
+        createdBy: orderEvents.createdBy,
+        createdAt: orderEvents.createdAt,
+      })
+      .from(orderEvents)
+      .where(and(...eventConditions))
+      .orderBy(asc(orderEvents.createdAt), asc(orderEvents.id)),
+    getLatestReturnSummary(db, id),
+  ]);
 
   const events: OrderEvent[] = eventRows.map((event) => ({
     ...event,
@@ -707,7 +765,6 @@ export async function getOrderDetail(
     createdBy: event.createdBy as OrderEvent["createdBy"],
   }));
 
-  const latestReturn = await getLatestReturnSummary(db, id);
   const status = row.status as OrderStatus;
 
   return {
@@ -757,8 +814,16 @@ function adminOrderConditions(query: { status?: OrderStatus; q?: string }): SQL[
   return conditions;
 }
 
-async function queryAdminOrderRows(db: Database, query: { status?: OrderStatus; q?: string }) {
+const ADMIN_ORDER_DEFAULT_PAGE_SIZE = 100;
+const ADMIN_ORDER_MAX_PAGE_SIZE = 100;
+const ADMIN_ORDER_MIN_PAGE = 1;
+
+function adminOrderWhere(query: { status?: OrderStatus; q?: string }): SQL | undefined {
   const conditions = adminOrderConditions(query);
+  return conditions.length > 0 ? and(...conditions) : undefined;
+}
+
+function adminOrderRowsQuery(db: Database, query: { status?: OrderStatus; q?: string }) {
   return db
     .select({
       id: orders.id,
@@ -779,8 +844,27 @@ async function queryAdminOrderRows(db: Database, query: { status?: OrderStatus; 
       itemCount: sql`(SELECT COALESCE(SUM(quantity), 0) FROM order_items WHERE order_id = ${orders.id})`,
     })
     .from(orders)
-    .where(conditions.length > 0 ? and(...conditions) : undefined)
+    .where(adminOrderWhere(query))
     .orderBy(desc(orders.createdAt), desc(orders.id));
+}
+
+async function countAdminOrders(db: Database, query: { status?: OrderStatus; q?: string }): Promise<number> {
+  const [row] = await db
+    .select({ total: count(orders.id) })
+    .from(orders)
+    .where(adminOrderWhere(query));
+  return Number(row?.total ?? 0);
+}
+
+function normalizeAdminOrderPage(rawPage: number | undefined): number {
+  return Math.max(ADMIN_ORDER_MIN_PAGE, Math.trunc(rawPage ?? ADMIN_ORDER_MIN_PAGE) || ADMIN_ORDER_MIN_PAGE);
+}
+
+function normalizeAdminOrderPageSize(rawPageSize: number | undefined): number {
+  return Math.min(
+    ADMIN_ORDER_MAX_PAGE_SIZE,
+    Math.max(1, Math.trunc(rawPageSize ?? ADMIN_ORDER_DEFAULT_PAGE_SIZE) || ADMIN_ORDER_DEFAULT_PAGE_SIZE),
+  );
 }
 
 export interface AdminOrderQuery {
@@ -799,14 +883,15 @@ export interface AdminOrderPage {
 }
 
 export async function listAdminOrders(db: Database, query: AdminOrderQuery = {}): Promise<AdminOrderPage> {
-  const rows = await queryAdminOrderRows(db, query);
-  const requestedPage = Math.max(1, Math.trunc(query.page ?? 1) || 1);
-  const pageSize = Math.min(100, Math.max(1, Math.trunc(query.pageSize ?? 100) || 100));
-  const total = rows.length;
+  const total = await countAdminOrders(db, query);
+  const requestedPage = normalizeAdminOrderPage(query.page);
+  const pageSize = normalizeAdminOrderPageSize(query.pageSize);
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const page = Math.min(requestedPage, totalPages);
-  const start = (page - 1) * pageSize;
-  const orders = rows.slice(start, start + pageSize).map((row): AdminOrderSummary => ({
+  const rows = await adminOrderRowsQuery(db, query)
+    .limit(pageSize)
+    .offset((page - 1) * pageSize);
+  const orders = rows.map((row): AdminOrderSummary => ({
     id: row.id,
     orderNumber: row.orderNumber,
     customerName: row.customerName,
@@ -843,7 +928,7 @@ export async function exportAdminOrders(
   db: Database,
   query: { status?: OrderStatus; q?: string } = {},
 ): Promise<AdminOrderExportRow[]> {
-  const rows = await queryAdminOrderRows(db, query);
+  const rows = await adminOrderRowsQuery(db, query);
   return rows.map((row) => ({
     orderNumber: row.orderNumber,
     createdAt: row.createdAt,

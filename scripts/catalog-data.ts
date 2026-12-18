@@ -7,12 +7,12 @@
  * stay in step: change a product here, re-run the renderer and the seeder.
  */
 
-export interface CatalogView {
+interface CatalogView {
   url: string;
   alt: string;
 }
 
-export interface CatalogProduct {
+interface CatalogProduct {
   slug: string;
   name: string;
   category: "desk-accessories" | "writing-tools" | "paper-goods" | "lighting";

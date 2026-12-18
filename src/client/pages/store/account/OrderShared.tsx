@@ -1,6 +1,6 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
-import type { OrderDetail, OrderEvent, OrderReturnSummary } from "../../../../shared/dto";
-import { RETURN_REASONS, type OrderStatus, type ReturnReason, type ReturnStatus } from "../../../../shared/order-rules";
+import type { OrderDetail, OrderEvent, OrderReturnSummary } from "@/shared/dto";
+import { RETURN_REASONS, type OrderStatus, type ReturnReason, type ReturnStatus } from "@/shared/order-rules";
 import {
   Alert,
   Button,
@@ -10,10 +10,10 @@ import {
   invalidClass,
   selectClass,
   textareaClass,
-} from "../../../components/ui";
-import { api, ApiError, fieldErrors } from "../../../lib/api";
-import { ReturnStatusBadge as SharedReturnStatusBadge } from "../../../components/ReturnStatusBadge";
-import { formatDateTime } from "../../../lib/format";
+} from "@/client/components/ui";
+import { api, ApiError, fieldErrors } from "@/client/lib/api";
+import { ReturnStatusBadge as SharedReturnStatusBadge } from "@/client/components/ReturnStatusBadge";
+import { formatDateTime } from "@/client/lib/format";
 
 export function ReturnStatusBadge({ status }: { status: ReturnStatus }) {
   return <SharedReturnStatusBadge status={status} showReturnPrefix />;

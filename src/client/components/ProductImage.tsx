@@ -18,11 +18,11 @@ const GENERATED_VARIANT_SUFFIX = /-(?:480|800)$/;
  * Default `sizes` for the product-card grid: 2 columns on phones, 3 from md,
  * 4 from lg, and the 3-column products grid at xl.
  */
-export const DEFAULT_PRODUCT_IMAGE_SIZES =
+const DEFAULT_PRODUCT_IMAGE_SIZES =
   "(min-width: 1280px) 300px, (min-width: 1024px) 25vw, (min-width: 768px) 33vw, 50vw";
 
 /** Build the 480w/800w/1200w srcSet for generated local product artwork, or undefined. */
-export function buildProductImageSrcSet(src: string): string | undefined {
+function buildProductImageSrcSet(src: string): string | undefined {
   const match = LOCAL_PRODUCT_IMAGE.exec(src);
   if (!match) {
     return undefined;
@@ -34,7 +34,7 @@ export function buildProductImageSrcSet(src: string): string | undefined {
   return `/images/products/${stem}-480.webp 480w, /images/products/${stem}-800.webp 800w, ${src} 1200w`;
 }
 
-export type ProductImageProps = Omit<
+type ProductImageProps = Omit<
   ImgHTMLAttributes<HTMLImageElement>,
   "src" | "srcSet" | "alt" | "width" | "height" | "sizes" | "loading" | "decoding" | "fetchPriority"
 > & {

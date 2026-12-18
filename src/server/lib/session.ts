@@ -2,10 +2,10 @@ import type { Context } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { base64UrlToBytes, bytesToBase64Url, timingSafeEqual, utf8 } from "./crypto";
 
-export const ADMIN_COOKIE = "monodesk_admin";
-export const SESSION_TTL_SECONDS = 4 * 60 * 60;
+const ADMIN_COOKIE = "monodesk_admin";
+const SESSION_TTL_SECONDS = 4 * 60 * 60;
 
-export interface AdminSession {
+interface AdminSession {
   email: string;
   expiresAt: number;
 }

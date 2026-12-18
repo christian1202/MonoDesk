@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import type { AccountUser } from "../../../shared/dto";
-import { byCode } from "../../../shared/countries";
-import { PASSWORD_RULES, passwordMeetsRules } from "../../../shared/password";
-import { phoneError, toE164 } from "../../../shared/phone";
+import type { AccountUser } from "@/shared/dto";
+import { byCode } from "@/shared/countries";
+import { PASSWORD_RULES, passwordMeetsRules } from "@/shared/password";
+import { phoneError, toE164 } from "@/shared/phone";
 import { AuthLayout } from "../../components/AuthLayout";
 import { PasswordStrength } from "../../components/PasswordStrength";
 import { PhoneField } from "../../components/PhoneField";

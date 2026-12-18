@@ -1,10 +1,10 @@
-export interface InfoSection {
+interface InfoSection {
   heading: string;
   paragraphs?: string[];
   list?: string[];
 }
 
-export interface InfoArticle {
+interface InfoArticle {
   eyebrow: string;
   title: string;
   intro: string;

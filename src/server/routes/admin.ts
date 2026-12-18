@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { z } from "zod";
+import { centavosToInput } from "../../shared/money";
 import { ORDER_STATUSES, RETURN_STATUSES, type OrderStatus } from "../../shared/order-rules";
 import type { AdminProduct } from "../../shared/dto";
 import {
@@ -74,10 +75,6 @@ const adminOrderQuerySchema = z.object({
 const adminReturnQuerySchema = z.object({
   status: z.enum(RETURN_STATUSES).optional(),
 });
-
-function pesos(centavos: number): string {
-  return (centavos / 100).toFixed(2);
-}
 
 function todayStamp(): string {
   return new Date().toISOString().slice(0, 10);
@@ -194,7 +191,7 @@ protectedRoutes.get("/products/export", async (c) => {
       product.name,
       product.slug,
       product.categoryName,
-      pesos(product.priceCentavos),
+      centavosToInput(product.priceCentavos),
       product.stock,
       product.soldCount,
       product.isActive ? "Active" : "Inactive",
@@ -347,10 +344,10 @@ protectedRoutes.get("/orders/export", async (c) => {
       row.deliveryAddress,
       row.paymentMethod,
       row.itemCount,
-      pesos(row.subtotalCentavos),
-      pesos(row.discountCentavos),
+      centavosToInput(row.subtotalCentavos),
+      centavosToInput(row.discountCentavos),
       row.promoCode ?? "",
-      pesos(row.totalCentavos),
+      centavosToInput(row.totalCentavos),
     ]),
   );
   return c.body(csv, 200, {

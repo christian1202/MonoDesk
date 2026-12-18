@@ -1,4 +1,4 @@
-import { ApiError, fieldErrors } from "../../../lib/api";
+import { ApiError, fieldErrors } from "@/client/lib/api";
 
 export interface FormFeedback {
   tone: "error" | "success";

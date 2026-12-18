@@ -2,7 +2,7 @@ import { cx } from "./ui";
 import { GoogleMapsIcon } from "./icons";
 
 /** Google Maps search URL for a free-text postal address. */
-export function mapsUrl(address: string, country?: string): string {
+function mapsUrl(address: string, country?: string): string {
   const query = [address.trim(), country?.trim()].filter(Boolean).join(", ");
   return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(query);
 }

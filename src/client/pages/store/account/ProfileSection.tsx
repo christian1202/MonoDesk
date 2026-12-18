@@ -1,11 +1,11 @@
 import { useEffect, useState, type FormEvent } from "react";
-import type { AccountUser } from "../../../../shared/dto";
-import { COUNTRIES, byCode, countryName } from "../../../../shared/countries";
-import { phoneError, splitE164, toE164 } from "../../../../shared/phone";
-import { MapsLink } from "../../../components/MapsLink";
-import { PhoneField } from "../../../components/PhoneField";
-import { Alert, Button, Field, SectionHeading, inputClass, selectClass, textareaClass } from "../../../components/ui";
-import { api } from "../../../lib/api";
+import type { AccountUser } from "@/shared/dto";
+import { COUNTRIES, byCode, countryName } from "@/shared/countries";
+import { phoneError, splitE164, toE164 } from "@/shared/phone";
+import { MapsLink } from "@/client/components/MapsLink";
+import { PhoneField } from "@/client/components/PhoneField";
+import { Alert, Button, Field, SectionHeading, inputClass, selectClass, textareaClass } from "@/client/components/ui";
+import { api } from "@/client/lib/api";
 import { formErrorMessage, type FormFeedback } from "./form-feedback";
 
 interface ProfileSectionProps {

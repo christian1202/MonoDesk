@@ -43,7 +43,7 @@ function toAccountUser(row: typeof users.$inferSelect): AccountUser {
   };
 }
 
-export async function findUserByEmail(db: Database, email: string): Promise<typeof users.$inferSelect | null> {
+async function findUserByEmail(db: Database, email: string): Promise<typeof users.$inferSelect | null> {
   const [row] = await db.select().from(users).where(eq(users.emailNormalized, email.trim().toLowerCase())).limit(1);
   return row ?? null;
 }
@@ -102,7 +102,7 @@ export async function authenticate(db: Database, email: string, password: string
   return toAccountUser(row);
 }
 
-export interface IssuedSession {
+interface IssuedSession {
   token: string;
   maxAgeSeconds: number;
 }

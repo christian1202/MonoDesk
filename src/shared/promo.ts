@@ -20,7 +20,7 @@ export function normalizePromoCode(input: string): string {
 }
 
 /** The fields the rules need. Matches the promo_codes table and the AdminPromo DTO. */
-export interface PromoLike {
+interface PromoLike {
   code: string;
   description: string;
   kind: PromoKind;
@@ -40,7 +40,7 @@ export interface PromoQuote {
   totalCentavos: number;
 }
 
-export type PromoEvaluation = { ok: true; quote: PromoQuote } | { ok: false; message: string };
+type PromoEvaluation = { ok: true; quote: PromoQuote } | { ok: false; message: string };
 
 export function evaluatePromo(promo: PromoLike, subtotalCentavos: number): PromoEvaluation {
   if (!promo.isActive) {

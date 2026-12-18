@@ -92,8 +92,3 @@ export function purgeCatalogCache(): void {
   entries.clear();
   inflight.clear();
 }
-
-/** Exposed for the load test so a run can measure cold and warm paths separately. */
-export function catalogCacheSize(): number {
-  return entries.size;
-}

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
-import type { OrderDetail } from "../../../shared/dto";
-import { countryName } from "../../../shared/countries";
+import type { OrderDetail } from "@/shared/dto";
+import { countryName } from "@/shared/countries";
 import { MapsLink } from "../../components/MapsLink";
 import {
   Button,

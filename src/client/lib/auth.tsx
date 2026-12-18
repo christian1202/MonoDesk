@@ -6,7 +6,7 @@ const AUTH_ME_PATH = "/api/auth/me";
 const AUTH_LOGOUT_PATH = "/api/auth/logout";
 const ANONYMOUS_HTTP_STATUSES = new Set([401, 403]);
 
-export type AuthStatus = "loading" | "authenticated" | "anonymous" | "unavailable";
+type AuthStatus = "loading" | "authenticated" | "anonymous" | "unavailable";
 
 type AuthState =
   | { status: "loading" }

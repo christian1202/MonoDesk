@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import type { AdminPromo } from "../../../shared/dto";
-import { centavosToInput, parsePesoInputToCentavos } from "../../../shared/money";
+import type { AdminPromo } from "@/shared/dto";
+import { centavosToInput, parsePesoInputToCentavos } from "@/shared/money";
 import {
   PROMO_KINDS,
   PROMO_MAX_FIXED_CENTAVOS,
@@ -9,8 +9,8 @@ import {
   PROMO_MIN_SUBTOTAL_MAX_CENTAVOS,
   promoValueLabel,
   type PromoKind,
-} from "../../../shared/promo";
-import { promoInputSchema } from "../../../shared/schemas";
+} from "@/shared/promo";
+import { promoInputSchema } from "@/shared/schemas";
 import {
   AdminPageHeader,
   AdminPageSkeleton,

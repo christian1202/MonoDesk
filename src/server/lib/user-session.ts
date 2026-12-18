@@ -2,10 +2,7 @@ import type { Context } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 
 /** Customer session cookie. Separate from the admin cookie so both can coexist. */
-export const USER_COOKIE = "monodesk_session";
-export const REMEMBER_MAX_AGE = 30 * 24 * 60 * 60;
-export const DEFAULT_MAX_AGE = 12 * 60 * 60;
-
+const USER_COOKIE = "monodesk_session";
 const COOKIE_OPTIONS = {
   httpOnly: true,
   secure: true,

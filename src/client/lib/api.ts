@@ -141,7 +141,7 @@ if (storeCacheChannel) {
   storeCacheChannel.onmessage = () => dropStoreCache();
 }
 
-export function clearStoreCache(): void {
+function clearStoreCache(): void {
   dropStoreCache();
   storeCacheChannel?.postMessage("invalidate");
 }

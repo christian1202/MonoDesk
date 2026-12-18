@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import type { CartPreview } from "../../../shared/dto";
+import { cartSignature } from "@/shared/cart";
+import type { CartPreview } from "@/shared/dto";
 import type { CartSnapshot } from "../../lib/cart";
 import { CART_MAX_QUANTITY_PER_LINE, cartLineKey, toCartRequestItem, useCart } from "../../lib/cart";
 import { ProductImage } from "../../components/ProductImage";
@@ -20,7 +21,7 @@ export function CartPage() {
   const [loading, setLoading] = useState(false);
   const [revision, setRevision] = useState(0);
 
-  const signature = items.map((line) => cartLineKey(line) + ":" + line.quantity + ":" + line.priceCentavos).join("|");
+  const signature = cartSignature(items);
 
   useEffect(() => {
     if (items.length === 0) {

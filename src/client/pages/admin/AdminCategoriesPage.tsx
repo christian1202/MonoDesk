@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import type { AdminCategory } from "../../../shared/dto";
+import type { AdminCategory } from "@/shared/dto";
 import {
   AdminPageHeader,
   AdminPageSkeleton,

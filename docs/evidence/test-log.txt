@@ -14,11 +14,13 @@ Database        local D1: 4 categories, 90 products (88 base products + 2 bundle
                 3 promo codes, 132 fictional demo reviews, 1 demo customer
 Date            15 December 2026
 
-Latest round    Section 20 (demo re-record) is the latest verification and
-                re-records the walkthrough against the current UI. Section
-                19 covers the assessment-completion release (Worker version
-                1c7e4155-5dcc-4383-b1e6-aa39a2982a22). Sections 1-18 record
-                earlier rounds and are kept as history.
+Latest round    Section 21 (cleanup pass) is the latest verification: dead
+                code and stale docs removed, product-form/checkout-promo/order
+                query refactors, @/* path alias, docs synced, full local
+                re-verification. Section 20 records the demo re-record;
+                section 19 covers the assessment-completion release (Worker
+                version 1c7e4155-5dcc-4383-b1e6-aa39a2982a22). Sections 1-18
+                record earlier rounds and are kept as history.
 
 1. Type checking
 ----------------
@@ -1382,12 +1384,12 @@ recorded as remaining gaps rather than regressions.
 19.4 Limits
 
 - The demo video docs/evidence/video/monodesk-demo.mp4 (3 min 53 s, recorded
-  14 December 2026) predates the responsive-image, full-sweep and admin
-  sticky/hamburger changes. It is disclosed as such in README and the
-  acceptance log; it was not re-recorded for this pass because the recording
-  script still targets older UI copy and selectors, and current screens are
-  covered by the UI sweep, 79 screenshots and 64 live captures. The walkthrough
-  was re-recorded on 18 December 2026; see section 20.
+  14 December 2026) predated the responsive-image, full-sweep and admin
+  sticky/hamburger changes. At the time of this pass it was disclosed as such
+  in README and the acceptance log; it was not re-recorded here because the
+  recording script still targeted older UI copy and selectors, and current
+  screens were covered by the UI sweep, 79 screenshots and 64 live captures.
+  The walkthrough was re-recorded on 18 December 2026; see section 20.
 - No new schema or seed was written to the remote database. The admin list
   stays server-paginated on the standard list; the storefront catalogue grid
   still has no pagination or Service Worker, admin thumbnails remain plain
@@ -1458,3 +1460,91 @@ recorded as remaining gaps rather than regressions.
   cards. Raw .webm recordings are git-ignored intermediates; re-recording
   requires a running local dev server and a fresh seed so the stock and price
   steps match the script.
+
+21. Cleanup pass (owner standards: dead code, modularity, docs)
+------------------------------------------------------------
+
+21.1 What changed
+
+- Removed dead artifacts: scripts/__pycache__/render-products.cpython-315.pyc,
+  docs/IMPLEMENTATION_PLAN.md, docs/specs/ux-consistency.md, and two ignored
+  raw .webm recordings. .gitignore now ignores __pycache__/ and *.pyc.
+- Removed 87 dead or unused exports across 27 modules (unused schema row
+  aliases, catalogCacheSize, unused session constants, CURRENCY_CODE,
+  isTerminalStatus/TERMINAL_ORDER_STATUSES, PasswordRuleId, 11 unused inferred
+  input types, the unused OrderTimeline default export) and un-exported
+  module-internal helpers. tsconfig.app/worker/node now set
+  allowUnreachableCode:false and allowUnusedLabels:false.
+- Extracted the admin product form into
+  src/client/pages/admin/product-form.ts (AdminProductsPage.tsx 1445 -> 1140
+  lines), the checkout promo lifecycle into
+  src/client/pages/store/checkout/use-checkout-promo.ts, and the shared
+  cartSignature into src/shared/cart.ts. CheckoutPage and CartPage now use it.
+- Admin orders list pagination now runs COUNT + LIMIT/OFFSET in SQL while
+  keeping the same response shape, filters, newest-first order and page
+  clamping; CSV export remains unbounded. Order preview selection was split
+  into guard-clause helpers; independent order-detail/review reads run in
+  parallel; scripts/load-test.ts and scripts/test-api.ts no longer use any.
+- Added the @/* path alias to tsconfig.app/worker/node and Vite (plus React
+  dedupe) and converted 77 deep client imports in 26 files.
+- Replaced the local pesos formatter in src/server/routes/admin.ts with the
+  shared centavosToInput helper.
+- Docs sync: README.md (239 API checks, 66 cart checks, 29/24/21/16 category
+  counts, Node 20.19+/22.12+, Playwright env prefix, 24 routes at seven widths
+  plus desktop-only states, 72 route captures + 7 desktop-only, /forgot reset
+  condition, all five 10/min rate-limit paths, 89-card catalogue, ~4-35 KB
+  WebPs, @/* alias, new modules, repository/submission section); stale docs
+  removed; docs/evidence/README.md capture counts and account note corrected;
+  docs/evidence/acceptance-test-log.md updated to 239 checks.
+
+21.2 Local verification
+
+- npm run typecheck: exit 0 (worker, app, node).
+- npm run lint: 0 warnings, 0 errors on 121 files with 96 rules.
+- npm run format:check: passed (Prettier formatted flagged files).
+- npm run test:cart: 66 passed, 0 failed (docs/evidence/cart-test-log.txt).
+- npm run test:cache: 43 passed, 0 failed
+  (docs/evidence/cache-test-log.txt).
+- npm run test:api (fresh db:reset, local dev): 239 passed, 0 failed, exit 0
+  (docs/evidence/api-test-log.txt). The order pagination boundary check now
+  asserts 400 VALIDATION_FAILED for page=0/pageSize=1000 (the route schema
+  rejects those before the service clamping) and page=999 clamps to the last
+  page.
+- npm run build: exit 0; entry dist/client/assets/index-DdnxfKwR.js 354.93 kB
+  / gzip 109.76 kB; CSS dist/client/assets/index-DD8zANX0.css 56.53 kB / gzip
+  10.27 kB; worker dist/monodesk/index.js 556.87 kB.
+- npm run test:ui: 172 audited pages across seven widths, 79 screenshots,
+  0 console errors, 0 page errors, 93 navigation-aborted failed requests,
+  0 non-navigation failed requests, 0 layout issues, 0 undersized inputs,
+  0 undersized tap targets, violations []. The admin out-of-stock filter and
+  the derived Out of Stock label passed at 1280 px; admin navigation/menu,
+  sticky bar and variant/bundle/order-flow checks stayed green. The product
+  form save is not part of that sweep; see the targeted smoke below. Report:
+  docs/evidence/ui-report.json (73,545 bytes). Five order/checkout screenshots
+  were regenerated by the fresh seeded run.
+- Targeted admin product form browser smoke after the extraction (local dev,
+  fresh seed; .cache/run/admin-product-form-probe.mjs): logged in, opened
+  /admin/products, created a temporary Desk Accessories product through the
+  New product form (price 12.34, stock 7), verified its row, edited it to
+  price 13.57 and stock 9 (PATCH 200), and deleted it with the two-step
+  Confirm button (DELETE 200); FAILURES [], ERRORS []. Log:
+  docs/evidence/admin-product-form-probe.log. The temporary product is gone.
+- npm run test:load -- --concurrency=10 --requests=20 --race=3 (typed script
+  smoke): 20/20 reads 200 (14 cache hits), 3/3 simultaneous checkouts 201,
+  stock 0 / units_sold 3 after the race and 3/0 after cancelling; RESULT:
+  PASSED. This smoke checks the rewritten script; the 1,000-request run in
+  docs/evidence/load-test-log.txt remains the load evidence.
+
+21.3 Deployment and limits
+
+- No deployment was made for this pass. The live origin remains
+  https://monodesk.flowcheck.workers.dev on Worker version
+  1c7e4155-5dcc-4383-b1e6-aa39a2982a22; no remote migration or seed ran and
+  protected live order #7 ORD-20261214-ABS9 and review #134 were untouched.
+- The live origin predates these local refactors, so its logs and admin route
+  behavior were not re-probed here; the local UI and API suites cover the
+  refactors. The cleanup is committed locally and not pushed.
+- The storefront entry is 109.76 kB gzip, still above the 90 kB target; no
+  Service Worker, storefront catalogue pagination, admin thumbnail
+  optimization, ProductPage modularization, admin returns pagination or
+  shared admin/customer OrderTimeline merge was attempted in this pass.

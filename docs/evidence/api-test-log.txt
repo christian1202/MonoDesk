@@ -257,6 +257,8 @@ Admin operations
   PASS  overview counts open and requested returns
   PASS  overview return counts match the admin returns filters
   PASS  admin orders returns page metadata
+  PASS  admin order pagination clamps an out-of-range page and preserves the total
+  PASS  admin order pagination rejects a zero page and an oversized page size
   PASS  admin orders filters by status
   PASS  admin orders filters by search term
   PASS  admin products returns page metadata
@@ -286,4 +288,4 @@ Overview figures reconcile with saved orders
   PASS  temporary bundle and variant products are deactivated
   PASS  admin logout clears the session cookie
 
-237 passed, 0 failed
+239 passed, 0 failed

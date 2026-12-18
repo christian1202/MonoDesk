@@ -8,7 +8,7 @@ import { errorChainMessages, HttpError, isForeignKeyViolation, isUniqueViolation
 import { slugify } from "../lib/slug";
 import { nowIso } from "../lib/time";
 
-export type StoreSort = "price_asc" | "price_desc";
+type StoreSort = "price_asc" | "price_desc";
 
 import type {
   AdminCategory,
@@ -563,7 +563,7 @@ export async function getAdminProduct(db: Database, id: number): Promise<AdminPr
   return product;
 }
 
-export interface AdminProductQuery {
+interface AdminProductQuery {
   q?: string;
   categoryId?: number;
   status?: "all" | "active" | "inactive" | "out_of_stock";
@@ -572,7 +572,7 @@ export interface AdminProductQuery {
   pageSize?: number;
 }
 
-export interface AdminProductPage {
+interface AdminProductPage {
   products: AdminProduct[];
   total: number;
   page: number;
@@ -630,7 +630,7 @@ export async function listAdminProducts(db: Database, query: AdminProductQuery =
   return { products: pageProducts, total, page, pageSize, totalPages };
 }
 
-export interface AdminLowStockSummary {
+interface AdminLowStockSummary {
   total: number;
   products: LowStockProduct[];
 }

@@ -61,7 +61,7 @@ export function StarRating({ value, count, size = "sm", showValue = true, classN
   );
 }
 
-export interface StarRatingInputProps {
+interface StarRatingInputProps {
   /** Current rating, 0 (unrated) through 5. */
   value: number;
   /** Called with the chosen rating (1-5) when the user picks a star. */

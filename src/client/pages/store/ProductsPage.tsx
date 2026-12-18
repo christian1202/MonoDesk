@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import type { StoreProduct } from "../../../shared/dto";
+import type { StoreProduct } from "@/shared/dto";
 import { ProductCard } from "../../components/ProductCard";
 import {
   Button,

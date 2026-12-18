@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import type { AdminOrderSummary } from "../../../shared/dto";
-import { ORDER_STATUSES, nextStatuses, type OrderStatus } from "../../../shared/order-rules";
-import { countryName } from "../../../shared/countries";
+import type { AdminOrderSummary } from "@/shared/dto";
+import { ORDER_STATUSES, nextStatuses, type OrderStatus } from "@/shared/order-rules";
+import { countryName } from "@/shared/countries";
 import { AdminPageHeader, AdminPageSkeleton, TableShell, Td, Th } from "../../components/admin";
 import { Alert, Button, EmptyState, ErrorNotice, StatusBadge } from "../../components/ui";
 import {

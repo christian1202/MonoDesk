@@ -8,7 +8,7 @@ export function cx(...values: (string | false | null | undefined)[]): string {
 
 /** Shared page shells: every storefront page keeps the same max width, gutters and vertical padding. */
 export const PAGE_CONTAINER = "mx-auto w-full max-w-[1200px] px-4 sm:px-6";
-export const PROSE_CONTAINER = "mx-auto w-full max-w-[800px] px-4 sm:px-6";
+const PROSE_CONTAINER = "mx-auto w-full max-w-[800px] px-4 sm:px-6";
 export const PAGE_SHELL = cx(PAGE_CONTAINER, "py-12 lg:py-16");
 export const PROSE_SHELL = cx(PROSE_CONTAINER, "py-12 lg:py-16");
 
@@ -58,8 +58,8 @@ export const selectInlineClass = `h-11 ${SELECT_BASE}`;
 /** Applied on top of a control when the server or the client rejects its value. */
 export const invalidClass = "border-[#b3443a] hover:border-[#b3443a] focus:border-[#b3443a] focus:ring-[#b3443a]/15";
 
-export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
-export type ButtonSize = "sm" | "md" | "lg";
+type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
+type ButtonSize = "sm" | "md" | "lg";
 
 const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
   primary: "bg-ink text-paper hover:bg-ink-soft",
@@ -113,7 +113,7 @@ export function Button({
   );
 }
 
-export function Spinner({ className }: { className?: string }) {
+function Spinner({ className }: { className?: string }) {
   return (
     <span
       aria-hidden="true"

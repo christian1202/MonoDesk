@@ -13,8 +13,6 @@ export const PASSWORD_RULES = [
   { id: "symbol", label: "One symbol (! @ # $ % & * ?)", test: (v: string) => /[^A-Za-z0-9\s]/.test(v) },
 ] as const;
 
-export type PasswordRuleId = (typeof PASSWORD_RULES)[number]["id"];
-
 /** 0 = empty, 1 = weak, 2 = fair, 3 = strong, 4 = very strong. */
 export function passwordScore(value: string): 0 | 1 | 2 | 3 | 4 {
   if (!value) return 0;

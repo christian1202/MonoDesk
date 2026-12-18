@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import type { AdminOrderSummary, AdminOverview } from "../../../shared/dto";
+import type { AdminOrderSummary, AdminOverview } from "@/shared/dto";
 import { AdminSalesChart } from "../../components/AdminSalesChart";
 import { AdminPageHeader, AdminPageSkeleton, Card, StatCard, TableShell, Td, Th } from "../../components/admin";
 import { ErrorNotice, StatusBadge, cx } from "../../components/ui";

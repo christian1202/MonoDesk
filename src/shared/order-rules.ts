@@ -7,7 +7,7 @@ export const ORDER_STATUSES = ["Pending", "Confirmed", "Preparing", "Shipped", "
 
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
-export const ORDER_STATUS_TRANSITIONS: Readonly<Record<OrderStatus, readonly OrderStatus[]>> = {
+const ORDER_STATUS_TRANSITIONS: Readonly<Record<OrderStatus, readonly OrderStatus[]>> = {
   Pending: ["Confirmed", "Cancelled"],
   Confirmed: ["Preparing", "Cancelled"],
   Preparing: ["Shipped"],
@@ -15,8 +15,6 @@ export const ORDER_STATUS_TRANSITIONS: Readonly<Record<OrderStatus, readonly Ord
   Completed: [],
   Cancelled: [],
 };
-
-export const TERMINAL_ORDER_STATUSES: readonly OrderStatus[] = ["Completed", "Cancelled"];
 
 export const CANCELLABLE_ORDER_STATUSES: readonly OrderStatus[] = ["Pending", "Confirmed"];
 
@@ -26,10 +24,6 @@ export function canTransition(from: OrderStatus, to: OrderStatus): boolean {
 
 export function nextStatuses(from: OrderStatus): readonly OrderStatus[] {
   return ORDER_STATUS_TRANSITIONS[from];
-}
-
-export function isTerminalStatus(status: OrderStatus): boolean {
-  return TERMINAL_ORDER_STATUSES.includes(status);
 }
 
 /** Only completed orders can be sent back; the customer picks one of these reasons. */
@@ -55,7 +49,7 @@ export const RETURN_TRANSITIONS: Readonly<Record<ReturnStatus, readonly ReturnSt
   Received: [],
 };
 
-export const OPEN_RETURN_STATUSES: readonly ReturnStatus[] = ["Requested", "Approved"];
+const OPEN_RETURN_STATUSES: readonly ReturnStatus[] = ["Requested", "Approved"];
 
 export function isOpenReturn(status: ReturnStatus): boolean {
   return OPEN_RETURN_STATUSES.includes(status);

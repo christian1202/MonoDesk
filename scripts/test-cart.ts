@@ -7,6 +7,7 @@ import {
   addCartItem,
   cartLineFromProduct,
   cartLineKey,
+  cartSignature,
   clampQuantity,
   getProductPurchaseState,
   mergeCartLines,
@@ -145,6 +146,27 @@ equal("cartLineKey with variant", cartLineKey({ productId: 10, variantId: 7 }), 
 check(
   "different variants of one product have different keys",
   cartLineKey({ productId: 10, variantId: 7 }) !== cartLineKey({ productId: 10, variantId: 8 }),
+);
+equal("cartSignature serializes key, quantity and price", cartSignature([simpleLine]), "10::1:50000");
+equal("cartSignature serializes variant key", cartSignature([variantLine]), "10:7:1:62000");
+equal(
+  "cartSignature concatenates lines in order",
+  cartSignature([simpleLine, variantLine]),
+  "10::1:50000|10:7:1:62000",
+);
+equal("cartSignature empty cart", cartSignature([]), "");
+check("cartSignature stable for equivalent lines", cartSignature([{ ...simpleLine }]) === cartSignature([simpleLine]));
+check(
+  "cartSignature changes with quantity",
+  cartSignature([{ ...simpleLine, quantity: 2 }]) !== cartSignature([simpleLine]),
+);
+check(
+  "cartSignature changes with price",
+  cartSignature([{ ...simpleLine, priceCentavos: 50001 }]) !== cartSignature([simpleLine]),
+);
+check(
+  "cartSignature changes with variant",
+  cartSignature([{ ...simpleLine, variantId: 7 }]) !== cartSignature([simpleLine]),
 );
 equal("clampQuantity defaults to per-line max", clampQuantity(250), 99);
 equal("clampQuantity honours lower stock cap", clampQuantity(10, 3), 3);

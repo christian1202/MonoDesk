@@ -9,6 +9,14 @@ Limits and keys
   PASS  cartLineKey undefined variant matches null
   PASS  cartLineKey with variant
   PASS  different variants of one product have different keys
+  PASS  cartSignature serializes key, quantity and price
+  PASS  cartSignature serializes variant key
+  PASS  cartSignature concatenates lines in order
+  PASS  cartSignature empty cart
+  PASS  cartSignature stable for equivalent lines
+  PASS  cartSignature changes with quantity
+  PASS  cartSignature changes with price
+  PASS  cartSignature changes with variant
   PASS  clampQuantity defaults to per-line max
   PASS  clampQuantity honours lower stock cap
   PASS  clampQuantity repairs non-finite input
@@ -73,4 +81,4 @@ Normalize
   PASS  normalize limits distinct lines to CART_MAX_DISTINCT_ITEMS
   PASS  normalize also accepts an already parsed array
 
-58 passed, 0 failed
+66 passed, 0 failed

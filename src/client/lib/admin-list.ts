@@ -1,9 +1,9 @@
 import { useEffect, useRef } from "react";
 
-export const ADMIN_LIST_PAGE_SIZE = 12;
-export const ADMIN_SEARCH_DEBOUNCE_MS = 300;
+const ADMIN_LIST_PAGE_SIZE = 12;
+const ADMIN_SEARCH_DEBOUNCE_MS = 300;
 
-export interface AdminListFilters {
+interface AdminListFilters {
   q?: string;
   status?: string;
   categoryId?: string;
@@ -11,9 +11,9 @@ export interface AdminListFilters {
 }
 
 export type AdminListFilterKey = keyof AdminListFilters;
-export const ADMIN_LIST_FILTER_ORDER: readonly AdminListFilterKey[] = ["q", "status", "categoryId", "lowStock"];
+const ADMIN_LIST_FILTER_ORDER: readonly AdminListFilterKey[] = ["q", "status", "categoryId", "lowStock"];
 
-export function adminListFilterParams(
+function adminListFilterParams(
   filters: AdminListFilters,
   order: readonly AdminListFilterKey[] = ADMIN_LIST_FILTER_ORDER,
 ): URLSearchParams {

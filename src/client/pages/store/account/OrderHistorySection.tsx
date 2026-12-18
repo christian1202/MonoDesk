@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import type { AccountOrderSummary, AccountUser, OrderDetail } from "../../../../shared/dto";
-import { Alert, Button, SectionHeading, Skeleton, StatusBadge } from "../../../components/ui";
-import { api, ApiError } from "../../../lib/api";
-import { formatCentavos, formatDate } from "../../../lib/format";
+import type { AccountOrderSummary, AccountUser, OrderDetail } from "@/shared/dto";
+import { Alert, Button, SectionHeading, Skeleton, StatusBadge } from "@/client/components/ui";
+import { api, ApiError } from "@/client/lib/api";
+import { formatCentavos, formatDate } from "@/client/lib/format";
 import {
   OrderActions,
   OrderEligibilityHints,

@@ -74,6 +74,13 @@ export function cartLineKey(line: { productId: number; variantId?: number | null
   return line.productId + ":" + (line.variantId ?? "");
 }
 
+/** Stable string of the cart fields that pricing and promo validation depend on. */
+export function cartSignature(
+  lines: readonly Pick<CartSnapshot, "productId" | "variantId" | "quantity" | "priceCentavos">[],
+): string {
+  return lines.map((line) => cartLineKey(line) + ":" + line.quantity + ":" + line.priceCentavos).join("|");
+}
+
 function normalizeVariantId(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.trunc(value) : null;
 }

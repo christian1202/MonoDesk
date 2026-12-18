@@ -1,0 +1,19 @@
+Admin product form browser smoke (cleanup pass, local fresh seed)
+Base: http://localhost:5173
+Flow: admin login -> /admin/products -> New product form -> create -> search -> Edit -> save -> two-step Delete
+Result: FAILURES [], ERRORS []
+
+REQ GET http://localhost:5173/api/admin/products?page=1&pageSize=12
+REQ GET http://localhost:5173/api/admin/products?page=1&pageSize=12
+REQ POST http://localhost:5173/api/admin/products
+REQ GET http://localhost:5173/api/admin/products?page=1&pageSize=12
+REQ GET http://localhost:5173/api/admin/products?q=QA+Form+Probe+mxt1mwaa&page=1&pageSize=12
+CREATED_CELLS ["QA Form Probe mxt1mwaaqa-form-probe-mxt1mwaa","Single0 variants","Desk Accessories","PHP 12.34","7","Visible","Dec 18, 2026, 9:48 PM","EditHideDelete"]
+REQ PATCH http://localhost:5173/api/admin/products/103
+REQ GET http://localhost:5173/api/admin/products?q=QA+Form+Probe+mxt1mwaa&page=1&pageSize=12
+UPDATED_CELLS ["QA Form Probe mxt1mwaaqa-form-probe-mxt1mwaa","Single0 variants","Desk Accessories","PHP 13.57","9","Visible","Dec 18, 2026, 9:48 PM","EditHideDelete"]
+REQ DELETE http://localhost:5173/api/admin/products/103
+REQ GET http://localhost:5173/api/admin/products?q=QA+Form+Probe+mxt1mwaa&page=1&pageSize=12
+FAILURES []
+ERRORS []
+EXIT:0

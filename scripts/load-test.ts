@@ -18,6 +18,35 @@
  * Cloudflare the edge sets that header itself, so the race is a local proof.
  */
 type BurstRow = { path: string; status: number; ms: number; cache: string | null; error?: string };
+type LoadApiCategory = { id: number; slug: string };
+type LoadApiProduct = { id: number; name: string; slug: string; stock: number; soldCount: number };
+type LoadApiBody = {
+  categories?: LoadApiCategory[];
+  products?: LoadApiProduct[];
+  product?: LoadApiProduct;
+  order?: { id?: number };
+  error?: { code?: string };
+  raw?: string;
+};
+type LoadApiResponse = { status: number; body: LoadApiBody; headers: Headers };
+
+function requireProduct(body: LoadApiBody, context: string): LoadApiProduct {
+  if (!body.product) throw new Error(`${context}: response did not include a product`);
+  return body.product;
+}
+type HeadersWithSetCookie = Headers & { getSetCookie?: () => string[] };
+
+function parseApiBody(text: string): LoadApiBody {
+  if (!text) return {};
+  try {
+    const parsed: unknown = JSON.parse(text);
+    return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)
+      ? (parsed as LoadApiBody)
+      : { raw: text };
+  } catch {
+    return { raw: text };
+  }
+}
 
 const args = Object.fromEntries(
   process.argv.slice(2).map((arg) => {
@@ -73,7 +102,7 @@ async function call(
   method: string,
   path: string,
   options: { body?: unknown; cookie?: string; headers?: Record<string, string>; timeoutMs?: number } = {},
-): Promise<{ status: number; body: any; headers: Headers }> {
+): Promise<LoadApiResponse> {
   const res = await fetch(BASE + path, {
     method,
     headers: {
@@ -85,18 +114,12 @@ async function call(
     body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
     signal: AbortSignal.timeout(options.timeoutMs ?? 30_000),
   });
-  const text = await res.text();
-  let body: any = null;
-  try {
-    body = text ? JSON.parse(text) : null;
-  } catch {
-    body = text;
-  }
+  const body = parseApiBody(await res.text());
   return { status: res.status, body, headers: res.headers };
 }
 
 function sessionCookie(headers: Headers): string {
-  const values = typeof (headers as any).getSetCookie === "function" ? (headers as any).getSetCookie() : [];
+  const values = (headers as HeadersWithSetCookie).getSetCookie?.() ?? [];
   const raw = values.find((value: string) => value.startsWith("monodesk_admin=")) ?? headers.get("set-cookie") ?? "";
   return raw.split(";")[0] ?? "";
 }
@@ -173,7 +196,7 @@ async function oversellRace(): Promise<void> {
   const cookie = await adminLogin();
   const categories = await call("GET", "/api/admin/categories", { cookie });
   const category =
-    (categories.body?.categories ?? []).find((row: any) => row.slug === "desk-accessories") ??
+    (categories.body?.categories ?? []).find((row) => row.slug === "desk-accessories") ??
     categories.body?.categories?.[0];
   if (!category) throw new Error("no category available for the race product");
 
@@ -184,8 +207,8 @@ async function oversellRace(): Promise<void> {
   const priceCentavos = 45_000;
   const stock = 3;
   const existing = await call("GET", `/api/admin/products?q=${encodeURIComponent(name)}`, { cookie });
-  const existingRow = (existing.body?.products ?? []).find((row: any) => row.name === name);
-  let product: any;
+  const existingRow = (existing.body?.products ?? []).find((row) => row.name === name);
+  let product: LoadApiProduct;
   if (existingRow) {
     const reset = await call("PATCH", `/api/admin/products/${existingRow.id}`, {
       cookie,
@@ -193,7 +216,7 @@ async function oversellRace(): Promise<void> {
     });
     if (reset.status !== 200)
       throw new Error(`could not reset race product: HTTP ${reset.status} ${JSON.stringify(reset.body)}`);
-    product = reset.body.product;
+    product = requireProduct(reset.body, "could not reset race product");
   } else {
     const created = await call("POST", "/api/admin/products", {
       cookie,
@@ -210,7 +233,7 @@ async function oversellRace(): Promise<void> {
     });
     if (created.status !== 201)
       throw new Error(`could not create race product: HTTP ${created.status} ${JSON.stringify(created.body)}`);
-    product = created.body.product;
+    product = requireProduct(created.body, "could not create race product");
   }
   console.log(`  race product #${product.id} ${product.slug} stock ${product.stock} price ${priceCentavos}`);
 
@@ -258,7 +281,7 @@ async function oversellRace(): Promise<void> {
     failures.push(`${rateLimited.length} checkouts were rate limited, so the stock race was not fully exercised`);
 
   const listing = await call("GET", `/api/admin/products?q=${encodeURIComponent(name)}`, { cookie });
-  const after = (listing.body?.products ?? []).find((row: any) => row.id === product.id);
+  const after = (listing.body?.products ?? []).find((row) => row.id === product.id);
   console.log(
     `  after race: stock ${after?.stock} unitsSold ${after?.soldCount} (expected stock 0, unitsSold ${createdRows.length})`,
   );
@@ -276,7 +299,7 @@ async function oversellRace(): Promise<void> {
     if (cancelled.status !== 200) failures.push(`could not cancel order ${row.orderId}: HTTP ${cancelled.status}`);
   }
   const restored = await call("GET", `/api/admin/products?q=${encodeURIComponent(name)}`, { cookie });
-  const finalRow = (restored.body?.products ?? []).find((row: any) => row.id === product.id);
+  const finalRow = (restored.body?.products ?? []).find((row) => row.id === product.id);
   console.log(
     `  after cancelling ${createdRows.length} order(s): stock ${finalRow?.stock} unitsSold ${finalRow?.soldCount} (expected ${stock} / 0)`,
   );

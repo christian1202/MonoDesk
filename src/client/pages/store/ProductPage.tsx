@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import type { ProductDetailResponse, ProductReviews, StoreProductImage } from "../../../shared/dto";
-import { COUNTRIES } from "../../../shared/countries";
-import { LOW_STOCK_THRESHOLD } from "../../../shared/order-rules";
+import type { ProductDetailResponse, ProductReviews, StoreProductImage } from "@/shared/dto";
+import { COUNTRIES } from "@/shared/countries";
+import { LOW_STOCK_THRESHOLD } from "@/shared/order-rules";
 import { ProductCard } from "../../components/ProductCard";
 import { ProductImage } from "../../components/ProductImage";
 import { ProductReviewsSection } from "../../components/ProductReviewsSection";

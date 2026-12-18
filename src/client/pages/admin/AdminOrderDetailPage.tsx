@@ -1,9 +1,9 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
-import type { OrderDetail } from "../../../shared/dto";
-import type { OrderStatus } from "../../../shared/order-rules";
-import { countryName } from "../../../shared/countries";
-import { formatPhoneDisplay } from "../../../shared/phone";
+import type { OrderDetail } from "@/shared/dto";
+import type { OrderStatus } from "@/shared/order-rules";
+import { countryName } from "@/shared/countries";
+import { formatPhoneDisplay } from "@/shared/phone";
 import { AdminDetailSkeleton, AdminPageHeader, Card } from "../../components/admin";
 import { MapsLink } from "../../components/MapsLink";
 import { OrderTimeline } from "../../components/OrderTimeline";

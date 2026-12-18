@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import type { AccountUser } from "../../../shared/dto";
+import type { AccountUser } from "@/shared/dto";
 import { AuthLayout } from "../../components/AuthLayout";
 import { Alert, Button, cx, Eyebrow, Field, inputClass, linkClass } from "../../components/ui";
 import { api, ApiError, fieldErrors } from "../../lib/api";

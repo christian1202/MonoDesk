@@ -11,7 +11,7 @@ import {
   type CartSnapshot,
 } from "../../shared/cart";
 
-export const CART_STORAGE_KEY = "monodesk.cart.v1";
+const CART_STORAGE_KEY = "monodesk.cart.v1";
 const STORAGE_KEY = CART_STORAGE_KEY;
 
 export {
@@ -41,7 +41,7 @@ export type {
   ProductPurchaseState,
 } from "../../shared/cart";
 
-export interface CartContextValue {
+interface CartContextValue {
   items: CartSnapshot[];
   totalQuantity: number;
   subtotalCentavos: number;

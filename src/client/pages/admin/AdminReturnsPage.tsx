@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import type { AdminReturn } from "../../../shared/dto";
-import { RETURN_STATUSES, RETURN_TRANSITIONS, type ReturnStatus } from "../../../shared/order-rules";
+import type { AdminReturn } from "@/shared/dto";
+import { RETURN_STATUSES, RETURN_TRANSITIONS, type ReturnStatus } from "@/shared/order-rules";
 import { AdminPageHeader, AdminPageSkeleton } from "../../components/admin";
 import { ReturnStatusBadge } from "../../components/ReturnStatusBadge";
 import { Alert, Button, EmptyState, ErrorNotice, Field, cx, textareaClass } from "../../components/ui";

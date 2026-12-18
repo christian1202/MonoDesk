@@ -28,18 +28,33 @@ function toReview(row: ReviewRow): ProductReview {
 
 /** Full rating summary (all reviews) plus the most recent ones for the product page. */
 export async function listProductReviews(db: Database, productId: number, limit = 12): Promise<ProductReviews> {
-  const [stats] = await db
-    .select({
-      count: sql<number>`COUNT(*)`,
-      average: sql<number>`ROUND(COALESCE(AVG(${reviews.rating}), 0), 2)`,
-      s1: sql<number>`COALESCE(SUM(CASE WHEN ${reviews.rating} = 1 THEN 1 ELSE 0 END), 0)`,
-      s2: sql<number>`COALESCE(SUM(CASE WHEN ${reviews.rating} = 2 THEN 1 ELSE 0 END), 0)`,
-      s3: sql<number>`COALESCE(SUM(CASE WHEN ${reviews.rating} = 3 THEN 1 ELSE 0 END), 0)`,
-      s4: sql<number>`COALESCE(SUM(CASE WHEN ${reviews.rating} = 4 THEN 1 ELSE 0 END), 0)`,
-      s5: sql<number>`COALESCE(SUM(CASE WHEN ${reviews.rating} = 5 THEN 1 ELSE 0 END), 0)`,
-    })
-    .from(reviews)
-    .where(eq(reviews.productId, productId));
+  const [[stats], items] = await Promise.all([
+    db
+      .select({
+        count: sql<number>`COUNT(*)`,
+        average: sql<number>`ROUND(COALESCE(AVG(${reviews.rating}), 0), 2)`,
+        s1: sql<number>`COALESCE(SUM(CASE WHEN ${reviews.rating} = 1 THEN 1 ELSE 0 END), 0)`,
+        s2: sql<number>`COALESCE(SUM(CASE WHEN ${reviews.rating} = 2 THEN 1 ELSE 0 END), 0)`,
+        s3: sql<number>`COALESCE(SUM(CASE WHEN ${reviews.rating} = 3 THEN 1 ELSE 0 END), 0)`,
+        s4: sql<number>`COALESCE(SUM(CASE WHEN ${reviews.rating} = 4 THEN 1 ELSE 0 END), 0)`,
+        s5: sql<number>`COALESCE(SUM(CASE WHEN ${reviews.rating} = 5 THEN 1 ELSE 0 END), 0)`,
+      })
+      .from(reviews)
+      .where(eq(reviews.productId, productId)),
+    db
+      .select({
+        id: reviews.id,
+        authorName: reviews.authorName,
+        rating: reviews.rating,
+        title: reviews.title,
+        body: reviews.body,
+        createdAt: reviews.createdAt,
+      })
+      .from(reviews)
+      .where(eq(reviews.productId, productId))
+      .orderBy(desc(reviews.createdAt), desc(reviews.id))
+      .limit(limit),
+  ]);
 
   const summary: ReviewSummary = {
     count: Number(stats?.count ?? 0),
@@ -48,20 +63,6 @@ export async function listProductReviews(db: Database, productId: number, limit 
       Number((stats as Record<string, unknown> | undefined)?.[`s${star}`] ?? 0),
     ),
   };
-
-  const items = await db
-    .select({
-      id: reviews.id,
-      authorName: reviews.authorName,
-      rating: reviews.rating,
-      title: reviews.title,
-      body: reviews.body,
-      createdAt: reviews.createdAt,
-    })
-    .from(reviews)
-    .where(eq(reviews.productId, productId))
-    .orderBy(desc(reviews.createdAt), desc(reviews.id))
-    .limit(limit);
 
   return { summary, items: items.map(toReview) };
 }

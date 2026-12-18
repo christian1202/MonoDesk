@@ -265,15 +265,4 @@ export const orderReturns = sqliteTable(
   ],
 );
 
-export type CategoryRow = typeof categories.$inferSelect;
 export type ReviewRow = typeof reviews.$inferSelect;
-export type PromoCodeRow = typeof promoCodes.$inferSelect;
-export type ProductRow = typeof products.$inferSelect;
-export type ProductImageRow = typeof productImages.$inferSelect;
-export type OrderRow = typeof orders.$inferSelect;
-export type OrderItemRow = typeof orderItems.$inferSelect;
-export type ProductVariantRow = typeof productVariants.$inferSelect;
-export type BundleItemRow = typeof bundleItems.$inferSelect;
-export type OrderEventRow = typeof orderEvents.$inferSelect;
-export type OrderReturnRow = typeof orderReturns.$inferSelect;
-export type UserRow = typeof users.$inferSelect;

@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from "react";
-import { passwordMeetsRules } from "../../../../shared/password";
-import { PasswordStrength } from "../../../components/PasswordStrength";
-import { Alert, Button, Field, inputClass, SectionHeading } from "../../../components/ui";
-import { api } from "../../../lib/api";
+import { passwordMeetsRules } from "@/shared/password";
+import { PasswordStrength } from "@/client/components/PasswordStrength";
+import { Alert, Button, Field, inputClass, SectionHeading } from "@/client/components/ui";
+import { api } from "@/client/lib/api";
 import { formErrorMessage, type FormFeedback } from "./form-feedback";
 
 export function PasswordSection() {

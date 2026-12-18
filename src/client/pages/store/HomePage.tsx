@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import type { PublicPromo, StoreCategory, StoreProduct } from "../../../shared/dto";
-import { COUNTRIES } from "../../../shared/countries";
-import { promoValueLabel } from "../../../shared/promo";
+import type { PublicPromo, StoreCategory, StoreProduct } from "@/shared/dto";
+import { COUNTRIES } from "@/shared/countries";
+import { promoValueLabel } from "@/shared/promo";
 import { ProductCard } from "../../components/ProductCard";
 import { ProductImage } from "../../components/ProductImage";
 import {

@@ -1,6 +1,6 @@
 import { CART_MAX_DISTINCT_ITEMS, type CartAddResult } from "../../shared/cart";
 
-export type CartFeedbackTone = "success" | "warning" | "error";
+type CartFeedbackTone = "success" | "warning" | "error";
 
 export interface CartFeedback {
   tone: CartFeedbackTone;

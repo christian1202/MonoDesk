@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { PASSWORD_RULES, passwordMeetsRules } from "../../../shared/password";
+import { PASSWORD_RULES, passwordMeetsRules } from "@/shared/password";
 import { AuthLayout } from "../../components/AuthLayout";
 import { PasswordStrength } from "../../components/PasswordStrength";
 import { Alert, Button, Field, inputClass, invalidClass } from "../../components/ui";

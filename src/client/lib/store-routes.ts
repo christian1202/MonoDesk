@@ -16,10 +16,10 @@ export const storePageLoaders = {
   TrackOrderPage: () => import("../pages/store/TrackOrderPage"),
 } as const;
 
-export type StorePageName = keyof typeof storePageLoaders;
+type StorePageName = keyof typeof storePageLoaders;
 
 /** Warm a route chunk from a link's pointer or focus handlers. Failures are non-fatal: navigation loads it again. */
-export function prefetchStorePage(name: StorePageName): void {
+function prefetchStorePage(name: StorePageName): void {
   void storePageLoaders[name]().catch((error: unknown) => {
     console.warn("Could not prefetch the " + name + " page chunk", error);
   });

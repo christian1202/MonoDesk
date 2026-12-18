@@ -2,7 +2,7 @@ import type { OrderEvent } from "../../shared/dto";
 import { formatDateTime } from "../lib/format";
 import { StatusBadge, cx } from "./ui";
 
-export interface OrderTimelineProps {
+interface OrderTimelineProps {
   events: OrderEvent[];
   /** Include notes and events hidden from customers. Defaults to false. */
   showInternal?: boolean;
@@ -98,5 +98,3 @@ export function OrderTimeline({ events, showInternal = false }: OrderTimelinePro
     </ol>
   );
 }
-
-export default OrderTimeline;

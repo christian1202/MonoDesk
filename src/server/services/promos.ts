@@ -79,7 +79,7 @@ export async function listPublicPromos(db: Database): Promise<PublicPromo[]> {
   return rows.map((row) => ({ ...row, kind: row.kind as PromoKind }));
 }
 
-export async function findPromoByCode(db: Database, rawCode: string) {
+async function findPromoByCode(db: Database, rawCode: string) {
   const code = normalizePromoCode(rawCode);
   if (!code) {
     return null;

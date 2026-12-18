@@ -35,7 +35,7 @@ const PHONE_INVALID_MESSAGE = "Enter a phone number with 8 to 15 digits, includi
 const trimmed = (min: number, max: number, message: string) =>
   z.string().trim().min(min, message).max(max, `Must be ${max} characters or fewer`);
 
-export const cartItemSchema = z.object({
+const cartItemSchema = z.object({
   productId: z.number().int().positive(),
   /** Chosen option for a variant product; omitted for simple products and bundles. */
   variantId: z.number().int().positive().optional(),
@@ -47,13 +47,13 @@ export const cartItemSchema = z.object({
   seenPriceCentavos: z.number().int().nonnegative(),
 });
 
-export const cartSchema = z
+const cartSchema = z
   .array(cartItemSchema)
   .min(1, "Your cart is empty")
   .max(CART_MAX_DISTINCT_ITEMS, `A cart can hold at most ${CART_MAX_DISTINCT_ITEMS} products`);
 
 /** Raw typed promo code; normalised to upper-case by the service, never trusted as-is. */
-export const promoCodeInputSchema = z
+const promoCodeInputSchema = z
   .string()
   .trim()
   .max(24, "Promo code is too long")
@@ -64,8 +64,8 @@ export const cartPreviewSchema = z.object({
   promoCode: promoCodeInputSchema.optional(),
 });
 
-export const customerNameSchema = trimmed(1, 120, "Customer name is required");
-export const customerEmailSchema = z
+const customerNameSchema = trimmed(1, 120, "Customer name is required");
+const customerEmailSchema = z
   .string()
   .trim()
   .min(1, "Email address is required")
@@ -77,7 +77,7 @@ export const customerEmailSchema = z
  * "0917 555 0143" or "0044 7700 900123" are rejected because the schema has no dial context.
  * Client forms convert their country selector with toE164(dial, national) before submitting.
  */
-export const contactNumberSchema = z
+const contactNumberSchema = z
   .string()
   .trim()
   .min(1, "Phone number is required")
@@ -91,13 +91,13 @@ export const contactNumberSchema = z
     return normalized;
   });
 
-export const countryCodeSchema = z
+const countryCodeSchema = z
   .string()
   .trim()
   .toUpperCase()
   .refine((value) => COUNTRIES.some((country) => country.code === value), "Choose a country we ship to");
-export const deliveryAddressSchema = trimmed(1, 500, "Delivery address is required");
-export const orderNotesSchema = z.string().trim().max(500, "Notes must be 500 characters or fewer").optional();
+const deliveryAddressSchema = trimmed(1, 500, "Delivery address is required");
+const orderNotesSchema = z.string().trim().max(500, "Notes must be 500 characters or fewer").optional();
 
 export const checkoutSchema = z.object({
   customerName: customerNameSchema,
@@ -179,7 +179,7 @@ export const adminLoginSchema = z.object({
   password: z.string().min(1, "Password is required").max(200),
 });
 
-export const productImageUrlSchema = z
+const productImageUrlSchema = z
   .string()
   .trim()
   .min(1, "Product image is required")
@@ -188,7 +188,7 @@ export const productImageUrlSchema = z
   .refine((value) => !value.includes(".."), "Invalid image path");
 
 /** Gallery images, cover first. Two to six reads like a real marketplace listing. */
-export const productImagesSchema = z
+const productImagesSchema = z
   .array(productImageUrlSchema)
   .min(1, "Add at least one product image")
   .max(PRODUCT_IMAGES_MAX, "Use at most six images per product");
@@ -214,7 +214,7 @@ const optionalVariantImage = z
   );
 
 /** One finish/colour/material option. The product editor sends the complete list on every save. */
-export const productVariantInputSchema = z.object({
+const productVariantInputSchema = z.object({
   id: z.number().int().positive().optional(),
   name: trimmed(1, VARIANT_NAME_MAX_LENGTH, "Variant name is required"),
   finish: optionalVariantText(VARIANT_ATTRIBUTE_MAX_LENGTH),
@@ -235,7 +235,7 @@ export const productVariantInputSchema = z.object({
   isActive: z.boolean(),
 });
 
-export const bundleItemInputSchema = z.object({
+const bundleItemInputSchema = z.object({
   productId: z.number().int().positive("Choose a component product"),
   quantity: z
     .number()
@@ -336,7 +336,7 @@ export const orderNoteSchema = z.object({
   isCustomerVisible: z.boolean().default(true),
 });
 
-export const orderNumberSchema = z.string().trim().min(4, "Enter your order number").max(40);
+const orderNumberSchema = z.string().trim().min(4, "Enter your order number").max(40);
 
 /** Proof for guest self-service: the order number plus the email it was placed with. */
 export const guestOrderActionSchema = z.object({
@@ -414,20 +414,10 @@ export const changePasswordSchema = z.object({
   newPassword: passwordSchema,
 });
 
-export type RegisterInput = z.infer<typeof registerSchema>;
-export type LoginInput = z.infer<typeof loginSchema>;
-export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
-export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
-export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
-export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
-
 export type CartItemInput = z.infer<typeof cartItemSchema>;
 export type CheckoutInput = z.infer<typeof checkoutSchema>;
 export type ProductInput = z.infer<typeof productInputSchema>;
 export type ProductUpdateInput = z.infer<typeof productUpdateSchema>;
-export type CategoryInput = z.infer<typeof categoryInputSchema>;
-export type AdminLoginInput = z.infer<typeof adminLoginSchema>;
-export type OrderStatusInput = z.infer<typeof orderStatusSchema>;
 export type OrderNoteInput = z.infer<typeof orderNoteSchema>;
 export type ReviewInput = z.infer<typeof reviewInputSchema>;
 export type PromoInput = z.infer<typeof promoInputSchema>;
@@ -435,6 +425,4 @@ export type PromoUpdateInput = z.infer<typeof promoUpdateSchema>;
 export type ProductVariantInput = z.infer<typeof productVariantInputSchema>;
 export type BundleItemInput = z.infer<typeof bundleItemInputSchema>;
 export type ReturnRequestInput = z.infer<typeof returnRequestSchema>;
-export type GuestOrderActionInput = z.infer<typeof guestOrderActionSchema>;
-export type GuestReturnRequestInput = z.infer<typeof guestReturnRequestSchema>;
 export type ReturnUpdateInput = z.infer<typeof returnUpdateSchema>;

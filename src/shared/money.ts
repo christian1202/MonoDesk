@@ -3,8 +3,6 @@
  * No floating point arithmetic is ever used for money.
  */
 
-export const CURRENCY_CODE = "PHP";
-
 /** Formats centavos as "PHP 1,299.50". */
 export function formatCentavos(centavos: number): string {
   return `PHP ${formatAmount(centavos)}`;

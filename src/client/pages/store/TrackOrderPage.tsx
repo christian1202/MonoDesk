@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import type { OrderDetail } from "../../../shared/dto";
+import type { OrderDetail } from "@/shared/dto";
 import {
   Alert,
   Button,
@@ -14,10 +14,10 @@ import {
   StatusBadge,
   inputClass,
 } from "../../components/ui";
-import { formatCentavos } from "../../../shared/money";
+import { formatCentavos } from "@/shared/money";
 import { formatDateTime } from "../../lib/format";
 import { api, ApiError } from "../../lib/api";
-import { ORDER_STATUSES } from "../../../shared/order-rules";
+import { ORDER_STATUSES } from "@/shared/order-rules";
 import { OrderActions, OrderTimeline, ReturnSummaryCard } from "./AccountPage";
 
 const PROGRESS_STATUSES = ORDER_STATUSES.filter((status) => status !== "Cancelled");

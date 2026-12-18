@@ -1,21 +1,17 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
-import type { AdminCategory, AdminProduct, AdminProductStatusFilter } from "../../../shared/dto";
-import { parsePesoInputToCentavos } from "../../../shared/money";
-import { CART_MAX_QUANTITY_PER_LINE, LOW_STOCK_THRESHOLD } from "../../../shared/order-rules";
+import type { AdminCategory, AdminProduct, AdminProductStatusFilter } from "@/shared/dto";
+import { CART_MAX_QUANTITY_PER_LINE, LOW_STOCK_THRESHOLD } from "@/shared/order-rules";
 import {
   BUNDLE_ITEMS_MAX,
   PRODUCT_DESCRIPTION_MAX_LENGTH,
   PRODUCT_IMAGES_MAX,
   PRODUCT_NAME_MAX_LENGTH,
-  PRODUCT_PRICE_MAX_CENTAVOS,
-  PRODUCT_STOCK_MAX,
   PRODUCT_VARIANTS_MAX,
   VARIANT_ATTRIBUTE_MAX_LENGTH,
   VARIANT_NAME_MAX_LENGTH,
   VARIANT_SKU_MAX_LENGTH,
-  VARIANT_STOCK_MAX,
-} from "../../../shared/schemas";
+} from "@/shared/schemas";
 import { AdminPageHeader, AdminPageSkeleton, Card, ConfirmButton, TableShell, Td, Th } from "../../components/admin";
 import {
   Alert,
@@ -37,6 +33,18 @@ import {
 } from "../../lib/admin-list";
 import { api, ApiError, fieldErrors } from "../../lib/api";
 import { formatCentavos, formatDateTime, pluralise } from "../../lib/format";
+import {
+  addBundleItemToForm,
+  addVariantToForm,
+  buildProductPayload,
+  createEmptyProductForm,
+  createProductFormFromAdminProduct,
+  resolveDisplayedStock,
+  splitImageLines,
+  validateProductForm,
+  type ProductFormState,
+  type VariantFormState,
+} from "./product-form";
 
 interface AdminProductsResponse {
   products: AdminProduct[];
@@ -53,122 +61,6 @@ interface ProductOption {
   priceCentavos: number;
   stock: number;
   imageUrl: string;
-}
-
-interface VariantFormState {
-  key: string;
-  id?: number;
-  name: string;
-  finish: string;
-  color: string;
-  material: string;
-  sku: string;
-  price: string;
-  stock: string;
-  isActive: boolean;
-  imageUrl: string | null;
-}
-
-interface BundleItemFormState {
-  productId: number;
-  quantity: string;
-}
-
-interface FormState {
-  name: string;
-  categoryId: string;
-  description: string;
-  /** One URL per line; the first line is the cover shown on cards. */
-  images: string;
-  price: string;
-  stock: string;
-  isActive: boolean;
-  isBundle: boolean;
-  variants: VariantFormState[];
-  bundleItems: BundleItemFormState[];
-}
-
-interface VariantPayload {
-  id?: number;
-  name: string;
-  finish: string | null;
-  color: string | null;
-  material: string | null;
-  sku: string | null;
-  priceCentavos: number;
-  stock: number;
-  imageUrl: string | null;
-  isActive: boolean;
-}
-
-interface BundleItemPayload {
-  productId: number;
-  quantity: number;
-}
-
-interface ProductPayload {
-  name: string;
-  categoryId: number;
-  description: string;
-  images: string[];
-  priceCentavos: number;
-  stock: number;
-  isActive: boolean;
-  isBundle: boolean;
-  variants: VariantPayload[];
-  bundleItems: BundleItemPayload[];
-}
-
-let variantKeySeed = 0;
-
-function newVariantKey(): string {
-  variantKeySeed += 1;
-  return "variant-row-" + variantKeySeed;
-}
-
-function emptyForm(categoryId = ""): FormState {
-  return {
-    name: "",
-    categoryId,
-    description: "",
-    images: "",
-    price: "",
-    stock: "0",
-    isActive: true,
-    isBundle: false,
-    variants: [],
-    bundleItems: [],
-  };
-}
-
-function splitImageLines(value: string): string[] {
-  return value
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0);
-}
-
-function parseStockInput(value: string, max = PRODUCT_STOCK_MAX): number | null {
-  const trimmed = value.trim();
-  if (!/^\d+$/.test(trimmed)) {
-    return null;
-  }
-  const parsed = Number.parseInt(trimmed, 10);
-  return Number.isInteger(parsed) && parsed >= 0 && parsed <= max ? parsed : null;
-}
-
-/** Stock shown in the form preview and submitted by the form. Null means the manual stock field is in use. */
-function resolveDisplayedStock(form: Pick<FormState, "isBundle" | "variants" | "stock">): number | null {
-  if (form.isBundle) {
-    return 0;
-  }
-  if (form.variants.length > 0) {
-    return form.variants.reduce((sum, variant) => {
-      const parsed = parseStockInput(variant.stock, VARIANT_STOCK_MAX);
-      return sum + (variant.isActive && parsed !== null ? parsed : 0);
-    }, 0);
-  }
-  return parseStockInput(form.stock, PRODUCT_STOCK_MAX);
 }
 
 function productTypeLabel(product: Pick<AdminProduct, "isBundle" | "hasVariants">): string {
@@ -211,7 +103,7 @@ export default function AdminProductsPage() {
 
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
-  const [form, setForm] = useState<FormState>(() => emptyForm());
+  const [form, setForm] = useState<ProductFormState>(() => createEmptyProductForm());
   const [clientErrors, setClientErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<unknown>(null);
@@ -274,7 +166,7 @@ export default function AdminProductsPage() {
 
   const openCreate = useCallback(() => {
     setEditingId(null);
-    setForm(emptyForm(categories[0] ? String(categories[0].id) : ""));
+    setForm(createEmptyProductForm(categories[0] ? String(categories[0].id) : ""));
     setClientErrors({});
     setSaveError(null);
     setBundlePickerValue("");
@@ -284,33 +176,7 @@ export default function AdminProductsPage() {
 
   const openEdit = useCallback((product: AdminProduct) => {
     setEditingId(product.id);
-    setForm({
-      name: product.name,
-      categoryId: String(product.categoryId),
-      description: product.description,
-      images: product.images.join("\n"),
-      price: (product.priceCentavos / 100).toFixed(2),
-      stock: String(product.stock),
-      isActive: product.isActive,
-      isBundle: product.isBundle,
-      variants: product.variants.map((variant) => ({
-        key: newVariantKey(),
-        id: variant.id,
-        name: variant.name,
-        finish: variant.finish ?? "",
-        color: variant.color ?? "",
-        material: variant.material ?? "",
-        sku: variant.sku ?? "",
-        price: (variant.priceCentavos / 100).toFixed(2),
-        stock: String(variant.stock),
-        isActive: variant.isActive,
-        imageUrl: variant.imageUrl ?? null,
-      })),
-      bundleItems: product.bundleItems.map((item) => ({
-        productId: item.productId,
-        quantity: String(item.quantity),
-      })),
-    });
+    setForm(createProductFormFromAdminProduct(product));
     setClientErrors({});
     setSaveError(null);
     setBundlePickerValue("");
@@ -318,7 +184,7 @@ export default function AdminProductsPage() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, []);
 
-  function updateForm(updater: (current: FormState) => FormState) {
+  function updateForm(updater: (current: ProductFormState) => ProductFormState) {
     setForm(updater);
     setClientErrors({});
     setSaveError(null);
@@ -330,30 +196,7 @@ export default function AdminProductsPage() {
   }
 
   function addVariant() {
-    updateForm((current) => {
-      if (current.variants.length >= PRODUCT_VARIANTS_MAX) {
-        return current;
-      }
-      const price = parsePesoInputToCentavos(current.price) !== null ? current.price : "";
-      return {
-        ...current,
-        variants: [
-          ...current.variants,
-          {
-            key: newVariantKey(),
-            name: "",
-            finish: "",
-            color: "",
-            material: "",
-            sku: "",
-            price,
-            stock: "0",
-            isActive: true,
-            imageUrl: null,
-          },
-        ],
-      };
-    });
+    updateForm(addVariantToForm);
   }
 
   function updateVariant(index: number, patch: Partial<VariantFormState>) {
@@ -377,18 +220,7 @@ export default function AdminProductsPage() {
     if (!Number.isInteger(productId) || productId <= 0) {
       return;
     }
-    updateForm((current) => {
-      if (
-        current.bundleItems.length >= BUNDLE_ITEMS_MAX ||
-        current.bundleItems.some((item) => item.productId === productId)
-      ) {
-        return current;
-      }
-      return {
-        ...current,
-        bundleItems: [...current.bundleItems, { productId, quantity: "1" }],
-      };
-    });
+    updateForm((current) => addBundleItemToForm(current, productId));
     setBundlePickerValue("");
   }
 
@@ -429,150 +261,13 @@ export default function AdminProductsPage() {
     }
     setClientErrors({});
 
-    const name = form.name.trim();
-    const description = form.description.trim();
-    const images = splitImageLines(form.images);
-    const priceCentavos = parsePesoInputToCentavos(form.price);
-    const parsedCategoryId = Number.parseInt(form.categoryId, 10);
-    const errors: Record<string, string> = {};
-
-    if (!name) {
-      errors.name = "Product name is required";
-    } else if (name.length > PRODUCT_NAME_MAX_LENGTH) {
-      errors.name = "Must be " + PRODUCT_NAME_MAX_LENGTH + " characters or fewer";
-    }
-    if (!Number.isInteger(parsedCategoryId) || parsedCategoryId <= 0) {
-      errors.categoryId = "Choose a category";
-    }
-    if (!description) {
-      errors.description = "Description is required";
-    } else if (description.length > PRODUCT_DESCRIPTION_MAX_LENGTH) {
-      errors.description = "Must be " + PRODUCT_DESCRIPTION_MAX_LENGTH + " characters or fewer";
-    }
-    if (images.length === 0) {
-      errors.images = "Add at least one image path, one per line";
-    } else if (images.length > PRODUCT_IMAGES_MAX) {
-      errors.images = "Use at most " + PRODUCT_IMAGES_MAX + " images per product";
-    }
-    if (priceCentavos === null || priceCentavos <= 0) {
-      errors.priceCentavos = "Enter a price greater than zero, for example 1250.00";
-    } else if (priceCentavos > PRODUCT_PRICE_MAX_CENTAVOS) {
-      errors.priceCentavos = "Price is too large";
-    }
-
-    const variantsPayload: VariantPayload[] = [];
-    if (form.isBundle) {
-      if (form.bundleItems.length === 0) {
-        errors.bundleItems = "Add at least one component to the bundle.";
-      } else if (form.bundleItems.length > BUNDLE_ITEMS_MAX) {
-        errors.bundleItems = "Use at most " + BUNDLE_ITEMS_MAX + " components per bundle.";
-      }
-      const seenComponents = new Set<number>();
-      form.bundleItems.forEach((item, index) => {
-        if (!Number.isInteger(item.productId) || item.productId <= 0) {
-          errors["bundleItems." + index + ".productId"] = "Choose a component product";
-        }
-        if (seenComponents.has(item.productId)) {
-          errors.bundleItems = "Each component may appear only once.";
-        }
-        seenComponents.add(item.productId);
-        const quantity = Number.parseInt(item.quantity.trim(), 10);
-        if (
-          !/^\d+$/.test(item.quantity.trim()) ||
-          !Number.isInteger(quantity) ||
-          quantity < 1 ||
-          quantity > CART_MAX_QUANTITY_PER_LINE
-        ) {
-          errors["bundleItems." + index + ".quantity"] =
-            "Quantity must be a whole number from 1 to " + CART_MAX_QUANTITY_PER_LINE;
-        }
-      });
-    } else {
-      if (form.variants.length > PRODUCT_VARIANTS_MAX) {
-        errors.variants = "Use at most " + PRODUCT_VARIANTS_MAX + " variants per product.";
-      }
-      const variantNames = new Set<string>();
-      form.variants.forEach((variant, index) => {
-        const variantName = variant.name.trim();
-        if (!variantName) {
-          errors["variants." + index + ".name"] = "Variant name is required";
-        } else if (variantName.length > VARIANT_NAME_MAX_LENGTH) {
-          errors["variants." + index + ".name"] = "Must be " + VARIANT_NAME_MAX_LENGTH + " characters or fewer";
-        } else {
-          const key = variantName.toLowerCase();
-          if (variantNames.has(key)) {
-            errors["variants." + index + ".name"] = "Variant names must be unique.";
-          } else {
-            variantNames.add(key);
-          }
-        }
-        const variantPrice = parsePesoInputToCentavos(variant.price);
-        if (variantPrice === null || variantPrice <= 0) {
-          errors["variants." + index + ".priceCentavos"] = "Enter a price greater than zero";
-        } else if (variantPrice > PRODUCT_PRICE_MAX_CENTAVOS) {
-          errors["variants." + index + ".priceCentavos"] = "Price is too large";
-        }
-        const variantStock = parseStockInput(variant.stock, VARIANT_STOCK_MAX);
-        if (variantStock === null) {
-          errors["variants." + index + ".stock"] = "Stock must be a whole number, zero or more";
-        }
-        if (variant.finish.trim().length > VARIANT_ATTRIBUTE_MAX_LENGTH) {
-          errors["variants." + index + ".finish"] = "Must be " + VARIANT_ATTRIBUTE_MAX_LENGTH + " characters or fewer";
-        }
-        if (variant.color.trim().length > VARIANT_ATTRIBUTE_MAX_LENGTH) {
-          errors["variants." + index + ".color"] = "Must be " + VARIANT_ATTRIBUTE_MAX_LENGTH + " characters or fewer";
-        }
-        if (variant.material.trim().length > VARIANT_ATTRIBUTE_MAX_LENGTH) {
-          errors["variants." + index + ".material"] =
-            "Must be " + VARIANT_ATTRIBUTE_MAX_LENGTH + " characters or fewer";
-        }
-        if (variant.sku.trim().length > VARIANT_SKU_MAX_LENGTH) {
-          errors["variants." + index + ".sku"] = "Must be " + VARIANT_SKU_MAX_LENGTH + " characters or fewer";
-        }
-        variantsPayload.push({
-          ...(variant.id !== undefined ? { id: variant.id } : {}),
-          name: variantName,
-          finish: variant.finish.trim() || null,
-          color: variant.color.trim() || null,
-          material: variant.material.trim() || null,
-          sku: variant.sku.trim() || null,
-          priceCentavos: variantPrice ?? 0,
-          stock: variantStock ?? 0,
-          imageUrl: variant.imageUrl,
-          isActive: variant.isActive,
-        });
-      });
-      if (form.variants.length === 0 && parseStockInput(form.stock, PRODUCT_STOCK_MAX) === null) {
-        errors.stock = "Stock must be a whole number, zero or more";
-      }
-    }
-
+    const errors = validateProductForm(form);
     if (Object.keys(errors).length > 0) {
       setClientErrors(errors);
       return;
     }
 
-    const bundleItemsPayload: BundleItemPayload[] = form.isBundle
-      ? form.bundleItems.map((item) => ({
-          productId: item.productId,
-          quantity: Number.parseInt(item.quantity.trim(), 10),
-        }))
-      : [];
-    const priceValue = priceCentavos ?? 0;
-    const stock = resolveDisplayedStock(form) ?? 0;
-    const payload: ProductPayload = {
-      name,
-      categoryId: Number.isInteger(parsedCategoryId) && parsedCategoryId > 0 ? parsedCategoryId : 0,
-      description,
-      images,
-      priceCentavos: priceValue,
-      stock,
-      isActive: form.isActive,
-      isBundle: form.isBundle,
-      variants: form.isBundle ? [] : variantsPayload,
-      bundleItems: bundleItemsPayload,
-    };
-
+    const payload = buildProductPayload(form);
     setSaving(true);
     setSaveError(null);
     try {
@@ -585,7 +280,7 @@ export default function AdminProductsPage() {
       }
       setFormOpen(false);
       setEditingId(null);
-      setForm(emptyForm());
+      setForm(createEmptyProductForm());
       setBundlePickerValue("");
       setComponentOptions(null);
       refresh();

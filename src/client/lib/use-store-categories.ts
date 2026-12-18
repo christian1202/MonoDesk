@@ -12,7 +12,7 @@ function readCachedCategories(): StoreCategory[] | undefined {
   return readStoreCache<CategoriesResponse>(CATEGORIES_PATH)?.categories;
 }
 
-export interface UseStoreCategoriesResult {
+interface UseStoreCategoriesResult {
   categories: StoreCategory[];
   loading: boolean;
   error: unknown;

@@ -4,7 +4,7 @@
  */
 const FORMULA_PREFIX = /^[=+\-@\t\r]/;
 
-export function csvCell(value: unknown): string {
+function csvCell(value: unknown): string {
   if (value === null || value === undefined) {
     return "";
   }
