@@ -74,4 +74,3 @@ Normalize
   PASS  normalize also accepts an already parsed array
 
 58 passed, 0 failed
-EXIT:0

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
-import type { AdminCategory, AdminProduct } from "../../../shared/dto";
+import type { AdminCategory, AdminProduct, AdminProductStatusFilter } from "../../../shared/dto";
 import { parsePesoInputToCentavos } from "../../../shared/money";
 import { CART_MAX_QUANTITY_PER_LINE, LOW_STOCK_THRESHOLD } from "../../../shared/order-rules";
 import {
@@ -202,7 +202,7 @@ export default function AdminProductsPage() {
 
   const [search, setSearch] = useState(() => searchParams.get("q") ?? "");
   const [query, setQuery] = useState(() => searchParams.get("q") ?? "");
-  const [status, setStatus] = useState<"all" | "active" | "inactive">("all");
+  const [status, setStatus] = useState<AdminProductStatusFilter>("all");
   const [categoryId, setCategoryId] = useState("");
   const [lowStock, setLowStock] = useState(() => {
     const value = searchParams.get("lowStock");
@@ -1167,22 +1167,23 @@ export default function AdminProductsPage() {
           type="search"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          placeholder="Search name or slug"
+          placeholder="Search name or category"
           aria-label="Search products"
           className="h-11 w-full max-w-xs rounded-control border border-line-strong bg-surface px-3 text-base outline-none focus:border-accent sm:h-10 sm:text-sm"
         />
         <select
           value={status}
           onChange={(event) => {
-            setStatus(event.target.value as "all" | "active" | "inactive");
+            setStatus(event.target.value as AdminProductStatusFilter);
             setPage(1);
           }}
-          aria-label="Filter by visibility"
+          aria-label="Filter by product status"
           className="h-11 rounded-control border border-line-strong bg-surface px-2 text-base sm:h-10 sm:text-sm"
         >
           <option value="all">All products</option>
           <option value="active">Visible</option>
           <option value="inactive">Hidden</option>
+          <option value="out_of_stock">Out of Stock</option>
         </select>
         <select
           value={categoryId}
@@ -1281,7 +1282,16 @@ export default function AdminProductsPage() {
                     <Td>{categoriesById.get(product.categoryId)?.name ?? product.categoryName}</Td>
                     <Td align="right">{formatCentavos(product.priceCentavos)}</Td>
                     <Td align="right">
-                      <span className={product.stock === 0 ? "text-[#7c3a34]" : undefined}>{product.stock}</span>
+                      <span className="tabular-nums">
+                        <span className="inline-flex flex-col items-end gap-1">
+                          <span>{product.stock}</span>
+                          {product.inStock ? null : (
+                            <span className="inline-flex items-center whitespace-nowrap rounded-pill border border-[#d8b6b0] bg-[#f8ecea] px-1 py-0.5 text-[10px] leading-tight text-[#7c3a34]">
+                              Out of Stock
+                            </span>
+                          )}
+                        </span>
+                      </span>
                     </Td>
                     <Td>
                       <span
@@ -1362,7 +1372,10 @@ export default function AdminProductsPage() {
                   </div>
                 </div>
                 <div className="flex items-center justify-between text-xs text-muted">
-                  <span>Stock {product.stock}</span>
+                  <span className={product.inStock ? undefined : "text-[#7c3a34]"}>
+                    Stock {product.stock}
+                    {product.inStock ? null : " · Out of Stock"}
+                  </span>
                   <span>{product.isActive ? "Visible" : "Hidden"}</span>
                 </div>
                 <div className="flex flex-wrap items-center gap-4 border-t border-line pt-3">

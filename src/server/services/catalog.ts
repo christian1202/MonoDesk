@@ -566,7 +566,7 @@ export async function getAdminProduct(db: Database, id: number): Promise<AdminPr
 export interface AdminProductQuery {
   q?: string;
   categoryId?: number;
-  status?: "all" | "active" | "inactive";
+  status?: "all" | "active" | "inactive" | "out_of_stock";
   lowStock?: boolean;
   page?: number;
   pageSize?: number;
@@ -593,6 +593,8 @@ function adminProductConditions(query: Pick<AdminProductQuery, "q" | "categoryId
     conditions.push(eq(products.isActive, true));
   } else if (query.status === "inactive") {
     conditions.push(eq(products.isActive, false));
+  } else if (query.status === "out_of_stock") {
+    conditions.push(sql`${adminEffectiveStockSql} <= 0`);
   }
   if (query.lowStock) {
     conditions.push(adminLowStockSql);
@@ -1107,9 +1109,9 @@ export async function createCategory(db: Database, name: string): Promise<AdminC
     return getAdminCategory(db, created.id);
   } catch (error) {
     if (isUniqueViolation(error)) {
-      throw new HttpError(409, "That category already exists.", {
+      throw new HttpError(409, "That category name or URL slug is already in use.", {
         code: "CATEGORY_EXISTS",
-        details: { fields: [{ path: "name", message: "Category name is already in use" }] },
+        details: { fields: [{ path: "name", message: "Category name or URL slug is already in use" }] },
       });
     }
     throw error;
@@ -1140,7 +1142,7 @@ export async function updateCategory(db: Database, id: number, name: string): Pr
     await db.update(categories).set({ name }).where(eq(categories.id, id));
   } catch (error) {
     if (isUniqueViolation(error)) {
-      throw new HttpError(409, "That category already exists.", { code: "CATEGORY_EXISTS" });
+      throw new HttpError(409, "That category name or URL slug is already in use.", { code: "CATEGORY_EXISTS" });
     }
     throw error;
   }

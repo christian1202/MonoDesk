@@ -6,7 +6,7 @@ One Cloudflare Worker serves both the React storefront and the JSON API from the
 
 - **Storefront:** a 90-product catalogue (88 single products plus two bundles) with SQL-backed search / category filter / price sort, product pages with a three-view photograph gallery, variants (finish, colour, material) and bundle contents, related items, star ratings, customer reviews and a live "N sold" badge, a server-price-checked cart, guest or signed-in checkout with promo codes, an order confirmation, guest order tracking with self-service cancellation and return requests, a Terms & Conditions page and seven other storefront content pages. The header uses profile and cart icons, with a labelled icon-only account link below 1024 px (phones and tablets).
 - **Customer accounts:** register with a password rule set and a live strength meter, sign in, "remember me for 30 days", forgot/reset password, a profile page with saved delivery details and a country calling code, password change, and order history. Orders can be cancelled while Pending/Confirmed and a return can be requested once an order is Completed, from the account or from guest tracking; the account page keeps delivery details on the left, password and a "Need a hand?" help card on the right, and order history below with expandable details, a status timeline and the cancel/return controls. The Google Maps check sits in its own helper row above the Save button, and every action stacks full-width on phones. Checkout works without an account; signing in only saves details and history.
-- **International delivery:** 61 destination countries, phone numbers stored as E.164 with per-country length checks, and cash on delivery restricted to the Philippines (everything else pays by bank transfer). Every saved or typed delivery address carries a Google Maps link that opens the address in a new tab, on checkout, the confirmation page, the account page and in the admin console.
+- **International delivery:** 63 destination countries, phone numbers stored as E.164 with per-country length checks, and cash on delivery restricted to the Philippines (everything else pays by bank transfer). Every saved or typed delivery address carries a Google Maps link that opens the address in a new tab, on checkout, the confirmation page, the account page and in the admin console.
 - **Admin console:** cookie-authenticated dashboard with six KPIs, a 14-day sales chart, low-stock / pending-order / open-return alerts, product and category CRUD (including variants and bundles), promo-code management, review moderation, a return-request queue, an order lifecycle with a real status machine, a customer-visible status timeline with internal notes, CSV exports, and a customer list derived from orders. Admin pages lazy-load their route code, show skeletons while data loads, and prefetch their chunks once the session is ready. Orders and products are server-paginated (12 per page) with filters, while customers, promos and reviews render progressively in the browser. Orders can be accepted and advanced with one click directly from the orders list as well as on the detail page. The console checks the admin session once when the shell mounts (not on every route change) and swaps only the inner content while the shell stays mounted, so section-to-section clicks no longer tear down the page or repeat `/api/admin/me`.
 
 > **Live deployment:** <https://monodesk.flowcheck.workers.dev> - the same Worker build, backed by a Cloudflare D1 database created for this assessment and seeded with the catalogue below. The admin console is at `/admin`; both demo logins are under [Demo credentials](#demo-credentials).
@@ -26,13 +26,15 @@ One Cloudflare Worker serves both the React storefront and the JSON API from the
 9. [Resetting the database](#resetting-the-database)
 10. [Deployment](#deployment)
 11. [Demo credentials](#demo-credentials)
-12. [API reference](#api-reference)
-13. [Testing and evidence](#testing-and-evidence)
-14. [Responsive and accessibility notes](#responsive-and-accessibility-notes)
-15. [Scalability and load](#scalability-and-load)
-16. [Security notes](#security-notes)
-17. [Limitations and deliberate deviations](#limitations-and-deliberate-deviations)
-18. [AI tool disclosure](#ai-tool-disclosure)
+12. [Routes](#routes)
+13. [API reference](#api-reference)
+14. [Testing and evidence](#testing-and-evidence)
+15. [Responsive and accessibility notes](#responsive-and-accessibility-notes)
+16. [Scalability and load](#scalability-and-load)
+17. [Security notes](#security-notes)
+18. [Limitations and deliberate deviations](#limitations-and-deliberate-deviations)
+19. [AI tool disclosure](#ai-tool-disclosure)
+20. [Repository and submission](#repository-and-submission)
 
 ---
 
@@ -64,7 +66,7 @@ No UI kit, no animation library, no lodash, no CSS-in-JS. Everything is hand-bui
 
 A **single-origin edge modular monolith**. The Worker is the only deployable; modules are separated by responsibility, not by network boundary.
 
-`@
+```
 Request -> Worker entry (src/server/index.ts)
              |  withDb            - one Drizzle client per request
              |  securityHeaders   - CSP, HSTS, nosniff, frame-ancestors
@@ -77,7 +79,7 @@ Request -> Worker entry (src/server/index.ts)
                                      |
                                      +- adminAuth middleware (signed cookie)
 Everything else ---> Static Assets (dist/client) with SPA fallback
-`@
+```
 
 Layering rules the codebase actually follows:
 
@@ -137,11 +139,11 @@ If anything fails the batch rolls back and the client gets a `409` with `details
 
 **The order status machine is a shared constant, not UI state.**
 
-`@
+```
 Pending    -> Confirmed -> Preparing -> Shipped -> Completed
    |              |
    +--------------+----> Cancelled            (Completed and Cancelled are terminal)
-`@
+```
 
 Invalid or backward transitions return `409 INVALID_TRANSITION` with `details.allowed`, and the console only offers legal next steps. Cancellation restores stock exactly once - immediately and after a page refresh - because the restore lives in a trigger, not in the React handler. Re-cancelling an already cancelled order is rejected before it reaches the database.
 
@@ -155,7 +157,7 @@ Invalid or backward transitions return `409 INVALID_TRANSITION` with `details.al
 
 **Passwords are checked by rule, on both sides.** `src/shared/password.ts` holds the single rule set - at least 8 characters with a lowercase letter, an uppercase letter, a digit and a symbol - and both the Zod schema and the React form read it. The account and registration forms show a live strength meter, ask for the password twice, and only report "Passwords do not match." once the confirmation is at least as long as the password, so the message never fires on a half-typed field. Submit is never disabled: pressing it surfaces exactly which rule failed, which is friendlier than a dead button.
 
-**International delivery is data, not a branch in the form.** `src/shared/countries.ts` lists 61 destination countries with their dial code, the minimum and maximum national-number length, and an example number. `src/shared/phone.ts` validates on digit count rather than on a per-country pattern and stores E.164 (`+14155550132`), which is what makes the number usable on a label later. Payment follows the destination: cash on delivery is Philippines-only, so a non-PH order that asks for it is rejected server-side with `422 PAYMENT_METHOD_UNAVAILABLE` and the checkout radio list only offers bank transfer.
+**International delivery is data, not a branch in the form.** `src/shared/countries.ts` lists 63 destination countries with their dial code, the minimum and maximum national-number length, and an example number. `src/shared/phone.ts` validates on digit count rather than on a per-country pattern and stores E.164 (`+14155550132`), which is what makes the number usable on a label later. Payment follows the destination: cash on delivery is Philippines-only, so a non-PH order that asks for it is rejected server-side with `422 PAYMENT_METHOD_UNAVAILABLE` and the checkout radio list only offers bank transfer.
 
 **Reviews are immediate and computed in SQL.** Any visitor, signed in or not, can publish a review from the product page: `POST /api/store/products/:slug/reviews` takes an author name (2-80 characters), an integer star rating 1-5, a title (3-100) and a body (10-1500), validated by `reviewInputSchema` in `src/shared/schemas.ts`. The review is stored and shown at once, and the product's `ratingAverage`, `reviewCount` and five-star `distribution` are aggregated by the database query rather than cached in a column. An admin can delete any review from `/admin/reviews`. The seed adds 3 fictional sample reviews to 44 products (132 in total) so the storefront shows real averages out of the box; the README and Terms page both say those seeded reviews are demo content. The review form's five-star control (`StarRatingInput` in `src/client/components/StarRating.tsx`) is a native radio group styled like a Google Play rating: 44 px hit areas, outline stars that fill brass up to the hovered or focused star, arrow-key/Home/End selection and a visible focus ring, with the selected integer submitted as the rating.
 
@@ -177,7 +179,7 @@ Invalid or backward transitions return `409 INVALID_TRANSITION` with `details.al
 
 ## Project structure
 
-`@
+```
 migrations/0001_init.sql        Schema, indexes and triggers
 migrations/0002_accounts.sql    users, user_sessions, password_resets, orders.user_id
 scripts/seed.ts                 Idempotent seed (catalog, reviews, promos, demo customer), local or remote
@@ -189,7 +191,7 @@ migrations/0005_reviews_promos.sql    reviews, promo_codes, products.units_sold,
 migrations/0006_variants_returns_ops.sql  variants, bundles, order_events, order_returns and the updated restock triggers
 scripts/catalog-data.ts         The 88 base products: names, prices, stock, alt text (seed adds 10 variants and 2 bundles)
 scripts/render-products.py      Renders the three gallery views per product to WebP
-scripts/test-api.ts             235-check acceptance suite against a running dev server
+scripts/test-api.ts             237-check acceptance suite against a running dev server
 scripts/load-test.ts            1,000 concurrent reads plus an oversell race against a running server
 scripts/ui-check.mjs            Playwright sweep: 7 viewports, screenshots, console errors, overflow, iOS-zoom and touch-target checks
 scripts/record-demo.mjs         Playwright screen recording of the walkthrough
@@ -204,15 +206,15 @@ src/server/middleware/          security.ts, storefront-cache.ts, admin-auth.ts,
 src/client/                     main.tsx, App.tsx, components/, lib/, pages/store/, pages/admin/
 src/client/components/           ui.tsx, SiteHeader (profile/cart icons), icons.tsx, MapsLink.tsx, OrderTimeline.tsx, AdminSalesChart.tsx, admin.tsx (AdminPageSkeleton, AdminDetailSkeleton, LazyListFooter)
 src/client/lib/                  api, auth, cart, format, use-lazy-list.ts, order-actions.ts
-public/images/products/         264 rendered WebP images (88 products x 3 views, 1200x900, 7-46 KB)
+public/images/products/         264 rendered WebP images (88 products x 3 views, 1200x900, 7-46 KB) plus 528 responsive -480/-800 variants
 docs/evidence/                  screenshots, test log, video, sweep report
-`@
+```
 
 ## Running it locally
 
 Prerequisites: Node 20 or newer (developed on Node 24), npm, and no global Wrangler install required.
 
-`@bash
+```bash
 npm install
 
 # 1. secrets for local dev
@@ -226,13 +228,13 @@ npm run db:seed                               # 4 categories, 90 products (2 bun
 
 # 3. dev server (Worker + Vite in one process, http://localhost:5173)
 npm run dev
-`@
+```
 
 The dev server binds `localhost`; on some machines that resolves to `::1` only, so use `http://localhost:5173` rather than `127.0.0.1`.
 
 Other scripts:
 
-`@bash
+```bash
 npm run typecheck        # tsc over the worker and client configs
 npm run build            # production build to dist/
 npm run preview          # preview the built app
@@ -240,7 +242,7 @@ npm run deploy           # build + wrangler deploy
 
 npm run db:migrate:remote   # apply migrations to the remote D1
 npm run db:seed:remote      # seed the remote D1
-npm run test:api            # 235 acceptance checks against the running dev server
+npm run test:api            # 237 acceptance checks against the running dev server
 npm run test:cart           # 58 cart rules, purchase state and cross-tab sync checks
 npm run test:cache          # 43 edge-cache and invalidation-policy checks
 npm run test:load           # 1,000 concurrent reads and an oversell race
@@ -251,7 +253,7 @@ npm run format:check        # verify formatting without writing
 npm run lint                # oxlint over src and scripts
 npm run evidence:video      # records the demo walkthrough (desktop + mobile)
 npm run evidence:mp4        # assembles those recordings into the demo MP4
-`@
+```
 
 Playwright needs a browser once: `npx playwright install chromium`. If `~/.cache` is read-only, point `PLAYWRIGHT_BROWSERS_PATH` at a writable directory first.
 
@@ -297,9 +299,9 @@ That spread is deliberate: it gives the storefront, the cart, the account area a
 
 ## Resetting the database
 
-`@bash
+```bash
 npm run db:reset     # deletes .wrangler/state/v3/d1, re-applies migrations, re-seeds
-`@
+```
 
 The script refuses to run unless it is deleting inside this project's `.wrangler` directory.
 
@@ -326,7 +328,7 @@ Two details worth knowing:
 
 Post-deploy checks against the live origin (full transcript in `docs/evidence/test-log.txt`):
 
-`@
+```
 GET  /                                         200 text/html, CSP, X-Frame-Options DENY, Referrer-Policy, HSTS
 GET  /api/health                               200 {"ok":true,"service":"monodesk"}
 GET  /api/store/products                   200, 89 active (90 minus the inactive Oak Pen Tray), variants and bundles included, rating/sold fields
@@ -351,7 +353,7 @@ POST /api/store/orders (US + Cash on Delivery) 422 PAYMENT_METHOD_UNAVAILABLE
 PATCH /api/admin/orders/:id/status -> Cancelled 200, stock and units_sold restored
 POST /api/store/orders (cross-origin Origin)   403 CROSS_ORIGIN_BLOCKED
 GET  /api/nope                                 404 NOT_FOUND
-`@
+```
 
 The probe orders and probe review created by earlier checks were cancelled/deleted, the WELCOME10 redemption count was reset, and the remote database holds 90 products (88 base products plus 2 bundles), 10 variants on 5 products, 6 bundle items, 266 product_images (264 base product photographs plus 2 bundle gallery rows), 133 reviews (the 132 seeded demo reviews plus one later customer review), 3 promo codes and one genuine order (ORD-20261214-ABS9), which the shop owner has since accepted and is now Confirmed. The release verification created a variant order and cancelled it from guest tracking, which restored variant stock and units_sold, then deleted the probe order; no probe data remains. Captures of the deployed origin - including the variant and bundle pages, the admin overview with its alerts and 14-day sales chart, admin products with pagination and CSV export, admin returns, the admin order detail with its timeline and map link, the redesigned account page, the checkout/confirmation pages and the mobile/tablet responsive shell at 390, 768 and 1024 px (open menu, desktop header, checkout payment grid and admin card lists) - are in `docs/evidence/live/`.
 
@@ -359,21 +361,32 @@ The probe orders and probe review created by earlier checks were cancelled/delet
 
 **Customer account** (works at `/login`):
 
-`@
+```
 Email:    qa.customer@monodesk.demo
 Password: DeskCustomer2026!
-`@
+```
 
 Registration, "remember me", forgot password and password reset are all real flows. Without `RESEND_API_KEY` the reset flow cannot send email, so in development `POST /api/auth/forgot` returns the reset link in the response and the UI shows it as a "Local development link". With a key, the link is emailed instead and never returned to the browser.
 
 **Admin console** at `/admin` (the footer link was removed on request, the route still works). The sign-in page itself does not display these credentials:
 
-`@
+```
 Email:    admin@monodesk.demo
 Password: MonoDeskDemo2026
-`@
+```
 
 Admin login is **simulated for the assessment** - a single operator account, no roles and no invitation flow; it is not suitable for production. The login page says so in a visible notice. All demo values live in `.dev.vars` (git-ignored) and the seed script, exactly like a real deployment's secrets would.
+
+## Routes
+
+| Area | Routes |
+| --- | --- |
+| Storefront | `/`, `/products`, `/products/:slug`, `/cart`, `/checkout`, `/order/:orderNumber` |
+| Customer account | `/login`, `/register`, `/forgot-password`, `/reset-password`, `/account`, `/track-order` |
+| Content | `/terms`, `/support/:slug` (shipping-returns, product-care, contact), `/studio/:slug` (our-studio, materials, sustainability, careers) |
+| Admin console | `/admin/login`, `/admin/overview`, `/admin/products`, `/admin/categories`, `/admin/orders`, `/admin/orders/:id`, `/admin/returns`, `/admin/customers`, `/admin/promos`, `/admin/reviews` |
+
+The admin console lives under `/admin`; `/admin` and every child route redirect to the sign-in page without a valid admin session cookie. Unknown paths render the Not found page inside the storefront shell.
 
 ## API reference
 
@@ -440,9 +453,9 @@ All endpoints are JSON. Errors share one shape: `{ "error": { "code", "message",
 
 ## Testing and evidence
 
-**API acceptance suite - `npm run test:api`, 235 checks, all passing.**
+**API acceptance suite - `npm run test:api`, 237 checks, all passing.**
 
-`@
+```
 Store catalogue        combined q + category + sort, inactive hidden, invalid sort 400, empty result
 Money                  2 x 120.00 + 1 x 85.50 === 32550 centavos; formatted "PHP 325.50"
 Cart preview           duplicate lines merged, inactive/zero-stock reported, price change detected
@@ -467,7 +480,7 @@ Admin operations       overview series/alerts/returns fields, order and product 
 Security               cross-origin POST 403, 429 with retry-after on brute force, JSON 404, CSP/XFO headers
 Public cache policy    public responses revalidate in the browser, edge MISS then HIT with the same body,
                         security headers on both, 404/private/auth/admin responses no-store
-`@
+```
 
 **UI sweep - `npm run test:ui`.** Drives real Chromium at seven viewports - 360x780, 390x844, 430x932, 768x1024, 834x1112, 1024x768 and 1280x900 - across every storefront, account and admin route, then asserts per page: zero console errors, zero uncaught page errors, no horizontal overflow, no controls clipped outside the viewport, one `h1`, and on phones that no text field computes below 16 px (the iOS focus-zoom threshold) and no tap target is under 44 px. It registers a customer with a mismatched confirmation, checks the strength meter, registers a US and a GB phone number and confirms both are stored as E.164, walks a real purchase (product -> cart -> checkout -> confirmation), verifies checkout pre-fill from the saved profile, places an international order and confirms only Bank Transfer is offered, tracks the guest order on `/track-order`, signs in to the console, applies a valid and an invalid promo code at checkout (WELCOME10 shows a PHP 475.00 discount and a PHP 4,275.00 total), and publishes a review that it then confirms is stored and removes from the admin API. It also checks the profile and cart icons in the header at every width, the Google Maps link on checkout, confirmation, the account page and the admin order detail, the admin orders loading skeleton under a delayed API response, and accepts the fresh order with the row-level Accept order button (status read back as Confirmed). After accepting, it drives the order through Preparing/Shipped/Completed with a customer-visible note, requests a return from guest tracking (Damaged or defective), approves it and marks it Received in `/admin/returns`, then checks the resulting Completed admin detail with its 5-entry timeline, private note and return history. It exercises a variant product (two radio options, primary action labelled Choose an option and disabled with a hint until a choice, then Add to cart, variant line in the cart), a bundle product ("What's inside", 3 components, bundle line in the cart), the admin overview's 3 alert cards, links, 14-bar sales chart and accessible label, product pagination to page 2, order/product CSV export links, order filter, and the Returns filter tabs. It cancels a second guest order from tracking. The account page is audited at every width, including its delivery, password, help and order-history cards. The assessment pass adds assertions that every product card shows a View details link and its purchase action (Add to cart, Choose options or Out of stock, depending on the product), that the admin login page states the login is simulated and not suitable for production, that the six Overview labels are present, that the confirmation page shows Order summary, Delivery details and What happens next without claiming an email is on its way, that Track an order explains what the page can do and renders the order progress and timeline, that admin order rows include the Payment column, and that deleting a product referenced by an order offers Mark inactive instead. A listing-card purchase check adds Brass Task Lamp from the catalogue and asserts the card's status feedback, the persisted cart line and the header count. Last run: 172 audited pages at seven widths, 79 screenshot files at 390, 768 and 1280 px, 0 console errors, 0 page errors, 0 non-navigation failed requests, no layout issues, 0 fields under 16 px and 0 tap targets under 44 px on a phone, violations: none. The final responsive assertions also require the 1024 px+ header nav to stay on one line without overflow, the opened mobile menu to be scrollable, the footer to use exactly 2/3/4 columns, product card actions to stack below xl, the admin mobile nav to form two rows below 768 px, and no interactive control to be clipped at the viewport edge on any audited route.
 
@@ -488,15 +501,15 @@ Public cache policy    public responses revalidate in the browser, edge MISS the
 **Evidence folder - `docs/evidence/`:**
 
 - `acceptance-test-log.md` - Pass/Fail/Not tested result for each of the ten assessment checks, with its evidence.
-- `api-test-log.txt` - full output of the last passing suite (235/235).
+- `api-test-log.txt` - full output of the last passing suite (237/237).
 - `cart-test-log.txt` and `cache-test-log.txt` - the pure cart/purchase-state/cross-tab checks (58/58) and the edge-cache/invalidation-policy checks (43/43).
 - `load-test-log.txt` - the last load run: 1,000 concurrent reads and the oversell race.
-- `rating-picker-probe.log`, `performance-probe.log`, `cache-invalidation-probe.log`, `cross-tab-cache-probe.log`, `prefetch-stale-probe.log`, `cart-ui-probe.log`, `auth-unavailable-probe.log`, `admin-nav-probe.log`, `live-admin-nav-probe.log`, `live-rating-performance.log`, `live-prefetch-stale-probe.log`, `live-image-cart-probe.log`, `image-cache-probe.json` and `image-revalidate-probe.json` - the local and live measurements behind the rating picker, layered caching, idle prefetch, stale initial paint, add-to-cart feedback, the account-outage retry, responsive images and the image-revalidation diagnosis, transcribed in test-log sections 14, 15, 16, 17 and 18.
-- `ui-report.json` and `test-log.txt` - the UI sweep summary (including the responsive shell, filter, review, add-to-cart, payment, admin hamburger/sticky-bar and admin-nav checks, plus console/page/request failure counts) and the verification transcript.
+- `rating-picker-probe.log`, `performance-probe.log`, `cache-invalidation-probe.log`, `cross-tab-cache-probe.log`, `prefetch-stale-probe.log`, `cart-ui-probe.log`, `auth-unavailable-probe.log`, `admin-nav-probe.log`, `live-admin-nav-probe.log`, `live-admin-products-probe.log`, `live-rating-performance.log`, `live-prefetch-stale-probe.log`, `live-image-cart-probe.log`, `image-cache-probe.json` and `image-revalidate-probe.json` - the local and live measurements behind the rating picker, layered caching, idle prefetch, stale initial paint, add-to-cart feedback, the account-outage retry, responsive images, the image-revalidation diagnosis and the live admin Out of Stock filter, transcribed in test-log sections 14, 15, 16, 17, 18 and 19.
+- `ui-report.json` and `test-log.txt` - the UI sweep summary (including the responsive shell, filter, review, add-to-cart, payment, admin hamburger/sticky-bar, admin out-of-stock filter/label and admin-nav checks, plus console/page/request failure counts) and the verification transcript.
 - `screenshots/` - 79 captures of every storefront, account and admin page at 390, 768 and 1280 px, including the variant/bundle pages, admin returns, the timeline/return flow and the pagination/export controls.
-- `video/monodesk-demo.mp4` - the recorded walkthrough (a desktop pass and a mobile pass), assembled into one 3 min 53 s MP4.
+- `video/monodesk-demo.mp4` - the recorded walkthrough (a desktop pass and a mobile pass), assembled into one 3 min 53 s MP4. It was recorded on 14 December 2026, before the responsive-image, full-codebase quality sweep and admin sticky-bar/hamburger changes; the current UI is covered by the UI sweep, the 79 screenshots and the 64 live captures, and the video still shows the required purchase and admin management flows.
 - `admin-nav-performance.json` - live before/after admin section-switch timings (login, heading render, total and `/api/admin/me` count per click).
-- `live/` - 62 captures of the deployed origin (including the variant and bundle pages at 1280 and 390 px, the admin overview with alerts and sales chart at 1280 and 390 px, admin products, orders, returns and order detail, the admin delete-guard offer, the redesigned order confirmation at 1280 and 390 px, Track an order empty, result and cancelled at 1280 plus 390, the mobile/tablet responsive shell at 390, 768 and 1024 px - open menus, the 1024 header, the 768 checkout payment grid and the 768 admin card lists, and the sticky admin bar with its closed, open and scrolled menu at 390 and 440 px plus the 768 admin sidebar - plus home, catalogue, product with reviews, auth panels, checkout, Terms and the account page, the live rating picker at 390, 768 and 1280 px plus refreshed product-review captures), 0 page errors and no horizontal overflow.
+- `live/` - 64 captures of the deployed origin (including the variant and bundle pages at 1280 and 390 px, the admin Out of Stock filter at 1280 and 390 px, the admin overview with alerts and sales chart at 1280 and 390 px, admin products, orders, returns and order detail, the admin delete-guard offer, the redesigned order confirmation at 1280 and 390 px, Track an order empty, result and cancelled at 1280 plus 390, the mobile/tablet responsive shell at 390, 768 and 1024 px - open menus, the 1024 header, the 768 checkout payment grid and the 768 admin card lists, and the sticky admin bar with its closed, open and scrolled menu at 390 and 440 px plus the 768 admin sidebar - plus home, catalogue, product with reviews, auth panels, checkout, Terms and the account page, the live rating picker at 390, 768 and 1280 px plus refreshed product-review captures), 0 page errors and no horizontal overflow.
 - `README.md` - the index that maps each check in the brief to its evidence file.
 
 ## Responsive and accessibility notes
@@ -537,7 +550,7 @@ The system is built to hold 1,000 concurrent shoppers on Cloudflare Workers with
 - **Rate-limit windows are burst, not long.** The brief asked for 5 logins per 15 minutes and 10 orders per 10 minutes. Cloudflare's rate-limit binding only accepts 10 s or 60 s periods, so the app enforces 5/min and 10/min and leaves the longer windows to a WAF rule - documented here rather than faked with a counter table, which would add a write to every login.
 - **Storefront JavaScript is still above the 90 kB gzip target.** Route splitting moved the entry from 128.71 kB to 107.58 kB gzip while keeping Home, catalogue and product pages eager; the full-codebase refactor's shared validation, auth and cart modules brought it to 109.73 kB gzip. Going lower needs component-level splitting inside those three entry routes. There is still no Service Worker, no server pagination for the 88-card catalogue grid (images are responsive and lazy below the fold), and admin thumbnails remain plain `img` elements. A bundle added from a listing card also omits its component count in the cart, because the list DTO carries no component list; the bundle detail page carries it.
 - **Missing assets still fall back to the SPA shell.** Because static assets bypass the Worker, a missing `/assets/*` or `/images/*` request returns the HTML shell with that path's cache headers instead of `404`; fixing it needs selective Worker routing for those prefixes and is deferred.
-- **Deployed, but to a `workers.dev` subdomain.** The live instance is <https://monodesk.flowcheck.workers.dev> on Cloudflare's free plan; no custom domain was attached because the studio, the brand and the contact details are fictional. Deployment packaging reports `Total Upload: 541.79 KiB / gzip: 114.76 KiB` and 833 static asset files (version `ddba861e-15c1-4c75-8b7e-a2d56e602689`, worker startup 14 ms), and the free-plan limits (100k requests/day, 5 GB D1) are far above assessment traffic.
+- **Deployed, but to a `workers.dev` subdomain.** The live instance is <https://monodesk.flowcheck.workers.dev> on Cloudflare's free plan; no custom domain was attached because the studio, the brand and the contact details are fictional. Deployment packaging reports `Total Upload: 541.96 KiB / gzip: 114.80 KiB` and 833 static asset files (version `1c7e4155-5dcc-4383-b1e6-aa39a2982a22`, worker startup 33 ms), and the free-plan limits (100k requests/day, 5 GB D1) are far above assessment traffic.
 - **One admin account.** No roles, no invitations - the brief asked for a single signed-cookie admin. Customer accounts are separate and self-service.
 - **No payment gateway.** Payment methods are recorded on the order; no money is charged.
 - **Email needs a provider.** With `RESEND_API_KEY` + `MAIL_FROM` password reset emails are sent through Resend. Without them, development returns the reset link in the API response and the UI labels it as a local development link.
@@ -546,4 +559,12 @@ The system is built to hold 1,000 concurrent shoppers on Cloudflare Workers with
 
 ## AI tool disclosure
 
-In line with the assessment's disclosure requirement: this application was built with the assistance of an AI coding agent (DeepSeek Harness). The agent scaffolded the repository and wrote the schema, services, routes, React pages, seed data, tests and evidence scripts under my direction; I reviewed the architecture, ran the verification, and made the product and design decisions. All code in `src/`, `migrations/` and `scripts/`, and the evidence in `docs/evidence/`, was produced and executed in this repository during the build and can be re-run with the scripts documented above. No third-party application code was copied in.
+In line with the assessment's disclosure requirement: this application was built with the assistance of an AI coding agent (DeepSeek Harness). The agent scaffolded the repository and wrote the schema, services, routes, React pages, seed data, tests and evidence scripts under my direction; I reviewed the architecture, ran the verification, and made the product and design decisions. All code in `src/`, `migrations/` and `scripts/`, and the evidence in `docs/evidence/`, was produced and executed in this repository during the build and can be re-run with the scripts documented above. No third-party application code was copied in, and no third-party templates or tutorials were used: the layout and components were authored for this repository.
+
+## Repository and submission
+
+- **Source:** <https://github.com/christian1202/MonoDesk.git> (default branch `main`).
+- **Live demo:** <https://monodesk.flowcheck.workers.dev>; admin console at `/admin`.
+- **Demo credentials:** both logins are listed under [Demo credentials](#demo-credentials). The admin sign-in is simulated and is not suitable for production; the credentials are fictional and only work against the seeded demo data.
+- **Submission:** send the repository link, live link and demo-video link to <admin@sales-cubetech.cloud> with the subject `Web Development Intern Assessment - [Full Name]`, plus any access instructions. Replace the bracketed name before sending.
+- **No secrets or real personal data:** no API keys, passwords or tokens are committed; copy `.dev.vars.example` to `.dev.vars` and fill in your own values locally, and set production secrets with `wrangler secret put`. The tracked seed and evidence use fictional names and addresses only.

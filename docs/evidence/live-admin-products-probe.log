@@ -1,0 +1,29 @@
+{
+  "base": "https://monodesk.flowcheck.workers.dev",
+  "admin": {
+    "optionValues": [
+      {
+        "value": "all",
+        "label": "All products"
+      },
+      {
+        "value": "active",
+        "label": "Visible"
+      },
+      {
+        "value": "inactive",
+        "label": "Hidden"
+      },
+      {
+        "value": "out_of_stock",
+        "label": "Out of Stock"
+      }
+    ],
+    "desktopTotal": 2,
+    "desktopRows": 2,
+    "mobilePreview": "Oak Pen Trayoak-pen-traySingle0 variantsWriting ToolsPHP 720.000Out of StockHiddenDec 15, 2026, 1:57 AMEditShowDelete"
+  },
+  "failures": [],
+  "errors": []
+}
+EXIT:0

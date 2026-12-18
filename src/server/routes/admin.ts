@@ -60,7 +60,7 @@ const paginationShape = {
 const adminProductQuerySchema = z.object({
   q: z.string().trim().max(120).optional(),
   categoryId: z.coerce.number().int().positive().optional(),
-  status: z.enum(["all", "active", "inactive"]).optional(),
+  status: z.enum(["all", "active", "inactive", "out_of_stock"]).optional(),
   lowStock: z.enum(["1", "0", "true", "false"]).optional(),
   ...paginationShape,
 });

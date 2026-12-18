@@ -53,4 +53,3 @@ Edge cache invalidation
   PASS  private GET is never cached
 
 43 passed, 0 failed
-EXIT:0

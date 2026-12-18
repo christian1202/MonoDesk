@@ -2154,6 +2154,17 @@ async function main(): Promise<void> {
     lowStockFiltered.status === 200 && ov?.lowStockCount === lowStockFiltered.body?.total,
     { overview: ov?.lowStockCount, filtered: lowStockFiltered.body?.total },
   );
+  const outOfStockFiltered = await call("GET", "/api/admin/products?status=out_of_stock&page=1&pageSize=100", {
+    cookie,
+  });
+  check(
+    "admin products filters by derived out-of-stock status",
+    outOfStockFiltered.status === 200 &&
+      outOfStockFiltered.body?.products?.length >= 1 &&
+      outOfStockFiltered.body.products.every((product: any) => product.stock === 0 && product.inStock === false) &&
+      outOfStockFiltered.body.total === outOfStockFiltered.body.products.length,
+    { total: outOfStockFiltered.body?.total },
+  );
 
   const orderCsv = await call("GET", "/api/admin/orders/export", { cookie });
   const orderCsvText = typeof orderCsv.body === "string" ? orderCsv.body : "";
@@ -2356,6 +2367,14 @@ async function main(): Promise<void> {
     "temporary bundle and variant products are deactivated",
     cleanupResults.every((result: CallResult) => result.status === 200 && result.body?.product?.isActive === false),
     cleanupResults.map((result: CallResult) => ({ status: result.status, body: result.body })),
+  );
+
+  const adminLogout = await call("POST", "/api/admin/logout", { cookie });
+  check(
+    "admin logout clears the session cookie",
+    adminLogout.status === 200 &&
+      adminLogout.setCookies.some((value: string) => value.startsWith("monodesk_admin=;") && /Max-Age=0/i.test(value)),
+    adminLogout.setCookies,
   );
 
   console.log(`\n${passed} passed, ${failed} failed`);

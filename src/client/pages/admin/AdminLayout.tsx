@@ -1,7 +1,7 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { AdminPageSkeleton } from "../../components/admin";
-import { ErrorNotice, Skeleton, cx } from "../../components/ui";
+import { Alert, ErrorNotice, Skeleton, cx, errorMessage } from "../../components/ui";
 import { api } from "../../lib/api";
 
 const NAV: { to: string; label: string; icon: string }[] = [
@@ -164,11 +164,13 @@ function AdminAccount({
   initial,
   signingOut,
   onSignOut,
+  signOutError,
 }: {
   email: string;
   initial: string;
   signingOut: boolean;
   onSignOut: () => void;
+  signOutError: unknown;
 }) {
   return (
     <div className="border-t border-paper/10 px-4 py-3 text-xs md:px-5 md:py-5">
@@ -202,6 +204,11 @@ function AdminAccount({
           </button>
         </div>
       </div>
+      {signOutError ? (
+        <Alert tone="error" title="You are still signed in">
+          {errorMessage(signOutError)}
+        </Alert>
+      ) : null}
     </div>
   );
 }
@@ -214,6 +221,7 @@ export default function AdminLayout() {
   >({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [signingOut, setSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState<unknown>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   // Keep the path in a ref so the session check below can redirect after a 401
@@ -288,13 +296,18 @@ export default function AdminLayout() {
   }, [state.status]);
 
   const signOut = useCallback(async () => {
+    if (signingOut) return;
     setSigningOut(true);
+    setSignOutError(null);
     try {
       await api("/api/admin/logout", { method: "POST" });
-    } finally {
       navigate("/admin/login", { replace: true });
+    } catch (error) {
+      setSignOutError(error);
+    } finally {
+      setSigningOut(false);
     }
-  }, [navigate]);
+  }, [navigate, signingOut]);
 
   if (state.status === "loading") {
     return (
@@ -359,7 +372,13 @@ export default function AdminLayout() {
             className="absolute inset-x-0 top-full z-50 max-h-[calc(100dvh-4.75rem)] overflow-y-auto overscroll-contain border-y border-paper/10 bg-ink"
           >
             <AdminNav variant="grid" />
-            <AdminAccount email={state.email} initial={initial} signingOut={signingOut} onSignOut={signOut} />
+            <AdminAccount
+              email={state.email}
+              initial={initial}
+              signingOut={signingOut}
+              onSignOut={signOut}
+              signOutError={signOutError}
+            />
           </div>
         </div>
         <div className="hidden md:flex md:min-h-0 md:flex-1 md:flex-col md:justify-between">
@@ -370,7 +389,13 @@ export default function AdminLayout() {
             </div>
             <AdminNav variant="sidebar" />
           </div>
-          <AdminAccount email={state.email} initial={initial} signingOut={signingOut} onSignOut={signOut} />
+          <AdminAccount
+            email={state.email}
+            initial={initial}
+            signingOut={signingOut}
+            onSignOut={signOut}
+            signOutError={signOutError}
+          />
         </div>
       </aside>
 

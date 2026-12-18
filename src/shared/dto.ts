@@ -142,6 +142,9 @@ export interface ProductDetailResponse {
   related: StoreProduct[];
 }
 
+/** Filter values accepted by GET /api/admin/products. */
+export type AdminProductStatusFilter = "all" | "active" | "inactive" | "out_of_stock";
+
 export interface AdminProduct extends StoreProduct {
   isActive: boolean;
   createdAt: string;

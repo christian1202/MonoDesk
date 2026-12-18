@@ -612,12 +612,60 @@ for (const viewport of VIEWPORTS) {
           nextEnabled: Boolean(next && !next.disabled),
           exportHref: exportLink?.getAttribute("href") ?? "",
           lowStockFilter: Boolean(lowStock),
+          outOfStockFilter: Boolean(
+            document.querySelector('select[aria-label="Filter by product status"] option[value="out_of_stock"]'),
+          ),
+          outOfStockLabel: false,
           rows: document.querySelectorAll("table tbody tr").length,
           typeBadges: Array.from(document.querySelectorAll("table tbody tr")).some((row) =>
             /Bundle|Variant/i.test(row.textContent ?? ""),
           ),
         };
       });
+      if (report.checks.adminProducts.outOfStockFilter) {
+        const statusSelect = page.locator('select[aria-label="Filter by product status"]').first();
+        await Promise.all([
+          page
+            .waitForResponse(
+              (response) =>
+                response.url().includes("/api/admin/products") && response.url().includes("status=out_of_stock"),
+              { timeout: 10000 },
+            )
+            .catch(() => undefined),
+          statusSelect.selectOption("out_of_stock"),
+        ]);
+        await page
+          .waitForFunction(
+            () => {
+              const rows = Array.from(document.querySelectorAll("table tbody tr"));
+              return rows.length > 0 && rows.every((row) => /Out of Stock/.test(row.textContent ?? ""));
+            },
+            null,
+            { timeout: 8000 },
+          )
+          .catch(() => undefined);
+        report.checks.adminProducts.outOfStockLabel = await page.evaluate(() => {
+          const rows = Array.from(document.querySelectorAll("table tbody tr"));
+          return rows.length > 0 && rows.every((row) => /Out of Stock/.test(row.textContent ?? ""));
+        });
+        await Promise.all([
+          page
+            .waitForResponse(
+              (response) =>
+                response.url().includes("/api/admin/products") &&
+                !response.url().includes("status=out_of_stock") &&
+                response.url().includes("page=1"),
+              { timeout: 10000 },
+            )
+            .catch(() => undefined),
+          statusSelect.selectOption("all"),
+        ]);
+        await page
+          .waitForFunction(() => document.querySelectorAll("table tbody tr").length === 12, null, {
+            timeout: 8000,
+          })
+          .catch(() => undefined);
+      }
       const nextPage = page.locator('nav[aria-label="Products pagination"] button[aria-label="Next page"]').first();
       if ((await nextPage.count()) && (await nextPage.isEnabled())) {
         await nextPage.click();
@@ -1529,6 +1577,12 @@ if (!(adminProductsCheck.exportHref ?? "").startsWith("/api/admin/products/expor
   report.violations.push("the admin product list has no CSV export");
 }
 if (!adminProductsCheck.lowStockFilter) report.violations.push("the admin product list has no low-stock filter");
+if (!adminProductsCheck.outOfStockFilter) {
+  report.violations.push("the admin product list cannot filter by out-of-stock status");
+}
+if (!adminProductsCheck.outOfStockLabel) {
+  report.violations.push("the admin product list does not label a zero-stock product as Out of Stock");
+}
 if (adminProductsCheck.page2 !== true) report.violations.push("the admin product list did not move to page 2");
 
 const returnsCheck = report.checks.adminReturns;

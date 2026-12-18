@@ -2,7 +2,7 @@
 # Generate a real password hash with: npm run hash:password -- "your-password"
 # Generate a real session secret with: openssl rand -base64 32
 ADMIN_EMAIL="admin@monodesk.demo"
-ADMIN_PASSWORD_HASH="pbkdf2-sha256$150000$REPLACE_WITH_SALT_BASE64$REPLACE_WITH_HASH_BASE64"
+ADMIN_PASSWORD_HASH="pbkdf2-sha256$100000$REPLACE_WITH_SALT_BASE64$REPLACE_WITH_HASH_BASE64"
 SESSION_SECRET="REPLACE_WITH_AT_LEAST_32_RANDOM_BYTES_BASE64"
 
 # Optional. Only the exact value "development" lets POST /api/auth/forgot return the

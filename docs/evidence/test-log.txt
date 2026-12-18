@@ -14,9 +14,9 @@ Database        local D1: 4 categories, 90 products (88 base products + 2 bundle
                 3 promo codes, 132 fictional demo reviews, 1 demo customer
 Date            15 December 2026
 
-Latest round    Section 12 (assessment polish pass) is the latest verification
-                and covers build d17d7e89. Sections 1-11 record the preceding
-                release (build 64c6bb82) and are kept as history.
+Latest round    Section 19 (assessment completion) is the latest verification
+                and covers the current release. Sections 1-18 record earlier
+                rounds and are kept as history.
 
 1. Type checking
 ----------------
@@ -354,7 +354,7 @@ the live captures above.
   - The duplicate "Place order" on phones and the premature phone error are gone.
   - The demo customer seed upserts its password hash after password-policy changes.
 
-12. Assessment polish pass - fixes, acceptance checks and final verification (latest)
+12. Assessment polish pass - fixes, acceptance checks and final verification
 ----------------------------------------------------------------------------------
 This round fixed the order confirmation and Track an order layouts, closed the
 remaining gaps against the assessment brief, and added the manual-testing
@@ -453,15 +453,15 @@ genuine order (#7), 1 order item, 2 order events, 0 returns, 2 users; review
   preceding release; the new confirmation and tracking layouts are proven by the
   UI sweep, live probe and live captures instead.
 
-Sections 1-11 above remain the transcript of the previous release; this section
-is the latest verification for the assessment submission.
+Sections 1-11 above remain the transcript of the previous release; at that
+point this section was the latest verification for the assessment submission.
 
-13. Mobile/tablet responsive pass - fixes, verification and release (latest)
+13. Mobile/tablet responsive pass - fixes, verification and release
 ----------------------------------------------------------------------------------
 This round fixed the mobile and tablet layouts across storefront and admin,
-added responsive assertions to the UI sweep, and is the latest release. Latest
-build: 5eb3aadf-f4f3-4ac7-ac71-31823efe443a (sections 1-8 and 12 above are kept
-as history of earlier releases).
+added responsive assertions to the UI sweep, and was the latest release at that
+point. Build: 5eb3aadf-f4f3-4ac7-ac71-31823efe443a (sections 1-8 and 12 above are
+kept as history of earlier releases).
 
 What changed
 - Storefront header: below 1024 px the desktop nav, account dropdown and
@@ -563,11 +563,11 @@ migration or seed was run this round.
   devices or Safari/Firefox; real-device touch behavior was not tested.
 - The 3 min 53 s demo video predates this round and the previous release; the
   responsive layouts are evidenced by the UI sweep, probes and live captures.
-- Sections 1-8 and 12 above remain the transcript of earlier releases; this
-  section is the latest verification for the responsive release.
+- Sections 1-8 and 12 above remain the transcript of earlier releases; at this
+  point the section was the latest verification for the responsive release.
 
 
-14. Star rating, layered caching and performance pass (latest)
+14. Star rating, layered caching and performance pass
 -------------------------------------------------------------
 14.1 Changes
 - Review rating input: new StarRatingInput in
@@ -719,11 +719,11 @@ Remote data after the probes (read with wrangler d1 execute --remote):
   cross-colo invalidation relies on that TTL. Image paths are not
   content-hashed, so replacing art at the same path can stay cached for
   up to 30 days.
-- Sections 1-13 above remain the transcript of earlier releases; this
-  section is the latest verification for the rating and performance
+- Sections 1-13 above remain the transcript of earlier releases; at this
+  point the section was the latest verification for the rating and performance
   release.
 
-15. 50-80 ms performance pass - idle prefetch, stale paint and image diagnosis (latest)
+15. 50-80 ms performance pass - idle prefetch, stale paint and image diagnosis
 ---------------------------------------------------------------------------------------
 15.1 Changes
 - Product cards prefetch their detail on visibility: ProductCard adds an
@@ -1013,8 +1013,8 @@ Remote data after the probes (read with wrangler d1 execute --remote):
 - The Fast 3G 304 diagnosis from section 15 stands and was not re-tested;
   no cache header or TTL policy changed in this pass. Local checks were
   Chromium only; no Safari, Firefox or physical-device run was made.
-- Sections 1-15 above remain the transcript of earlier releases; this
-  section is the latest verification for the storefront performance,
+- Sections 1-15 above remain the transcript of earlier releases; at this
+  point the section was the latest verification for the storefront performance,
   add-to-cart and readability pass.
 
 ================================================================================
@@ -1288,3 +1288,105 @@ recorded as remaining gaps rather than regressions.
   was run. Screenshots and the UI sweep reflect a local seeded database. The
   entry script remains 109.73 kB gzip against the 90 kB target; deferred items
   from 17.5 still stand.
+
+================================================================================
+19. Assessment-completion pass (pages 4-7, sections 11-19)
+================================================================================
+
+19.1 What changed
+
+- Admin products can now be filtered by derived out-of-stock state: the
+  server accepts status=out_of_stock and filters on the same derived stock
+  expression used by the list (active variants summed, bundle stock zero,
+  otherwise product stock), and the client exposes Out of Stock in the status
+  select. Zero-stock rows are labelled Out of Stock in the desktop table
+  (compact badge sized so all eight columns still fit at 1280) and as
+  "Stock N · Out of Stock" on the mobile card, matching the storefront's
+  Out of Stock rule.
+- Admin sign out no longer navigates when POST /api/admin/logout fails: it
+  keeps the current session state and shows a role=alert "You are still
+  signed in" message, navigating only after a successful response.
+- The admin product search placeholder now says "Search name or category" to
+  match the server's name/category search. Category unique-collision messages
+  now cover both the name and the URL slug.
+- Tests: scripts/test-api.ts adds "admin products filters by derived
+  out-of-stock status" and "admin logout clears the session cookie" (237
+  checks total). scripts/ui-check.mjs filters to Out of Stock at 1280, asserts
+  every filtered row is labelled and the API returns only zero-stock items,
+  then clears the filter before the existing pagination check.
+- Documentation: README fences repaired (22 fence lines, 11 code blocks),
+  destination count corrected to 63, 528 responsive image variants listed,
+  Routes table and Repository and submission section added, AI disclosure now
+  says no third-party templates or tutorials were used, PBKDF2 example
+  corrected to 100000 iterations; acceptance test log refreshed to the current
+  build with the stale video and load-run caveats; test-log headers now name
+  section 19 as the current round.
+- No schema, migration or seed changes. The only API change is the additive
+  optional admin products status value out_of_stock.
+
+19.2 Local verification
+
+- npm run typecheck: exit 0 (worker, app and node configs).
+- npm run lint: 0 warnings, 0 errors across 119 files (96 rules).
+- npm run format:check: all matched files formatted.
+- npm run test:cart: 58 passed, 0 failed (docs/evidence/cart-test-log.txt).
+- npm run test:cache: 43 passed, 0 failed (docs/evidence/cache-test-log.txt).
+- npm run test:api: 237 passed, 0 failed, exit 0 on a freshly reset local D1
+  (docs/evidence/api-test-log.txt).
+- npm run build: exit 0; client entry dist/client/assets/index-CQGwDutC.js
+  354.84 kB / gzip 109.73 kB; CSS dist/client/assets/index-Jt4SqjGd.css
+  60.23 kB / gzip 10.86 kB; worker dist/monodesk/index.js 554.97 kB.
+- Final UI sweep (npm run test:ui, fresh local D1, exit 0): 172 audited pages
+  across seven viewports (360, 390, 430, 768, 834, 1024, 1280), 79 screenshots
+  at 390/768/1280, 0 console errors, 0 page errors, 84 navigation-aborted
+  failed requests and 0 non-navigation failed requests, 0 overflow, 0 small
+  inputs, 0 small tap targets, violations none. The admin products check
+  filtered to Out of Stock and confirmed every returned row was labelled,
+  then cleared the filter and paginated to page 2. The admin menu and sticky
+  checks passed at every width: the hamburger toggles the labelled two-row
+  grid below 768 and the aside stays at top 0 after a 600 px scroll.
+
+19.3 Deployment and live verification
+
+- npm run deploy: exit 0, Worker version 1c7e4155-5dcc-4383-b1e6-aa39a2982a22
+  at https://monodesk.flowcheck.workers.dev. Wrangler read 833 static files,
+  uploaded 36 (797 already uploaded), Total Upload 541.96 KiB / gzip 114.80
+  KiB, worker startup 33 ms. No remote migration or seed was run.
+- Live headers: HTML 200 public, max-age=0, must-revalidate referencing
+  assets/index-CQGwDutC.js and assets/index-Jt4SqjGd.css; hashed JS 200
+  public, max-age=31536000, immutable (cf-cache-status HIT); /api/auth/me 200
+  no-store.
+- Live admin products probe (docs/evidence/live-admin-products-probe.log,
+  exit 0, failures [], errors []): logged in at 1280, status options All
+  products / Visible / Hidden / Out of Stock; the filtered API returned total
+  2, both stock 0 and inStock false (Oak Pen Tray hidden, Walnut Monitor Riser
+  visible); both table rows showed the Out of Stock badge; at 390 the mobile
+  card showed "Stock 0 · Out of Stock"; clearing the filter returned 12 rows;
+  Sign out returned to /admin/login and a direct /admin/overview visit then
+  redirected to login. Captures live/live-admin-out-of-stock-1280.png and
+  live/live-admin-out-of-stock-390.png.
+- Live admin navigation probe re-run on this version at 440, 390, 768 and
+  1280: exit 0, failures [], errors []; the sticky bar and hamburger menu
+  behaved as in section 18.
+- Remote D1 read-only aggregate SELECT (521 rows read, 0 written, changed_db
+  false): products 90, variants 10, bundle_items 6, images 266, reviews 133,
+  promos 3, orders 1, order_items 1, order_events 2, returns 0, users 2;
+  order #7 ORD-20261214-ABS9 Confirmed; review #134 product 80 rating 5;
+  variants 5 and 6 stock 11; graphite-rollerball-pen stock 30, units_sold 10.
+  Protected live data unchanged.
+- docs/evidence/live now holds 64 captures, including the admin Out of Stock
+  filter at 1280 and 390 and the admin menu closed/open/scrolled captures.
+
+19.4 Limits
+
+- The demo video docs/evidence/video/monodesk-demo.mp4 (3 min 53 s, recorded
+  14 December 2026) predates the responsive-image, full-sweep and admin
+  sticky/hamburger changes. It is disclosed as such in README and the
+  acceptance log; it was not re-recorded for this pass because the recording
+  script still targets older UI copy and selectors, and current screens are
+  covered by the UI sweep, 79 screenshots and 64 live captures.
+- No new schema or seed was written to the remote database. The admin list
+  stays server-paginated on the standard list; the storefront catalogue grid
+  still has no pagination or Service Worker, admin thumbnails remain plain
+  img elements, and the entry script is 109.73 kB gzip against the 90 kB
+  target. Deferred items from 17.5 still stand.

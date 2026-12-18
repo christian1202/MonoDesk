@@ -262,6 +262,7 @@ Admin operations
   PASS  admin products returns page metadata
   PASS  admin products filters by low stock
   PASS  overview lowStockCount matches the low-stock product filter
+  PASS  admin products filters by derived out-of-stock status
   PASS  orders export returns CSV with download headers
   PASS  orders export has a BOM and a header row
   PASS  orders export includes the new order and escapes commas and quotes
@@ -283,6 +284,6 @@ Overview figures reconcile with saved orders
   PASS  overview completed sales sum only Completed orders
   PASS  overview unique customers match normalized order emails
   PASS  temporary bundle and variant products are deactivated
+  PASS  admin logout clears the session cookie
 
-235 passed, 0 failed
-EXIT:0
+237 passed, 0 failed
